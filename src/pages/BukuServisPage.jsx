@@ -294,7 +294,7 @@ export default function BukuServisPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
         <div>
           <h1 className="ui-page-title"><BookOpen className="w-6 h-6 text-stone-500" /> Cetak Buku Servis</h1>
-          <p className="ui-page-subtitle">Cetak stiker identitas buku servis konsumen (terintegrasi otomatis dengan data BASTK).</p>
+          <p className="ui-page-subtitle">Cetak stiker identitas buku servis konsumen (terintegrasi otomatis dengan data BASTK)</p>
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">

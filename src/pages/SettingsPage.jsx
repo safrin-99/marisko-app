@@ -83,10 +83,10 @@ export default function SettingsPage() {
       const previewUrl = (await getLogosSignedUrl(publicUrl)) || publicUrl;
       if (type === 'logo') {
         setLogoUrl(previewUrl);
-        setModal({ isOpen: true, type: 'success', title: 'Logo Tersimpan!', message: 'Logo Dealer berhasil diunggah.' });
+        setModal({ isOpen: true, type: 'success', title: 'Logo Tersimpan', message: 'Logo Dealer berhasil diunggah.' });
       } else {
         setTtdUrl(previewUrl);
-        setModal({ isOpen: true, type: 'success', title: 'TTD Tersimpan!', message: 'Tanda Tangan Kepala Cabang berhasil diunggah.' });
+        setModal({ isOpen: true, type: 'success', title: 'TTD Tersimpan', message: 'Tanda Tangan Kepala Cabang berhasil diunggah.' });
       }
     } catch (error) {
       const message = navigator.onLine
@@ -160,7 +160,7 @@ export default function SettingsPage() {
               {modal.type === 'confirm_delete' ? (
                 <div className="flex w-full gap-3">
                   <button onClick={closeModal} className="ui-btn-secondary flex-1">Batal</button>
-                  <button onClick={() => handleDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button>
+                  <button onClick={() => handleDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button>
                 </div>
               ) : (
                 <button onClick={closeModal} className="ui-btn-primary w-full">

@@ -143,7 +143,7 @@ export default function KwitansiPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noInvoice || !tanggal || !diterimaDari || !leasing || !tipeMotor || !kasir) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom teks utama.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom teks utama.' });
       return;
     }
 
@@ -161,18 +161,18 @@ export default function KwitansiPage() {
         const { data: updated, error } = await supabase.from('kwitansi_history').update(formData).eq('noInvoice', originalNo).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Diperbarui!', message: 'Data Invoice berhasil diupdate.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Diperbarui', message: 'Data Invoice berhasil diupdate.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('kwitansi_history').select('noInvoice').ilike('noInvoice', cleanNo);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Duplikasi!', message: `Nomor Invoice "${cleanNo}" sudah ada!` });
+          setModal({ isOpen: true, type: 'error', title: 'Duplikasi', message: `Nomor Invoice "${cleanNo}" sudah ada.` });
           return;
         }
         const { error } = await supabase.from('kwitansi_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Tersimpan!', message: 'Kwitansi berhasil dibuat.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Tersimpan', message: 'Kwitansi berhasil dibuat.', actionData: formData });
       }
       resetForm();
       fetchHistory();
@@ -416,7 +416,7 @@ export default function KwitansiPage() {
             <h3 className="ui-modal-title">{modal.title}</h3>
             <p className="ui-modal-text">{modal.message}</p>
             <div className="flex w-full gap-3 justify-center">
-              {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Mengerti</button>}
+              {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Mengerti</button>}
             </div>
           </div>
         </div>

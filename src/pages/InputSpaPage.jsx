@@ -166,7 +166,7 @@ function FormSpa({ idEdit, kategoriAwal, simpanKategori, tampilkanModal }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.kategori || !form.noBastk.trim() || !form.tanggalBastk || !form.leasing || !form.pemohon.trim()) {
-      tampilkanModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi Kategori, No BASTK, Tanggal BASTK, Leasing, dan Pemohon sebelum menyimpan.' });
+      tampilkanModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi Kategori, No BASTK, Tanggal BASTK, Leasing, dan Pemohon sebelum menyimpan.' });
       return;
     }
 
@@ -193,19 +193,19 @@ function FormSpa({ idEdit, kategoriAwal, simpanKategori, tampilkanModal }) {
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
         simpanKategori(data.kategori);
-        tampilkanModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate!', message: `Data SPA BASTK ${data.no_bastk} berhasil diperbarui.` });
+        tampilkanModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate', message: `Data SPA BASTK ${data.no_bastk} berhasil diperbarui.` });
         // Keluar dari mode edit: form kembali kosong untuk data baru
         navigate('/penjualan/input-spa', { replace: true });
       } else {
         const { error } = await supabase.from('spa_penjualan').insert([data]);
         if (error) throw error;
         simpanKategori(data.kategori);
-        tampilkanModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: `Data SPA BASTK ${data.no_bastk} berhasil disimpan.` });
+        tampilkanModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan', message: `Data SPA BASTK ${data.no_bastk} berhasil disimpan.` });
         resetForm();
       }
     } catch (err) {
       // Indeks unik di database: satu BASTK hanya boleh punya satu SPA
-      if (err?.code === '23505') tampilkanModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi!', message: `BASTK ${data.no_bastk} sudah punya data SPA. Tidak boleh ada data ganda!` });
+      if (err?.code === '23505') tampilkanModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi', message: `BASTK ${data.no_bastk} sudah punya data SPA. Tidak boleh ada data ganda.` });
       else tampilkanModal({ isOpen: true, type: 'error', title: 'Kesalahan Sistem', message: 'Terjadi kegagalan saat menghubungi server database.' });
     }
     setIsSubmitting(false);
@@ -233,7 +233,7 @@ function FormSpa({ idEdit, kategoriAwal, simpanKategori, tampilkanModal }) {
             <div className="mb-7 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
               <div>
                 <h2 className="ui-page-title"><SquarePen className="w-6 h-6 text-stone-500" /> {isEditing ? 'Mode Edit Data SPA' : 'Form Data Penjualan Dealer'}</h2>
-                <p className="ui-page-subtitle">Input data secara lengkap dan akurat sesuai SOP.</p>
+                <p className="ui-page-subtitle">Input data secara lengkap dan akurat sesuai SOP</p>
               </div>
               {isEditing && (
                 <span className="ui-badge-warning w-fit px-2 py-1">

@@ -118,9 +118,9 @@ export default function Layout({ children }) {
 
         <div className="h-16 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
-            <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center mr-3 text-brand-fg font-bold text-lg">M</div>
+            <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center mr-3 text-brand-fg font-semibold text-lg">M</div>
             <div>
-              <h1 className="text-[15px] font-bold text-white tracking-tight leading-tight">MARISKO.APP</h1>
+              <h1 className="text-[15px] font-semibold text-white tracking-tight leading-tight">MARISKO.APP</h1>
               <p className="text-[11px] font-medium text-stone-400 uppercase tracking-[0.06em] mt-0.5">CV. Marisko Perkasa</p>
             </div>
           </div>
@@ -180,9 +180,9 @@ export default function Layout({ children }) {
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">
-            <div className="w-8 h-8 bg-brand rounded-lg flex items-center justify-center mr-2.5 text-brand-fg font-bold text-base">M</div>
+            <div className="w-8 h-8 bg-brand rounded-lg flex items-center justify-center mr-2.5 text-brand-fg font-semibold text-base">M</div>
             <div>
-              <h1 className="text-sm font-bold text-white tracking-tight leading-none">MARISKO.APP</h1>
+              <h1 className="text-sm font-semibold text-white tracking-tight leading-none">MARISKO.APP</h1>
             </div>
           </div>
           <button

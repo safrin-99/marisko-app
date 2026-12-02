@@ -119,7 +119,7 @@ export default function CutiPage() {
       const { data: updated, error } = await supabase.from('cuti_history').update({ status: newStatus }).eq('noCuti', id).select();
       if (error) throw error;
       if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-      setModal({ isOpen: true, type: 'success', title: `Berhasil ${newStatus}!`, message: `Status permohonan ${id} telah diperbarui menjadi ${newStatus}.`, actionData: 'MAGIC_LINK' });
+      setModal({ isOpen: true, type: 'success', title: `Berhasil ${newStatus}`, message: `Status permohonan ${id} telah diperbarui menjadi ${newStatus}.`, actionData: 'MAGIC_LINK' });
       fetchHistory();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal', message: 'Gagal mengubah status di database.' });
@@ -142,7 +142,7 @@ export default function CutiPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noCuti || !namaPegawai || !jabatan || !jenisCuti || !tglMulai || !tglSelesai) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom yang diwajibkan.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom yang diwajibkan.' });
       return;
     }
 
@@ -164,19 +164,19 @@ export default function CutiPage() {
         const { data: updated, error } = await supabase.from('cuti_history').update(formData).eq('noCuti', originalNoCuti).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate!', message: 'Data Permohonan Cuti telah diperbarui.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate', message: 'Data Permohonan Cuti telah diperbarui.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('cuti_history').select('noCuti').ilike('noCuti', cleanNoCuti);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi!', message: `Nomor Registrasi "${cleanNoCuti}" sudah digunakan. Data tidak boleh kembar!` });
+          setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi', message: `Nomor Registrasi "${cleanNoCuti}" sudah digunakan. Data tidak boleh kembar.` });
           return;
         }
         
         const { error } = await supabase.from('cuti_history').insert([{ ...formData, status: 'DIPROSES' }]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: 'Surat Permohonan Cuti berhasil dibuat dan siap dicetak.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan', message: 'Surat Permohonan Cuti berhasil dibuat dan siap dicetak.', actionData: formData });
       }
       resetForm();
       fetchHistory();
@@ -208,7 +208,7 @@ export default function CutiPage() {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Permohonan Cuti No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data Cuti telah berhasil dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data Cuti telah berhasil dihapus.', actionData: null });
   };
 
   const resetForm = () => {
@@ -440,7 +440,7 @@ export default function CutiPage() {
              <IconComponent className="w-5 h-5" />
           </div>
           <div className="flex-1 pt-0.5">
-             <h4 className="text-sm font-semibold text-stone-900 leading-tight mb-1">Status Diperbarui!</h4>
+             <h4 className="text-sm font-semibold text-stone-900 leading-tight mb-1">Status Diperbarui</h4>
              <p className="text-[13px] text-stone-600 leading-relaxed">
                Permohonan <b className="font-semibold text-stone-900">{liveNotif.namaPegawai}</b> kini <span className={`font-semibold ${textColor}`}>{liveNotif.status}</span>.
              </p>
@@ -482,7 +482,7 @@ export default function CutiPage() {
                   <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary w-full mt-2">Batal / Tutup</button>
                 </div>
               ) : modal.type === 'confirm_delete' ? (
-                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></>
+                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></>
               ) : modal.actionData === 'MAGIC_LINK' ? (
                 <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Tutup & Lanjutkan</button>
               ) : modal.type === 'success' ? (
@@ -506,7 +506,7 @@ export default function CutiPage() {
             <div className="mb-7 flex justify-between items-start gap-4">
               <div>
                 <h2 className="ui-page-title">{isEditing ? 'Edit Permohonan Cuti' : 'Form Pengajuan Cuti & Izin'}</h2>
-                <p className="ui-page-subtitle">Ajukan permohonan cuti atau izin absen kerja melalui formulir di bawah ini.</p>
+                <p className="ui-page-subtitle">Ajukan permohonan cuti atau izin absen kerja melalui formulir di bawah ini</p>
               </div>
               {isEditing && <span className="ui-badge-warning px-2 py-1 shrink-0"><Edit className="w-3.5 h-3.5" /> Mengedit Data</span>}
             </div>

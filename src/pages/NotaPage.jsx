@@ -105,12 +105,12 @@ export default function NotaPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noInvoice || !tanggal || !kasir) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi Nomor Invoice, Tanggal, dan Kasir.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi Nomor Invoice, Tanggal, dan Kasir.' });
       return;
     }
 
     if (totalHarga === 0) {
-      setModal({ isOpen: true, type: 'error', title: 'Total Kosong!', message: 'Mohon isi minimal 1 baris barang beserta harganya.' });
+      setModal({ isOpen: true, type: 'error', title: 'Total Kosong', message: 'Mohon isi minimal 1 baris barang beserta harganya.' });
       return;
     }
 
@@ -133,18 +133,18 @@ export default function NotaPage() {
         const { data: updated, error } = await supabase.from('nota_history').update(formData).eq('id', originalId).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate!', message: `Data Nota ${kategoriNota} diperbarui.`, actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate', message: `Data Nota ${kategoriNota} diperbarui.`, actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('nota_history').select('no_invoice').eq('kategori', kategoriNota).ilike('no_invoice', cleanNo);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Duplikasi!', message: `No. Invoice "${cleanNo}" sudah ada!` });
+          setModal({ isOpen: true, type: 'error', title: 'Duplikasi', message: `No. Invoice "${cleanNo}" sudah ada.` });
           return;
         }
         const { error } = await supabase.from('nota_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: `Nota ${kategoriNota} siap dicetak.`, actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan', message: `Nota ${kategoriNota} siap dicetak.`, actionData: formData });
       }
       resetForm();
       fetchHistory();
@@ -192,7 +192,7 @@ export default function NotaPage() {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: 'Nota belum terhapus. Periksa koneksi internet lalu coba lagi.', actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data Nota dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data Nota dihapus.', actionData: null });
   };
 
   const resetForm = () => {
@@ -433,7 +433,7 @@ export default function NotaPage() {
               <h3 className="ui-modal-title">{modal.title}</h3>
               <p className="ui-modal-text">{modal.message}</p>
               <div className="flex w-full gap-3 justify-center flex-col sm:flex-row">
-                {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false })} className="ui-btn-primary w-full">Mengerti</button>}
+                {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false })} className="ui-btn-primary w-full">Mengerti</button>}
               </div>
             </div>
           </div>

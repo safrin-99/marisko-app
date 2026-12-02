@@ -59,10 +59,10 @@
   .ui-section-title { @apply flex items-center gap-2.5 mb-4 text-[15px] font-semibold text-stone-900; }
   .ui-step { @apply font-mono text-[13px] font-semibold text-stone-500; }
   .ui-panel { @apply bg-stone-50 border border-stone-200 rounded-lg; }
-  .ui-caption { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-600; }
+  .ui-caption { @apply text-xs font-medium text-stone-600; }
 
   /* ---------- Formulir ---------- */
-  .ui-label { @apply block mb-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-600; }
+  .ui-label { @apply block mb-1.5 text-xs font-medium text-stone-600; }
   .ui-input { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-input-number { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-input-readonly { @apply w-full h-11 px-3 bg-stone-100 border border-stone-200 rounded-lg font-mono text-base font-semibold text-right text-stone-700 outline-none cursor-not-allowed; }
@@ -95,7 +95,7 @@
   .ui-table-wrap { @apply overflow-auto max-h-[440px]; }
   .ui-table { @apply w-full text-sm text-left border-collapse; }
   .ui-thead { @apply sticky top-0 z-10 bg-stone-50; }
-  .ui-th { @apply px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-600 whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-stone-200)]; }
+  .ui-th { @apply px-5 py-2.5 text-xs font-medium text-stone-600 whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-stone-200)]; }
   .ui-td { @apply px-5 py-3 align-middle; }
   .ui-tr { @apply transition-colors hover:bg-stone-50; }
   .ui-empty { @apply px-5 py-10 text-center text-sm text-stone-500; }
@@ -137,7 +137,7 @@
   .ui-scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-stone-300) transparent; }
 
   /* ---------- Navigasi samping (latar Gray gelap) ---------- */
-  .ui-nav-caption { @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-400; }
+  .ui-nav-caption { @apply text-xs font-medium text-stone-400; }
   .ui-nav-link { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-transparent text-sm font-medium text-stone-300 transition-colors hover:bg-white/8 hover:text-white; }
   .ui-nav-link-active { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-brand bg-brand text-sm font-semibold text-brand-fg shadow-xs; }
   .ui-nav-btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-stone-700 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/8 hover:text-white; }

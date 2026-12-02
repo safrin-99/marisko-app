@@ -234,7 +234,7 @@ export default function AkunPanel() {
         <div className="flex w-full gap-3 mt-6">
           <button type="button" onClick={tutupDialog} disabled={isSaving} className="ui-btn-secondary flex-1">Batal</button>
           <button type="submit" disabled={isSaving} className={`${dialog === 'hapus' ? 'ui-btn-danger' : 'ui-btn-primary'} flex-1`}>
-            {isSaving ? <><RefreshCw className="w-4 h-4 animate-spin" /> Memproses...</> : { tambah: 'Buat Akun', ubah: 'Simpan', sandi: 'Ganti Sandi', hapus: 'Ya, Hapus!' }[dialog]}
+            {isSaving ? <><RefreshCw className="w-4 h-4 animate-spin" /> Memproses...</> : { tambah: 'Buat Akun', ubah: 'Simpan', sandi: 'Ganti Sandi', hapus: 'Ya, Hapus' }[dialog]}
           </button>
         </div>
       </form>

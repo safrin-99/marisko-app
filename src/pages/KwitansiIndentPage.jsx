@@ -96,7 +96,7 @@ export default function KwitansiIndentPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noInvoice || !tanggal || !diterimaDari || !tipeMotor || !kasir || !jenisIndent || !nominal) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom teks dan pilih Jenis Indent.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom teks dan pilih Jenis Indent.' });
       return;
     }
     setIsSubmitting(true);
@@ -118,18 +118,18 @@ export default function KwitansiIndentPage() {
         const { data: updated, error } = await supabase.from('kwitansi_indent_history').update(formData).eq('noInvoice', originalNo).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Diperbarui!', message: 'Data Berhasil diupdate.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Diperbarui', message: 'Data Berhasil diupdate.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('kwitansi_indent_history').select('noInvoice').ilike('noInvoice', cleanNo);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Duplikasi!', message: `Nomor Invoice "${cleanNo}" sudah ada!` });
+          setModal({ isOpen: true, type: 'error', title: 'Duplikasi', message: `Nomor Invoice "${cleanNo}" sudah ada.` });
           return;
         }
         const { error } = await supabase.from('kwitansi_indent_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Tersimpan!', message: 'Kwitansi INDENT Berhasil dibuat.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Tersimpan', message: 'Kwitansi INDENT Berhasil dibuat.', actionData: formData });
       }
       resetForm();
       fetchHistory();
@@ -165,7 +165,7 @@ export default function KwitansiIndentPage() {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Invoice No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data Kwitansi dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data Kwitansi dihapus.', actionData: null });
   };
 
   const resetForm = () => {
@@ -316,7 +316,7 @@ export default function KwitansiIndentPage() {
               {modal.type === 'confirm_delete' ? (
                 <>
                   <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary w-full sm:flex-1">Batal</button>
-                  <button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger w-full sm:flex-1">Ya, Hapus!</button>
+                  <button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger w-full sm:flex-1">Ya, Hapus</button>
                 </>
               ) : modal.type === 'success' ? (
                 <>

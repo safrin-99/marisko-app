@@ -209,7 +209,7 @@ export default function BastkPage() {
   const handleSubmit = async (e, izinkanLompat = false) => {
     if (e) e.preventDefault();
     if (!noSurat || !tglSerah || !namaKonsumen || !jenisPembiayaan) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom yang diwajibkan sebelum menyimpan.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom yang diwajibkan sebelum menyimpan.' });
       return;
     }
 
@@ -225,7 +225,7 @@ export default function BastkPage() {
     };
 
     const tolakNomorGanda = () => {
-      setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi!', message: `Dokumen dengan Nomor BASTK "${cleanNoSurat}" sudah ada di database. Tidak boleh ada data ganda!` });
+      setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi', message: `Dokumen dengan Nomor BASTK "${cleanNoSurat}" sudah ada di database. Tidak boleh ada data ganda.` });
     };
 
     try {
@@ -252,7 +252,7 @@ export default function BastkPage() {
           if (isAdmin && nomorBaru !== null) {
             setModal({ isOpen: true, type: 'confirm_lompat', title: 'Nomor Melompat?', message: `Nomor ${kategori} berikutnya seharusnya "${usulan}", tetapi yang diisi "${cleanNoSurat}". Lanjutkan hanya bila nomor di antaranya sudah terpakai di luar aplikasi.` });
           } else {
-            setModal({ isOpen: true, type: 'error', title: 'Nomor Tidak Berurutan!', message: `Nomor ${kategori} berikutnya adalah "${usulan}". Nomor BASTK tidak boleh melompat. Bila nomor di antaranya sudah terpakai di luar aplikasi, minta ADMIN yang menginput nomor ini.` });
+            setModal({ isOpen: true, type: 'error', title: 'Nomor Tidak Berurutan', message: `Nomor ${kategori} berikutnya adalah "${usulan}". Nomor BASTK tidak boleh melompat. Bila nomor di antaranya sudah terpakai di luar aplikasi, minta ADMIN yang menginput nomor ini.` });
           }
           return;
         }
@@ -263,12 +263,12 @@ export default function BastkPage() {
         const { data: updated, error } = await supabase.from('bastk_history').update(formData).eq('id', originalId).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate!', message: 'Data BASTK telah berhasil diperbarui.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate', message: 'Data BASTK telah berhasil diperbarui.', actionData: formData });
         setIsEditing(false);
       } else {
         const { error } = await supabase.from('bastk_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: 'Dokumen BASTK berhasil dibuat dan siap untuk dicetak.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan', message: 'Dokumen BASTK berhasil dibuat dan siap untuk dicetak.', actionData: formData });
       }
       resetForm();
       fetchHistory();
@@ -306,7 +306,7 @@ export default function BastkPage() {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Dokumen BASTK No: ${noSuratId} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data BASTK telah berhasil dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data BASTK telah berhasil dihapus.', actionData: null });
   };
 
   const resetForm = () => {
@@ -460,7 +460,7 @@ export default function BastkPage() {
               {modal.type === 'confirm_lompat' ? (
                 <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => { setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); handleSubmit(null, true); }} className="ui-btn-primary flex-1">Ya, Lanjutkan</button></>
               ) : modal.type === 'confirm_delete' ? (
-                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></>
+                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></>
               ) : modal.type === 'success' ? (
                 <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generateBastkPDF(modal.actionData); setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></>
               ) : (
@@ -483,7 +483,7 @@ export default function BastkPage() {
             <div className="mb-7 flex flex-col md:flex-row md:justify-between md:items-start gap-4">
               <div>
                 <h2 className="ui-page-title">{isEditing ? 'Mode Edit Dokumen BASTK' : 'Form Serah Terima Kendaraan'}</h2>
-                <p className="ui-page-subtitle">Lengkapi formulir di bawah ini untuk menghasilkan dokumen BASTK yang sah.</p>
+                <p className="ui-page-subtitle">Lengkapi formulir di bawah ini untuk menghasilkan dokumen BASTK yang sah</p>
               </div>
               {isEditing && (
                 <span className="ui-badge-warning w-fit px-2 py-1">

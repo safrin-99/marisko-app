@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 // SAKTI: Dashboard — kartu angka (menghitung naik + dibanding bulan lalu), grafik tren 6 bulan, aktivitas terbaru,
 // akses cepat. Animasi hanya lewat token tema & dimatikan bila pengguna memilih "kurangi gerak".
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const JUMLAH_BULAN = 6;
 const TABEL = { bastk: 'bastk_history', kredit: 'kwitansi_history', cash: 'kwitansi_cash_history', indent: 'kwitansi_indent_history' };
 const KARTU = [
@@ -45,10 +46,8 @@ function useHitungNaik(target) {
 function TitikLive() {
   return (
     <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-600 whitespace-nowrap" title="Data langsung dari database">
-      <span className="relative flex w-2 h-2">
-        <span className="absolute inline-flex w-full h-full rounded-full bg-green-700 opacity-60 animate-ping motion-reduce:animate-none"></span>
-        <span className="relative inline-flex w-2 h-2 rounded-full bg-green-700"></span>
-      </span>
+      {/* Titik tetap (tidak berdenyut): data diambil saat halaman dibuka & saat Segarkan, bukan siaran langsung */}
+      <span className="inline-flex w-2 h-2 rounded-full bg-green-700"></span>
       <span>Live DB</span>
     </span>
   );
@@ -270,8 +269,8 @@ export default function DashboardPage() {
     <div className="max-w-6xl mx-auto pb-12 space-y-6">
 
       <div>
-        <h2 className="ui-page-title">Selamat Datang, {adminName}! 👋</h2>
-        <p className="ui-page-subtitle">Ringkasan aktivitas MARISKO PERKASA hari ini.</p>
+        <h2 className="ui-page-title">Ringkasan {BULAN_PANJANG[new Date().getMonth()]} {new Date().getFullYear()}</h2>
+        <p className="ui-page-subtitle">Aktivitas MARISKO PERKASA, masuk sebagai {adminName}</p>
       </div>
 
       {errorMsg && (

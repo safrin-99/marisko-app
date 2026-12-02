@@ -102,7 +102,7 @@ export default function DataSpaPage() {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Data SPA BASTK ${row.no_bastk} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data SPA telah berhasil dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data SPA telah berhasil dihapus.', actionData: null });
   };
 
   const opsiLeasing = [
@@ -132,7 +132,7 @@ export default function DataSpaPage() {
             <p className="ui-modal-text">{modal.message}</p>
             <div className="flex w-full gap-3 justify-center">
               {modal.type === 'confirm_delete' ? (
-                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></>
+                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></>
               ) : (
                 <button onClick={tutupModal} className="ui-btn-primary w-full">Mengerti</button>
               )}
@@ -151,7 +151,7 @@ export default function DataSpaPage() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-5">
           <div>
             <h2 className="ui-page-title"><FolderOpen className="w-6 h-6 text-stone-500" /> Database Penjualan SPA</h2>
-            <p className="ui-page-subtitle">Pantau dan kelola seluruh riwayat data penjualan yang telah diinput.</p>
+            <p className="ui-page-subtitle">Pantau dan kelola seluruh riwayat data penjualan yang telah diinput</p>
           </div>
           <button onClick={segarkan} disabled={isLoading} className="ui-btn-sm w-full md:w-auto">
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data

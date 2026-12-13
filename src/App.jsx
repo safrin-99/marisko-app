@@ -1,24 +1,44 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { loadProfile, clearLocalLogin, signOutLocal } from './lib/auth';
 
 // Import Komponen Layout (Ini yang berisi Sidebar)
 import Layout from './components/Layout';
 
-// Import Semua Halaman (Pages)
+// Import Halaman (Pages): Login & Dashboard langsung dimuat (halaman pertama yang dilihat)
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import BastkPage from './pages/BastkPage';
-import BukuServisPage from './pages/BukuServisPage'; // SAKTI: Halaman Buku Servis Ditambahkan
-import CutiPage from './pages/CutiPage';
-import KwitansiPage from './pages/KwitansiPage';
-import KwitansiCashPage from './pages/KwitansiCashPage';
-import KwitansiIndentPage from './pages/KwitansiIndentPage';
-import NotaPage from './pages/NotaPage';
-import SettingsPage from './pages/SettingsPage';
-import InputSpaPage from './pages/InputSpaPage';
-import DataSpaPage from './pages/DataSpaPage';
+
+// SAKTI: Halaman lain baru diunduh saat dibuka, supaya file awal aplikasi lebih ringan.
+// Setelah deploy baru, nama file halaman lama sudah hilang di server; muat ulang SEKALI untuk
+// mengambil versi terbaru. Bila masih gagal (mis. tanpa internet), tampilkan pesan gagal, bukan layar kosong.
+const muatHalaman = (impor) => lazy(async () => {
+  try {
+    const modul = await impor();
+    sessionStorage.removeItem('muatUlangHalaman');
+    return modul;
+  } catch (err) {
+    if (navigator.onLine && sessionStorage.getItem('muatUlangHalaman') !== '1') {
+      sessionStorage.setItem('muatUlangHalaman', '1');
+      window.location.reload();
+      return new Promise(() => {}); // menunggu sampai halaman selesai dimuat ulang
+    }
+    throw err;
+  }
+});
+
+const BastkPage = muatHalaman(() => import('./pages/BastkPage'));
+const BukuServisPage = muatHalaman(() => import('./pages/BukuServisPage')); // SAKTI: Halaman Buku Servis Ditambahkan
+const CutiPage = muatHalaman(() => import('./pages/CutiPage'));
+const KwitansiPage = muatHalaman(() => import('./pages/KwitansiPage'));
+const KwitansiCashPage = muatHalaman(() => import('./pages/KwitansiCashPage'));
+const KwitansiIndentPage = muatHalaman(() => import('./pages/KwitansiIndentPage'));
+const NotaPage = muatHalaman(() => import('./pages/NotaPage'));
+const SettingsPage = muatHalaman(() => import('./pages/SettingsPage'));
+const InputSpaPage = muatHalaman(() => import('./pages/InputSpaPage'));
+const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
 
 // Komponen Sakti untuk Memblokir Akses (Protected Route)
 // Berbasis sesi Supabase Auth: mengisi localStorage secara manual tidak membuka halaman.
@@ -114,6 +134,50 @@ const AdminRoute = ({ children }) => {
   return children;
 };
 
+// Penanda saat file halaman sedang diunduh (pola yang sama dengan "Memuat data..." di Dashboard)
+const MemuatHalaman = () => (
+  <div role="status" className="flex flex-col items-center justify-center h-[80vh] text-stone-500">
+    <RefreshCw className="w-6 h-6 animate-spin mb-3 text-stone-400" />
+    <p className="text-sm">Memuat halaman...</p>
+  </div>
+);
+
+// Menangkap halaman yang gagal dimuat/ditampilkan agar sidebar tetap ada dan pengguna bisa mencoba lagi
+class BatasGalatHalaman extends React.Component {
+  state = { gagal: false };
+
+  static getDerivedStateFromError() {
+    return { gagal: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Halaman gagal dimuat/ditampilkan:', error);
+  }
+
+  render() {
+    if (this.state.gagal) {
+      return (
+        <div role="alert" className="flex flex-col items-center justify-center h-[80vh] text-stone-500">
+          <AlertCircle className="w-6 h-6 mb-3 text-red-700" />
+          <p className="text-sm mb-4">Halaman tidak dapat ditampilkan. Periksa koneksi internet, lalu muat ulang.</p>
+          <button type="button" onClick={() => window.location.reload()} className="ui-btn-primary">Muat Ulang</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// key = alamat halaman: pindah ke menu lain menghapus pesan gagal sebelumnya (halaman yang sama dipulihkan lewat tombol Muat Ulang)
+const AreaHalaman = ({ children }) => {
+  const { pathname } = useLocation();
+  return (
+    <BatasGalatHalaman key={pathname}>
+      <Suspense fallback={<MemuatHalaman />}>{children}</Suspense>
+    </BatasGalatHalaman>
+  );
+};
+
 export default function App() {
   return (
     <Router>
@@ -130,6 +194,7 @@ export default function App() {
         <Route path="/*" element={
           <ProtectedRoute>
             <Layout>
+              <AreaHalaman>
               <Routes>
                 {/* Default route otomatis diarahkan ke Dashboard */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -163,6 +228,7 @@ export default function App() {
                   </div>
                 } />
               </Routes>
+              </AreaHalaman>
             </Layout>
           </ProtectedRoute>
         } />

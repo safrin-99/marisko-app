@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Receipt, Edit, Trash2, RefreshCw, X, CheckCircle2, AlertCircle, Printer, Search, ChevronDown, Banknote, FileText, Clock, Download } from 'lucide-react';
+import { Receipt, Edit, Trash2, RefreshCw, X, CheckCircle2, AlertCircle, Printer, Search, Banknote, FileText, Clock, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNomorOtomatis } from '../lib/nomorOtomatis';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
+import HelperBastk from '../components/HelperBastk';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 
 export default function KwitansiCashPage() {
-  const [bastkList, setBastkList] = useState([]); 
+  const [bastkTerpilih, setBastkTerpilih] = useState(null); // BASTK yang dipilih di Helper (untuk isi Diterima Dari & No. BASTK)
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [modal, setModal] = useState({ isOpen: false, type: '', title: '', message: '', actionData: null });
@@ -29,7 +30,6 @@ export default function KwitansiCashPage() {
   const [diterimaDari, setDiterimaDari] = useState('');
   const [tipeMotor, setTipeMotor] = useState('');
   const [kasir, setKasir] = useState('');
-  const [pilihBastk, setPilihBastk] = useState(''); 
 
   const [offTheRoad, setOffTheRoad] = useState(0);
   const [bbn, setBbn] = useState(0);
@@ -42,8 +42,6 @@ export default function KwitansiCashPage() {
   const [potonganLecet, setPotonganLecet] = useState(0);
   const [sisaUangMuka, setSisaUangMuka] = useState(0);
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [dropdownSearch, setDropdownSearch] = useState('');
   
   const [logoBase64, setLogoBase64] = useState('');
 
@@ -63,7 +61,6 @@ export default function KwitansiCashPage() {
   }, [otr, bbn]);
 
   useEffect(() => {
-    fetchBastk();
     fetchLogo();
   }, []);
 
@@ -81,31 +78,17 @@ export default function KwitansiCashPage() {
     } catch (err) { }
   };
 
-  const fetchBastk = async () => {
-    try {
-      const { data } = await supabase.from('bastk_history').select('*').order('created_at', { ascending: false });
-      if (data) setBastkList(data);
-    } catch (err) {}
-  };
-
-  const handleSelectBastk = (val) => {
-    setPilihBastk(val);
-    setIsDropdownOpen(false);
-    setDropdownSearch('');
-    const foundBastk = bastkList.find(b => b?.noSurat === val);
-    if (foundBastk && !isEditing) {
-      setDiterimaDari(foundBastk?.namaKonsumen || '');
-      setNoBastk(foundBastk?.noSurat || '');
-    } else if (!val) {
+  // Memilih BASTK dari Helper (dicari di server): isi otomatis "Diterima Dari" & "No. BASTK"
+  const handlePilihBastk = (bastk) => {
+    setBastkTerpilih(bastk);
+    if (bastk && !isEditing) {
+      setDiterimaDari(bastk.namaKonsumen || '');
+      setNoBastk(bastk.noSurat || '');
+    } else if (!bastk) {
       setDiterimaDari('');
       setNoBastk('');
     }
   };
-
-  const filteredBastk = bastkList.filter(b => 
-    (b?.namaKonsumen || '').toLowerCase().includes(dropdownSearch.toLowerCase()) || 
-    (b?.noSurat || '').toLowerCase().includes(dropdownSearch.toLowerCase())
-  );
 
   const formatRupiah = (number) => new Intl.NumberFormat('id-ID').format(number);
   const parseNumber = (val) => {
@@ -195,7 +178,7 @@ export default function KwitansiCashPage() {
   };
 
   const resetForm = () => {
-    setNoInvoice(''); setNoBastk(''); setTanggal(''); setDiterimaDari(''); setTipeMotor(''); setKasir(''); setPilihBastk('');
+    setNoInvoice(''); setNoBastk(''); setTanggal(''); setDiterimaDari(''); setTipeMotor(''); setKasir(''); setBastkTerpilih(null);
     setOffTheRoad(0); setBbn(0); setIndent(0); setOtr(0); setDiskon(0); setTransfer(0);
     setAccesoris(0); setPotonganLecet(0); setSisaUangMuka(0);
     setIsEditing(false); setOriginalNo('');
@@ -417,28 +400,7 @@ export default function KwitansiCashPage() {
               {!isEditing && (
                 <div className="ui-panel p-4 relative">
                   <label className="ui-label flex items-center"><Search className="w-3.5 h-3.5 mr-1.5" /> Helper BASTK :</label>
-                  <div className="relative w-full">
-                    <div onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="ui-input flex items-center justify-between cursor-pointer hover:border-stone-400">
-                      <span className="truncate">{pilihBastk ? `${bastkList.find(b => b?.noSurat === pilihBastk)?.namaKonsumen || ''} - ${pilihBastk}` : '-- Cari BASTK --'}</span>
-                      <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                    </div>
-                    {isDropdownOpen && (
-                      <div className="absolute z-50 w-full mt-1.5 bg-white border border-stone-200 rounded-lg shadow-lg max-h-72 flex flex-col overflow-hidden">
-                        <div className="p-2 border-b border-stone-200 bg-stone-50">
-                          <input autoFocus type="text" className="w-full h-9 px-3 bg-white border border-stone-300 rounded-md text-sm outline-none focus:border-stone-900" placeholder="Ketik Nama/No BASTK..." value={dropdownSearch} onChange={(e) => setDropdownSearch(e.target.value)} />
-                        </div>
-                        <div className="overflow-y-auto p-1 ui-scroll-thin">
-                          <div className="px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 rounded-md cursor-pointer transition-colors" onClick={() => handleSelectBastk('')}><X className="w-4 h-4 inline mr-2" /> Batal / Kosongkan Pilihan</div>
-                          {filteredBastk.map((b, idx) => (
-                            <div key={`${b?.noSurat}-${idx}`} className="px-3 py-2.5 text-sm text-stone-700 hover:bg-stone-100 rounded-md cursor-pointer transition-colors" onClick={() => handleSelectBastk(b?.noSurat)}>
-                              <span className="font-semibold block text-stone-900">{b?.namaKonsumen}</span>
-                              <span className="font-mono text-xs text-stone-500 block">{b?.noSurat}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <HelperBastk terpilih={bastkTerpilih} onPilih={handlePilihBastk} />
                 </div>
               )}
               

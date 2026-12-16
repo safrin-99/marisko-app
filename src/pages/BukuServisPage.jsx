@@ -1,35 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { BookOpen, Search, Printer, AlertCircle, RefreshCw, X, Download } from 'lucide-react';
-import { supabase } from '../lib/supabase';
+import { useRiwayatHalaman } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
 
 export default function BukuServisPage() {
-  const [bastkData, setBastkData] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  const [searchTerm, setSearchTerm] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-
-  useEffect(() => {
-    fetchBastkData();
-  }, []);
-
-  const fetchBastkData = async () => {
-    setIsLoading(true);
-    try {
-      const { data, error } = await supabase
-        .from('bastk_history')
-        .select('*')
-        .order('created_at', { ascending: false });
-      
-      if (!error && data) {
-        setBastkData(data);
-      }
-    } catch (err) {
-      console.error("Gagal menarik data BASTK", err);
-    }
-    setIsLoading(false);
-  };
+  // SAKTI: Daftar BASTK diambil per halaman (50 baris) dari server; pencarian & filter tanggal di server, lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({
+    tabel: 'bastk_history',
+    kolomCari: ['noSurat', 'namaKonsumen'],
+    kolomTanggal: 'tglSerah',
+    kolomUrut: 'id',
+  });
 
   const handlePrint = (data) => {
     
@@ -243,29 +224,22 @@ export default function BukuServisPage() {
     bingkai.contentWindow.addEventListener('afterprint', () => setTimeout(() => bingkai.remove(), 0));
   };
 
-  const getFilteredData = () => {
-    return bastkData.filter((row) => {
-      if (startDate && row.tglSerah < startDate) return false;
-      if (endDate && row.tglSerah > endDate) return false;
-      
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.noSurat || ''} ${row?.namaKonsumen || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredData = getFilteredData();
-
-  const exportToExcel = () => {
-    if (filteredData.length === 0) {
+  const exportToExcel = async () => {
+    let semuaData;
+    try {
+      semuaData = await riwayat.unduhSemua();
+    } catch {
+      alert('Data belum bisa diambil dari database. Periksa koneksi internet lalu coba lagi.');
+      return;
+    }
+    if (semuaData.length === 0) {
       alert('Tidak ada data untuk diekspor ke Excel.');
       return;
     }
 
     let csvContent = `No. BASTK,Tanggal BASTK,Nama Konsumen,Tipe Kendaraan,Warna,No. Rangka,No. Mesin\n`;
 
-    filteredData.forEach((row) => {
+    semuaData.forEach((row) => {
         const rowData = [
             `"${row.noSurat}"`,
             `"${row.tglSerah}"`,
@@ -298,11 +272,11 @@ export default function BukuServisPage() {
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
-          <button onClick={fetchBastkData} className="ui-btn-sm flex-1 md:flex-none">
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+          <button onClick={riwayat.segarkan} className="ui-btn-sm flex-1 md:flex-none">
+            <RefreshCw className={`w-4 h-4 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
           </button>
-          <button onClick={exportToExcel} className="ui-btn-sm flex-1 md:flex-none">
-            <Download className="w-4 h-4" /> Ekspor Excel
+          <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 md:flex-none">
+            {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor Excel
           </button>
         </div>
       </div>
@@ -315,8 +289,8 @@ export default function BukuServisPage() {
             <input
               type="text"
               placeholder="Cari nama atau No. BASTK..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              value={riwayat.searchTerm}
+              onChange={(e) => riwayat.setSearchTerm(e.target.value)}
               className="ui-search"
             />
           </div>
@@ -325,8 +299,8 @@ export default function BukuServisPage() {
             <span className="ui-filter-label">Dari:</span>
             <input
               type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              value={riwayat.startDate}
+              onChange={(e) => riwayat.setStartDate(e.target.value)}
               className="ui-filter-date"
             />
           </div>
@@ -335,15 +309,15 @@ export default function BukuServisPage() {
             <span className="ui-filter-label">Sampai:</span>
             <input
               type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              value={riwayat.endDate}
+              onChange={(e) => riwayat.setEndDate(e.target.value)}
               className="ui-filter-date"
             />
           </div>
 
-          {(searchTerm || startDate || endDate) && (
+          {riwayat.adaFilter && (
             <button
-              onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }}
+              onClick={riwayat.resetFilter}
               className="ui-btn-icon ml-auto sm:ml-0"
               title="Reset Filter"
             >
@@ -362,14 +336,17 @@ export default function BukuServisPage() {
                 <th className="ui-th text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-stone-100">
-              {isLoading ? (
+            {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
+            <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+              {riwayat.isLoading && riwayat.rows.length === 0 ? (
                 <tr><td colSpan="4" className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
-              ) : filteredData.length === 0 ? (
-                <tr><td colSpan="4" className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-stone-400" /> Belum ada data BASTK.</td></tr>
+              ) : riwayat.gagal ? (
+                <tr><td colSpan="4" className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
+              ) : riwayat.rows.length === 0 ? (
+                <tr><td colSpan="4" className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-stone-400" /> {riwayat.adaFilter ? 'Tidak ada data BASTK yang ditemukan.' : 'Belum ada data BASTK.'}</td></tr>
               ) : (
-                filteredData.map((item, idx) => (
-                  <tr key={idx} className="ui-tr">
+                riwayat.rows.map((item) => (
+                  <tr key={item.id} className="ui-tr">
                     <td className="ui-td ui-docno">{item.noSurat}</td>
                     <td className="ui-td whitespace-nowrap">
                       <div className="font-semibold text-stone-900">{item.namaKonsumen}</div>
@@ -389,6 +366,8 @@ export default function BukuServisPage() {
             </tbody>
           </table>
         </div>
+
+        <PaginasiRiwayat riwayat={riwayat} />
       </div>
     </div>
   );

@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 // SAKTI: Menambahkan Search pada import lucide-react
-import { FileText, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, Search, ScanLine, Info, ClipboardPaste } from 'lucide-react';
+import { FileText, Edit, Trash2, RefreshCw, Clock, ChevronDown, ChevronLeft, ChevronRight, X, CheckCircle2, AlertCircle, Printer, Search, ScanLine, Info, ClipboardPaste } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { formatRupiah } from '../lib/angka';
 import { getLogosSignedUrl } from '../lib/storage';
 import { scanKtp, susunAlamat } from '../lib/bacaKtp';
 import { jsPDF } from "jspdf";
@@ -11,6 +12,9 @@ import { DAFTAR_KATEGORI, OPSI_PEMBIAYAAN } from '../lib/pilihanBastk';
 // SAKTI: Penomoran BASTK berurutan per kategori, format: <nomor>/<kode>/<bulan romawi>/<tahun>, mis. 1416/MP/BL/X/2026
 const BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const POLA_NOMOR = /^\s*(\d+)\/(.+)\/(?:I|II|III|IV|V|VI|VII|VIII|IX|X|XI|XII)\/\d{4}\s*$/;
+
+// SAKTI: Riwayat diambil per halaman dari server agar data berbulan-bulan lalu tetap bisa dibuka dan dicari
+const PER_HALAMAN = 50;
 
 // Nomor yang sudah terpakai di dokumen kertas (di luar aplikasi), agar usulan nomor melanjutkan dari sana
 const NOMOR_TERPAKAI_DI_LUAR_APLIKASI = { 'BASTK POS BUOL': 1415 };
@@ -40,9 +44,16 @@ const formatNomorBastk = (nomor, rows) => {
 
 export default function BastkPage() {
   const [kategori, setKategori] = useState('BASTK INDUK');
-  const [historyData, setHistoryData] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [historyData, setHistoryData] = useState([]); // baris pada halaman riwayat yang sedang dilihat
+  const [totalRiwayat, setTotalRiwayat] = useState(0);
+  const [halaman, setHalaman] = useState(0); // halaman yang diminta
+  const [halamanTampil, setHalamanTampil] = useState(0); // halaman yang isinya sudah tampil di tabel
+  const [gagalMuat, setGagalMuat] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const permintaanTerakhir = useRef(0);
+  const permintaanNomor = useRef(0);
+  const nomorTerakhirRef = useRef([]); // 10 nomor terakhir kategori ini, untuk usulan nomor otomatis
 
   const [ttdBase64, setTtdBase64] = useState('');
 
@@ -74,17 +85,13 @@ export default function BastkPage() {
 
   // SAKTI: State baru untuk fitur pencarian
   const [searchTerm, setSearchTerm] = useState('');
+  const [cariAktif, setCariAktif] = useState(''); // kata kunci yang sudah lewat jeda ketik, dipakai untuk mencari di server
 
   // SAKTI: State baru untuk Filter Tanggal
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
   const opsiPembiayaan = OPSI_PEMBIAYAAN;
-
-  useEffect(() => {
-    fetchSettingsImages();
-    fetchHistory();
-  }, [kategori]);
 
   const fetchSettingsImages = async () => {
     try {
@@ -191,20 +198,69 @@ export default function BastkPage() {
     }
   };
 
+  // SAKTI: Satu halaman (50 baris) riwayat kategori ini; pencarian & filter tanggal dijalankan di server
   const fetchHistory = async () => {
+    const ke = ++permintaanTerakhir.current;
     setIsLoading(true);
-    const { data, error } = await supabase
+    setGagalMuat(false);
+    let query = supabase
       .from('bastk_history')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('kategori', kategori)
       .order('created_at', { ascending: false })
-      .limit(100);
-    if (!error && data) {
-      setHistoryData(data);
-      isiNomorOtomatis(data);
+      .order('id', { ascending: false })
+      .range(halaman * PER_HALAMAN, halaman * PER_HALAMAN + PER_HALAMAN - 1);
+    if (startDate) query = query.gte('tglSerah', startDate);
+    if (endDate) query = query.lte('tglSerah', endDate);
+    // Tanda baca yang mengganggu filter "or" dibuang dari kata kunci
+    const kunci = cariAktif.replace(/[,()%*\\"]/g, ' ').trim();
+    if (kunci) query = query.or(`noSurat.ilike.%${kunci}%,namaKonsumen.ilike.%${kunci}%`);
+    const { data, count, error, status } = await query;
+    if (ke !== permintaanTerakhir.current) return;
+    // Halaman yang diminta sudah tidak ada (data berkurang): kembali ke halaman pertama
+    if ((status === 416 || error?.code === 'PGRST103') && halaman > 0) {
+      setHalaman(0);
+      return;
+    }
+    if (error) {
+      setGagalMuat(true);
+      setHistoryData([]);
+      setTotalRiwayat(0);
+      setHalamanTampil(0);
+    } else {
+      setHistoryData(data || []);
+      setTotalRiwayat(count || 0);
+      setHalamanTampil(halaman);
     }
     setIsLoading(false);
   };
+
+  // Usulan nomor otomatis memakai 10 nomor terakhir kategori ini, bukan baris pada halaman yang sedang dilihat
+  const muatNomorTerakhir = async () => {
+    const ke = ++permintaanNomor.current;
+    const { data } = await supabase.from('bastk_history').select('noSurat').eq('kategori', kategori).order('created_at', { ascending: false }).limit(10);
+    if (ke !== permintaanNomor.current || !data) return;
+    nomorTerakhirRef.current = data;
+    isiNomorOtomatis(data);
+  };
+
+  const segarkan = () => { fetchHistory(); muatNomorTerakhir(); };
+
+  useEffect(() => {
+    fetchSettingsImages();
+    muatNomorTerakhir();
+  }, [kategori]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- memuat ulang saat kategori, halaman, atau filter berubah
+    fetchHistory();
+  }, [kategori, halaman, cariAktif, startDate, endDate]);
+
+  // Pencarian dijalankan sesaat setelah berhenti mengetik
+  useEffect(() => {
+    const t = setTimeout(() => { setCariAktif(searchTerm.trim()); setHalaman(0); }, 350);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
 
   const handleSubmit = async (e, izinkanLompat = false) => {
     if (e) e.preventDefault();
@@ -271,7 +327,10 @@ export default function BastkPage() {
         setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: 'Dokumen BASTK berhasil dibuat dan siap untuk dicetak.', actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      muatNomorTerakhir();
+      // Dokumen baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (!isEditing && halaman > 0) setHalaman(0);
+      else fetchHistory();
     } catch (err) {
       // Database juga menolak nomor kembar (indeks unik), mis. bila dua orang menyimpan nomor yang sama bersamaan
       if (err?.code === '23505') tolakNomorGanda();
@@ -301,7 +360,10 @@ export default function BastkPage() {
     // SAKTI: Pastikan database benar-benar menghapus datanya sebelum bilang "Terhapus"
     // Hapus tepat satu baris (berdasarkan id), bukan semua baris yang nomornya sama
     const { data: deleted, error } = await supabase.from('bastk_history').delete().eq('id', row.id).select();
-    fetchHistory();
+    muatNomorTerakhir();
+    // Bila yang dihapus satu-satunya baris di halaman ini, mundur satu halaman
+    if (!error && deleted?.length && historyData.length === 1 && halaman > 0) setHalaman((h) => h - 1);
+    else fetchHistory();
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Dokumen BASTK No: ${noSuratId} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
@@ -315,7 +377,7 @@ export default function BastkPage() {
     setNoRangka(''); setNoMesin(''); setWarna(''); setHadiah('');
     setIsEditing(false); setOriginalId(null); setNomorAsli('');
     setScanKtpStatus({ proses: false, persen: 0, sukses: '', koreksi: '', catatan: [], peringatan: [] });
-    isiNomorOtomatis(historyData);
+    isiNomorOtomatis(nomorTerakhirRef.current);
   };
 
   const generateBastkPDF = (data) => {
@@ -421,23 +483,13 @@ export default function BastkPage() {
   };
 
   // =========================================================================
-  // SAKTI: FUNGSI FILTER DATA BERDASARKAN TANGGAL & PENCARIAN
+  // SAKTI: Penomoran halaman riwayat (pencarian & filter tanggal sudah dijalankan di server, lihat fetchHistory)
   // =========================================================================
-  const getFilteredData = () => {
-    return historyData.filter((row) => {
-      // 1. Filter Tanggal (berdasarkan Tanggal Serah Terima)
-      if (startDate && row.tglSerah < startDate) return false;
-      if (endDate && row.tglSerah > endDate) return false;
-
-      // 2. Filter Teks Pencarian
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.noSurat || ''} ${row?.namaKonsumen || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredHistoryData = getFilteredData();
+  // Angka "Menampilkan x–y" mengikuti baris yang benar-benar sudah tampil, bukan halaman yang baru diminta
+  const dari = totalRiwayat === 0 ? 0 : halamanTampil * PER_HALAMAN + 1;
+  const sampai = Math.min(totalRiwayat, (halamanTampil + 1) * PER_HALAMAN);
+  const adaSebelumnya = halaman > 0;
+  const adaBerikutnya = sampai < totalRiwayat;
 
   const inputClass = "ui-input";
   const labelClass = "ui-label";
@@ -497,7 +549,7 @@ export default function BastkPage() {
                 <label className="ui-label mb-3 text-center md:text-left">Pilih Kategori BASTK</label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 md:gap-3">
                   {DAFTAR_KATEGORI.map((nama, idx) => (
-                    <button key={nama} type="button" onClick={() => setKategori(nama)} className={kategori === nama ? 'ui-choice-active' : 'ui-choice'}>{idx + 1}. {nama}</button>
+                    <button key={nama} type="button" onClick={() => { if (nama === kategori) return; setKategori(nama); setHalaman(0); setHistoryData([]); setIsLoading(true); }} className={kategori === nama ? 'ui-choice-active' : 'ui-choice'}>{idx + 1}. {nama}</button>
                   ))}
                 </div>
               </div>
@@ -597,7 +649,7 @@ export default function BastkPage() {
               <h3 className="ui-card-title shrink-0">Riwayat {kategori}</h3>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button onClick={fetchHistory} className="ui-btn-sm flex-1 sm:flex-none">
+                <button onClick={segarkan} className="ui-btn-sm flex-1 sm:flex-none">
                   <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
                 </button>
               </div>
@@ -620,7 +672,7 @@ export default function BastkPage() {
                 <input
                   type="date"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  onChange={(e) => { setStartDate(e.target.value); setHalaman(0); }}
                   className="ui-filter-date"
                 />
               </div>
@@ -630,14 +682,14 @@ export default function BastkPage() {
                 <input
                   type="date"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  onChange={(e) => { setEndDate(e.target.value); setHalaman(0); }}
                   className="ui-filter-date"
                 />
               </div>
 
               {(searchTerm || startDate || endDate) && (
                 <button
-                  onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }}
+                  onClick={() => { setSearchTerm(''); setCariAktif(''); setStartDate(''); setEndDate(''); setHalaman(0); }}
                   className="ui-btn-icon"
                   title="Reset Filter"
                 >
@@ -658,18 +710,31 @@ export default function BastkPage() {
                   <th className="ui-th text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredHistoryData.length === 0 ? (
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat tiap mengetik/ganti halaman */}
+              <tbody className={`divide-y divide-stone-100 ${isLoading && historyData.length > 0 ? 'opacity-60' : ''}`}>
+                {isLoading && historyData.length === 0 ? (
+                  <tr>
+                    <td colSpan="4" className="ui-empty">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...
+                    </td>
+                  </tr>
+                ) : gagalMuat ? (
+                  <tr>
+                    <td colSpan="4" className="ui-empty">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.
+                    </td>
+                  </tr>
+                ) : historyData.length === 0 ? (
                   <tr>
                     <td colSpan="4" className="ui-empty">
                       Tidak ada data BASTK yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredHistoryData.map((row, index) => {
+                  historyData.map((row) => {
                     const { date, time } = formatDateTime(row.created_at, row.tglSerah);
                     return (
-                      <tr key={index} className="ui-tr">
+                      <tr key={row.id} className="ui-tr">
                         <td className="ui-td ui-docno">{row.noSurat}</td>
                         <td className="ui-td whitespace-nowrap">
                           <div className="font-medium text-stone-800">{date}</div>
@@ -697,6 +762,18 @@ export default function BastkPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3 border-t border-stone-200">
+            <p className="text-xs text-stone-500 tabular-nums">Menampilkan <b className="text-stone-900">{dari}–{sampai}</b> dari <b className="text-stone-900">{formatRupiah(totalRiwayat)}</b> data</p>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setHalaman((h) => h - 1)} disabled={!adaSebelumnya || isLoading} className={`ui-btn-sm flex-1 sm:flex-none ${!adaSebelumnya ? 'opacity-60 pointer-events-none' : ''}`}>
+                <ChevronLeft className="w-3.5 h-3.5" /> Sebelumnya
+              </button>
+              <button onClick={() => setHalaman((h) => h + 1)} disabled={!adaBerikutnya || isLoading} className={`ui-btn-sm flex-1 sm:flex-none ${!adaBerikutnya ? 'opacity-60 pointer-events-none' : ''}`}>
+                Selanjutnya <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

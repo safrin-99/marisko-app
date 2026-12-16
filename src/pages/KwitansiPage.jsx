@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { Receipt, Edit, Trash2, RefreshCw, X, CheckCircle2, AlertCircle, Printer, Search, ChevronDown, FileText, Clock, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNomorOtomatis } from '../lib/nomorOtomatis';
+import { useRiwayatHalaman } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 
 export default function KwitansiPage() {
-  const [historyData, setHistoryData] = useState([]);
   const [bastkList, setBastkList] = useState([]); 
-  const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [modal, setModal] = useState({ isOpen: false, type: '', title: '', message: '', actionData: null });
@@ -19,6 +19,11 @@ export default function KwitansiPage() {
   const [noInvoice, setNoInvoice] = useState(''); 
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir (mis. KWI-0718 -> KWI-0719)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal di server, lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({
+    tabel: 'kwitansi_history', kolomCari: ['noInvoice', 'diterimaDari', 'tipeMotor', 'kasir'], kolomTanggal: 'tanggal', kolomUrut: 'noInvoice',
+    nomor: { kolom: 'noInvoice', pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.noInvoice)) },
+  });
   const [noBastk, setNoBastk] = useState(''); 
   const [tanggal, setTanggal] = useState('');
   const [diterimaDari, setDiterimaDari] = useState('');
@@ -41,12 +46,8 @@ export default function KwitansiPage() {
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [dropdownSearch, setDropdownSearch] = useState('');
-  const [searchTerm, setSearchTerm] = useState('');
   const [logoBase64, setLogoBase64] = useState('');
 
-  // SAKTI: State baru untuk Filter Tanggal
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
     if (!isEditing) {
@@ -64,7 +65,6 @@ export default function KwitansiPage() {
   }, [otr, bbn, isEditing]);
 
   useEffect(() => {
-    fetchHistory();
     fetchBastk();
     fetchLogo();
   }, []);
@@ -81,18 +81,6 @@ export default function KwitansiPage() {
         reader.readAsDataURL(blob);
       }
     } catch (err) { }
-  };
-
-  const fetchHistory = async () => {
-    setIsLoading(true);
-    try {
-      const { data } = await supabase.from('kwitansi_history').select('*').order('created_at', { ascending: false }).limit(100);
-      if (data) {
-        setHistoryData(data);
-        isiNoInvoiceOtomatis(data.map((r) => r.noInvoice));
-      }
-    } catch (err) {}
-    setIsLoading(false);
   };
 
   const fetchBastk = async () => {
@@ -175,7 +163,9 @@ export default function KwitansiPage() {
         setModal({ isOpen: true, type: 'success', title: 'Tersimpan!', message: 'Kwitansi berhasil dibuat.', actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      // Dokumen baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (isEditing) riwayat.segarkan();
+      else riwayat.setelahSimpanBaru();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal', message: 'Koneksi database terputus.' });
     }
@@ -202,7 +192,7 @@ export default function KwitansiPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya; beri tahu bila gagal
     const { data: deleted, error } = await supabase.from('kwitansi_history').delete().eq('noInvoice', id).select();
-    fetchHistory();
+    riwayat.setelahHapus(!error && deleted?.length > 0);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Invoice No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
     }
@@ -213,7 +203,7 @@ export default function KwitansiPage() {
     setOffTheRoad(0); setBbn(0); setIndent(0); setOtr(0); setDpGross(0); setDiskon(0); setTransfer(0);
     setAccesoris(0); setPotonganLecet(0); setSisaUangMuka(0);
     setIsEditing(false); setOriginalNo('');
-    isiNoInvoiceOtomatis(historyData.map((r) => r.noInvoice));
+    isiNoInvoiceOtomatis(riwayat.nomorTerakhir.current.map((r) => r.noInvoice));
   };
 
   const generatePDF = (data) => {
@@ -344,36 +334,24 @@ export default function KwitansiPage() {
   };
 
   // =========================================================================
-  // SAKTI: FUNGSI FILTER DATA BERDASARKAN TANGGAL & PENCARIAN
-  // =========================================================================
-  const getFilteredData = () => {
-    return historyData.filter((row) => {
-      // 1. Filter Tanggal
-      if (startDate && row.tanggal < startDate) return false;
-      if (endDate && row.tanggal > endDate) return false;
-      
-      // 2. Filter Teks Pencarian
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.noInvoice || ''} ${row?.diterimaDari || ''} ${row?.tipeMotor || ''} ${row?.kasir || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredHistoryData = getFilteredData();
-
-  // =========================================================================
   // SAKTI: FUNGSI EKSPOR KE EXCEL BERDASARKAN FILTER SAAT INI
   // =========================================================================
-  const exportToExcel = () => {
-    if (filteredHistoryData.length === 0) {
+  const exportToExcel = async () => {
+    let semuaData;
+    try {
+      semuaData = await riwayat.unduhSemua();
+    } catch (err) {
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Mengunduh', message: 'Data belum bisa diambil dari database. Periksa koneksi internet lalu coba lagi.' });
+      return;
+    }
+    if (semuaData.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Data Kosong', message: 'Tidak ada data untuk diekspor ke Excel.' });
       return;
     }
 
     let csvContent = `No. Invoice,Tanggal,Diterima Dari,Leasing,Tipe Motor,Kasir,OTR,BBN,Off The Road,DP Gross,Diskon,Indent,Accesoris,Transfer,Potongan Lecet,Sisa Uang Muka\n`;
 
-    filteredHistoryData.forEach((row) => {
+    semuaData.forEach((row) => {
         const rowData = [
             `"${row.noInvoice}"`,
             `"${row.tanggal}"`,
@@ -535,11 +513,11 @@ export default function KwitansiPage() {
               </h3>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button onClick={fetchHistory} className="ui-btn-sm flex-1 sm:flex-none">
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+                <button onClick={riwayat.segarkan} className="ui-btn-sm flex-1 sm:flex-none">
+                  <RefreshCw className={`w-3.5 h-3.5 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
                 </button>
-                <button onClick={exportToExcel} className="ui-btn-sm flex-1 sm:flex-none">
-                  <Download className="w-4 h-4" /> Ekspor ke Excel
+                <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 sm:flex-none">
+                  {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor ke Excel
                 </button>
               </div>
             </div>
@@ -550,8 +528,8 @@ export default function KwitansiPage() {
                 <input
                   type="text"
                   placeholder="Cari Nama / No. Invoice..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  value={riwayat.searchTerm}
+                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
                   className="ui-search"
                 />
               </div>
@@ -560,8 +538,8 @@ export default function KwitansiPage() {
                 <span className="ui-filter-label">Dari:</span>
                 <input
                   type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  value={riwayat.startDate}
+                  onChange={(e) => riwayat.setStartDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
@@ -570,15 +548,15 @@ export default function KwitansiPage() {
                 <span className="ui-filter-label">Sampai:</span>
                 <input
                   type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  value={riwayat.endDate}
+                  onChange={(e) => riwayat.setEndDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
 
-              {(searchTerm || startDate || endDate) && (
+              {riwayat.adaFilter && (
                 <button
-                  onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }}
+                  onClick={riwayat.resetFilter}
                   className="ui-btn-icon"
                   title="Reset Filter"
                 >
@@ -600,15 +578,28 @@ export default function KwitansiPage() {
                   <th className="ui-th text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredHistoryData.length === 0 ? (
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
+              <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+                {riwayat.isLoading && riwayat.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...
+                    </td>
+                  </tr>
+                ) : riwayat.gagal ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.
+                    </td>
+                  </tr>
+                ) : riwayat.rows.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="ui-empty">
                       Tidak ada data Kwitansi Kredit yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredHistoryData.map((row, idx) => {
+                  riwayat.rows.map((row, idx) => {
                     const { date, time } = formatDateTime(row.created_at, row.tanggal);
                     return (
                       <tr key={`${row?.noInvoice || idx}-${idx}`} className="ui-tr">
@@ -641,6 +632,8 @@ export default function KwitansiPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginasiRiwayat riwayat={riwayat} />
         </div>
       </div>
     </>

@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { ScrollText, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, FileText, Search, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNomorOtomatis } from '../lib/nomorOtomatis';
+import { useRiwayatHalaman } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 
 export default function NotaPage() {
   const [kategoriNota, setKategoriNota] = useState('PEMASUKAN');
-  const [historyData, setHistoryData] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoBase64, setLogoBase64] = useState('');
 
@@ -21,6 +21,12 @@ export default function NotaPage() {
   const [noInvoice, setNoInvoice] = useState('');
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir di kategori yang sama (Pemasukan / Pengeluaran)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal di server, lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({
+    tabel: 'nota_history', kolomCari: ['no_invoice', 'penerima', 'kasir'], kolomTanggal: 'tanggal', kolomUrut: 'id',
+    saring: (q) => q.eq('kategori', kategoriNota), kunciSaring: kategoriNota,
+    nomor: { kolom: 'no_invoice', saring: (q) => q.eq('kategori', kategoriNota), pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.no_invoice)) },
+  });
   const [noBastk, setNoBastk] = useState('');
   const [tanggal, setTanggal] = useState('');
   const [penerima, setPenerima] = useState('');
@@ -29,16 +35,11 @@ export default function NotaPage() {
   const getInitialItems = () => Array.from({ length: 5 }, () => ({ nama: '', jumlah: '', warna: '', leasing: '', harga: 0 }));
   const [items, setItems] = useState(getInitialItems());
 
-  // SAKTI: State untuk Pencarian dan Filter Tanggal
-  const [searchTerm, setSearchTerm] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
 
   const tabs = ['PEMASUKAN', 'PENGELUARAN', 'INSENTIF', 'MATERAI'];
 
   useEffect(() => {
     fetchLogo();
-    fetchHistory();
     resetForm();
   }, [kategoriNota]);
 
@@ -54,21 +55,6 @@ export default function NotaPage() {
         reader.readAsDataURL(blob);
       }
     } catch (err) { }
-  };
-
-  const fetchHistory = async () => {
-    setIsLoading(true);
-    const { data, error } = await supabase
-      .from('nota_history')
-      .select('*')
-      .eq('kategori', kategoriNota)
-      .order('created_at', { ascending: false })
-      .limit(100);
-    if (!error && data) {
-      setHistoryData(data);
-      isiNoInvoiceOtomatis(data.map((r) => r.no_invoice));
-    }
-    setIsLoading(false);
   };
 
   const formatRupiah = (number) => new Intl.NumberFormat('id-ID').format(number || 0);
@@ -147,7 +133,9 @@ export default function NotaPage() {
         setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: `Nota ${kategoriNota} siap dicetak.`, actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      // Dokumen baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (isEditing) riwayat.segarkan();
+      else riwayat.setelahSimpanBaru();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal', message: 'Koneksi database terputus / Tabel belum dibuat.' });
     }
@@ -187,7 +175,7 @@ export default function NotaPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya sebelum bilang "Terhapus"
     const { data: deleted, error } = await supabase.from('nota_history').delete().eq('id', id).select();
-    fetchHistory();
+    riwayat.setelahHapus(!error && deleted?.length > 0);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: 'Nota belum terhapus. Periksa koneksi internet lalu coba lagi.', actionData: null });
       return;
@@ -199,7 +187,7 @@ export default function NotaPage() {
     setNoInvoice(''); setNoBastk(''); setTanggal(''); setPenerima(''); setKasir('');
     setItems(getInitialItems());
     setIsEditing(false); setOriginalId('');
-    isiNoInvoiceOtomatis(historyData.filter((r) => r.kategori === kategoriNota).map((r) => r.no_invoice));
+    isiNoInvoiceOtomatis(riwayat.nomorTerakhir.current.map((r) => r.no_invoice));
   };
 
   const generatePDF = (data) => {
@@ -367,36 +355,24 @@ export default function NotaPage() {
   };
 
   // =========================================================================
-  // SAKTI: FUNGSI FILTER DATA BERDASARKAN TANGGAL & PENCARIAN
-  // =========================================================================
-  const getFilteredData = () => {
-    return historyData.filter((row) => {
-      // 1. Filter Tanggal
-      if (startDate && row.tanggal < startDate) return false;
-      if (endDate && row.tanggal > endDate) return false;
-      
-      // 2. Filter Teks Pencarian
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.no_invoice || ''} ${row?.penerima || ''} ${row?.kasir || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredHistoryData = getFilteredData();
-
-  // =========================================================================
   // SAKTI: FUNGSI EKSPOR KE EXCEL BERDASARKAN FILTER SAAT INI
   // =========================================================================
-  const exportToExcel = () => {
-    if (filteredHistoryData.length === 0) {
+  const exportToExcel = async () => {
+    let semuaData;
+    try {
+      semuaData = await riwayat.unduhSemua();
+    } catch (err) {
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Mengunduh', message: 'Data belum bisa diambil dari database. Periksa koneksi internet lalu coba lagi.' });
+      return;
+    }
+    if (semuaData.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Data Kosong', message: 'Tidak ada data untuk diekspor ke Excel.' });
       return;
     }
 
     let csvContent = `No. Invoice,Tanggal,Kasir,Penerima,Kategori,Total Nominal (Rp)\n`;
 
-    filteredHistoryData.forEach((row) => {
+    semuaData.forEach((row) => {
         const rowData = [
             `"${row.no_invoice}"`,
             `"${row.tanggal}"`,
@@ -566,11 +542,11 @@ export default function NotaPage() {
               </h3>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button onClick={fetchHistory} className="ui-btn-sm flex-1 sm:flex-none">
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+                <button onClick={riwayat.segarkan} className="ui-btn-sm flex-1 sm:flex-none">
+                  <RefreshCw className={`w-3.5 h-3.5 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
                 </button>
-                <button onClick={exportToExcel} className="ui-btn-sm flex-1 sm:flex-none">
-                  <Download className="w-4 h-4" /> Ekspor ke Excel
+                <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 sm:flex-none">
+                  {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor ke Excel
                 </button>
               </div>
             </div>
@@ -581,8 +557,8 @@ export default function NotaPage() {
                 <input
                   type="text"
                   placeholder="Cari No / Penerima / Kasir..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  value={riwayat.searchTerm}
+                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
                   className="ui-search"
                 />
               </div>
@@ -591,8 +567,8 @@ export default function NotaPage() {
                 <span className="ui-filter-label">Dari:</span>
                 <input
                   type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  value={riwayat.startDate}
+                  onChange={(e) => riwayat.setStartDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
@@ -601,15 +577,15 @@ export default function NotaPage() {
                 <span className="ui-filter-label">Sampai:</span>
                 <input
                   type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  value={riwayat.endDate}
+                  onChange={(e) => riwayat.setEndDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
 
-              {(searchTerm || startDate || endDate) && (
+              {riwayat.adaFilter && (
                 <button
-                  onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }}
+                  onClick={riwayat.resetFilter}
                   className="ui-btn-icon"
                   title="Reset Filter"
                 >
@@ -630,15 +606,28 @@ export default function NotaPage() {
                   <th className="ui-th text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-stone-100">
-                {filteredHistoryData.length === 0 ? (
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
+              <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+                {riwayat.isLoading && riwayat.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan="4" className="ui-empty">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...
+                    </td>
+                  </tr>
+                ) : riwayat.gagal ? (
+                  <tr>
+                    <td colSpan="4" className="ui-empty">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.
+                    </td>
+                  </tr>
+                ) : riwayat.rows.length === 0 ? (
                   <tr>
                     <td colSpan="4" className="ui-empty">
                       Tidak ada data nota yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredHistoryData.map((row) => {
+                  riwayat.rows.map((row) => {
                     const { date, time } = formatDateTime(row.created_at, row.tanggal);
                     return (
                       <tr key={row.id} className="ui-tr">
@@ -669,6 +658,8 @@ export default function NotaPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginasiRiwayat riwayat={riwayat} />
         </div>
       </div>
     </>

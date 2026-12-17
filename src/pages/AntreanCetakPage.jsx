@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
 import { buatPdfCetak } from '../lib/cetakBerkas';
+import { cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 
 // SAKTI: Print Station — daftar antrean cetak. ADMIN: buka & cetak, tandai selesai/batal. Marketing/CS: hanya melihat
@@ -50,7 +51,7 @@ export default function AntreanCetakPage() {
   const { segarkan } = riwayat;
 
   // Cepat seperti GAS: foto antrean aktif diunduh di LATAR begitu daftar tampil, dan data kategori disimpan sekali.
-  // Saat "Buka & Cetak" diklik, foto biasanya sudah ada di memori sehingga PDF langsung disusun (±0,1 detik)
+  // Saat "Cetak" diklik, foto biasanya sudah ada di memori sehingga PDF langsung disusun (±0,1 detik)
   // tanpa menunggu Worker/Supabase lagi.
   const simpananFoto = useRef(new Map()); // storage_path -> Promise<Blob>
   const simpananKategori = useRef(new Map()); // id -> baris kategori_cetak
@@ -104,17 +105,10 @@ export default function AntreanCetakPage() {
     if (error || !data || data.length === 0) throw new Error('Status belum berhasil diubah. Periksa koneksi internet lalu coba lagi.');
   };
 
-  // Buka & Cetak: ambil semua foto lewat Penjaga Berkas → susun PDF sesuai tata letak kategorinya → buka di tab baru
+  // Buka & Cetak: foto (biasanya sudah di memori) → susun PDF sesuai tata letak kategorinya → jendela cetak
+  // browser LANGSUNG muncul (tanpa tab baru), seperti aplikasi GAS. Cadangan: buka di tab / unduh PDF.
   const bukaDanCetak = async (baris) => {
     setSibuk(baris.id);
-    // Tab dibuka SEKARANG (saat klik) agar tidak diblokir pemblokir pop-up; isinya diganti PDF setelah selesai disusun
-    const jendela = window.open('', '_blank');
-    if (jendela) {
-      // Tab baru kosong selama foto diunduh & PDF disusun (beberapa detik): beri keterangan agar tidak dikira macet
-      jendela.document.title = 'Menyiapkan berkas cetak...';
-      jendela.document.body.style.cssText = 'margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;font:15px system-ui,sans-serif;color:#57534e;background:#fafaf9';
-      jendela.document.body.textContent = 'Menyiapkan berkas cetak… mohon tunggu sebentar.';
-    }
     try {
       const berkas = [...(baris.antrean_files || [])].sort((a, b) => a.urutan - b.urutan);
       if (berkas.length === 0) throw new Error('Antrean ini tidak memiliki foto.');
@@ -125,18 +119,8 @@ export default function AntreanCetakPage() {
       ]);
       const kategori = kat || { kode_layout: baris.kode_layout_snapshot, ukuran_kertas: 'F4', orientasi: 'portrait', skala_cetak: 1 };
       const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs, dataForm: baris.data_form || null });
-      const alamat = URL.createObjectURL(blob);
-      if (jendela) {
-        jendela.location.href = alamat;
-      } else {
-        // Pop-up tetap diblokir: unduh saja PDF-nya supaya tidak ada yang hilang
-        const tautan = document.createElement('a');
-        tautan.href = alamat;
-        tautan.download = `antrean-${baris.nomor_antrean}.pdf`;
-        document.body.appendChild(tautan);
-        tautan.click();
-        tautan.remove();
-      }
+      const langsung = await cetakPdfLangsung(blob);
+      if (!langsung) bukaPdfCadangan(blob, `antrean-${baris.nomor_antrean}.pdf`);
       // Sekali cetak = selesai: berkas langsung pindah ke tab Selesai (tidak perlu klik "Selesai" lagi).
       // Cetak Ulang dari tab Selesai/Dibatalkan tidak mengubah status.
       if (baris.status === 'ANTRI' || baris.status === 'PROSES') {
@@ -145,7 +129,6 @@ export default function AntreanCetakPage() {
       }
       segarkan();
     } catch (err) {
-      if (jendela) jendela.close();
       setModal({ isOpen: true, type: 'error', title: 'Gagal Membuka Berkas', message: err?.message || 'Berkas belum bisa dibuka. Periksa koneksi internet lalu coba lagi.', actionData: null });
     }
     setSibuk(null);
@@ -308,7 +291,7 @@ export default function AntreanCetakPage() {
                             <div className="flex items-center justify-end gap-1 flex-wrap">
                               {(row.status === 'ANTRI' || row.status === 'PROSES') && !tanpaFoto && (
                                 <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action">
-                                  {sibuk === row.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />} Buka &amp; Cetak
+                                  {sibuk === row.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />} Cetak
                                 </button>
                               )}
                               {(row.status === 'PROSES' || (row.status === 'ANTRI' && tanpaFoto)) && (

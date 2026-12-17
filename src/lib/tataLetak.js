@@ -15,6 +15,7 @@ export const RASIO_KTP = KTP[0] / KTP[1];
 export const LAYOUT_KTP = ['layout_ktp_3', 'layout_ktp_4', 'layout_ktp_cash', 'layout_suami_istri', 'layout_pemohon_stnk'];
 const MARGIN_ATAS = 42.5; // 1,5 cm
 const MARGIN_UMUM = 28.35;
+const MARGIN_KK = 10.5; // ±0,37 cm: diukur dari pratinjau cetak KK aplikasi GAS
 const TINGGI_MAKS_LEASING = 510; // 18 cm
 // Suami Istri & Bukti TF (diukur dari gambar model dealer, acuan lebar KTP 9,5 cm)
 const JARAK_SUAMI_ISTRI = 12.75; // ±0,45 cm antara KTP suami (atas) & istri (bawah)
@@ -45,7 +46,7 @@ const muat = (w, h, kotakW, kotakH) => {
 // Kembalikan { kertas:[W,H], jumlahHalaman, item:[{ indeks, halaman, x, y, w, h, putar }], teks:[...] }
 // putar = 0 | 90 (derajat searah jarum jam yang harus diterapkan pada gambar sebelum ditempel; w,h = ukuran SETELAH diputar)
 // teks  = [{ halaman, isi, x, y (= sisi ATAS baris), ukuran (pt), rata: 'kiri'|'tengah', garisBawah?, lebarMaks? }]
-export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = 'portrait', skala = 1, gambar, dataForm = null }) {
+export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = 'portrait', gambar, dataForm = null }) {
   let [W, H] = KERTAS[ukuranKertas] || KERTAS.F4;
   if (orientasi === 'landscape') [W, H] = [H, W];
   const item = [];
@@ -124,14 +125,15 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
       break;
     }
     case 'layout_kk': {
-      // Kartu Keluarga: DILARANG mepet pinggir. Area = kertas × skala, rata tengah; foto landscape pada kertas portrait diputar 90°
-      const areaW = W * skala, areaH = H * skala;
+      // Kartu Keluarga: disamakan dengan hasil cetak GAS — hampir penuh selebar kertas (pinggir ±0,4 cm),
+      // menempel di ATAS (sisa ruang di bawah). Foto mendatar pada kertas tegak diputar 90°. skala_cetak tidak dipakai.
+      const areaW = W - 2 * MARGIN_KK, areaH = H - 2 * MARGIN_KK;
       gambar.forEach((g, i) => {
         const lurus = muat(g.w, g.h, areaW, areaH);
         const putar90 = muat(g.h, g.w, areaW, areaH); // ukuran bila diputar 90°
         const pakaiPutar = putar90.w * putar90.h > lurus.w * lurus.h * 1.0001;
         const u = pakaiPutar ? putar90 : lurus;
-        tempat(i, i, (W - u.w) / 2, (H - u.h) / 2, u.w, u.h, pakaiPutar ? 90 : 0);
+        tempat(i, i, (W - u.w) / 2, MARGIN_KK, u.w, u.h, pakaiPutar ? 90 : 0);
       });
       jumlahHalaman = Math.max(1, gambar.length);
       break;

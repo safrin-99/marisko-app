@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle, Crop, ArrowUpDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { kompresFoto } from '../lib/kompres';
-import { unggahBerkas, hapusBerkas } from '../lib/berkas';
+import { unggahBerkas } from '../lib/berkas';
 import { LAYOUT_KTP } from '../lib/tataLetak';
 import { infoSusunan, kolomUntuk, rapikanNilai, bersihkanForm, periksaForm, hitungTotal } from '../lib/formSusunan';
 import PemotongPerspektif from '../components/PemotongPerspektif';
@@ -172,10 +172,8 @@ export default function KirimBerkasPage() {
       const gagal = hasil.filter((h) => h.status === 'rejected');
       if (gagal.length > 0) {
         const pesan = gagal[0].reason?.message || 'Koneksi terputus.';
-        // Bersihkan yang sudah terlanjur terunggah lalu batalkan antreannya agar tidak setengah jadi
-        await Promise.allSettled(terunggah.map(async (t) => {
-          if (t.id) { await hapusBerkas(t.storage_path); await supabase.from('antrean_files').delete().eq('id', t.id); }
-        }));
+        // Batalkan antreannya agar tidak setengah jadi. Foto yang terlanjur terunggah TIDAK dihapus di sini
+        // (Marketing/CS tidak berhak menghapus); ADMIN membersihkannya lewat tombol Del di tab Dibatalkan.
         await supabase.from('antrean_cetak').update({ status: 'BATAL' }).eq('id', antreanId);
         throw new Error(`${gagal.length} dari ${foto.length} foto gagal dikirim (${pesan}). Pengajuan dibatalkan, silakan coba kirim lagi.`);
       }

@@ -20,7 +20,7 @@
 // Endpoint:
 //   POST   /upload?antrean=<id>&urutan=<n>   body = bytes foto  -> { storage_path }
 //   GET    /file?key=<storage_path>                              -> bytes foto
-//   DELETE /file?key=<storage_path>                              -> { ok: true }
+//   DELETE /file?key=<storage_path>                              -> { ok: true }  (HANYA ADMIN)
 // =====================================================================
 
 const MAKS_UKURAN = 15 * 1024 * 1024; // 15 MB per berkas (foto sudah dikecilkan jauh di bawah ini)
@@ -154,12 +154,28 @@ async function tanganiAmbil(env, url, auth, cors) {
   });
 }
 
-// --- DELETE /file : hapus objek bila RLS mengizinkan ---
+// --- Tanya Supabase: bolehkah pengguna ini MENGHAPUS berkas? (hanya ADMIN; lihat SQL 12) ---
+async function bolehHapusBerkas(env, auth, key) {
+  const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/boleh_hapus_berkas`, {
+    method: 'POST',
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: auth,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ p_key: key }),
+  });
+  if (!res.ok) return false; // token tidak valid / fungsi belum dipasang -> tolak
+  return (await res.json().catch(() => false)) === true;
+}
+
+// --- DELETE /file : hapus objek, HANYA ADMIN (Marketing/CS boleh melihat, tidak boleh menghapus) ---
 async function tanganiHapus(env, url, auth, cors) {
   const key = url.searchParams.get('key');
   if (!key) return jsonRes({ error: 'Parameter key wajib.' }, 400, cors);
 
-  if (!(await bolehAksesBerkas(env, auth, key))) {
+  if (!(await bolehHapusBerkas(env, auth, key))) {
     return jsonRes({ error: 'Tidak berhak menghapus berkas ini.' }, 403, cors);
   }
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle, Crop, ArrowUpDown } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -12,6 +12,9 @@ import PemotongPerspektif from '../components/PemotongPerspektif';
 // lalu diunggah PARALEL lewat Penjaga Berkas (R2 privat). ADMIN mencetaknya dari halaman Antrean Cetak.
 const MODAL_TUTUP = { isOpen: false, type: '', title: '', message: '' };
 const MAKS_FOTO = 12;
+
+// Kunci versi foto yang akan diunggah: berubah bila diputar atau dipotong ulang
+const kunciKompres = (f) => `${f.putaran}|${f.potongan ? f.potongan.url : 'asli'}`;
 
 export default function KirimBerkasPage() {
   const [kategori, setKategori] = useState([]);
@@ -57,6 +60,37 @@ export default function KirimBerkasPage() {
   useEffect(() => { fotoRef.current = foto; });
   const lepasUrl = (f) => { URL.revokeObjectURL(f.url); if (f.potongan) URL.revokeObjectURL(f.potongan.url); };
   useEffect(() => () => fotoRef.current.forEach(lepasUrl), []);
+
+  // Lebih cepat terkirim: foto dikecilkan di LATAR segera setelah dipilih/dipotong/diputar, satu per satu
+  // (agar memori HP tidak habis). Saat "Kirim" ditekan, sebagian besar foto sudah siap langsung diunggah.
+  const siapUnggah = useRef(new Map()); // id foto -> { kunci, janji: Promise<Blob|null> }
+  const antreKompres = useRef(Promise.resolve());
+  const jadwalkanKompres = useCallback((f) => {
+    const kunci = kunciKompres(f);
+    const ada = siapUnggah.current.get(f.id);
+    if (ada && ada.kunci === kunci) return ada.janji;
+    const sumber = f.potongan ? f.potongan.blob : f.file;
+    // Versi lama yang sudah diganti (mis. diputar lagi) dilewati agar tidak membuang waktu
+    const masihDipakai = () => siapUnggah.current.get(f.id)?.kunci === kunci;
+    const janji = antreKompres.current.then(() => (masihDipakai() ? kompresFoto(sumber, f.putaran) : null));
+    antreKompres.current = janji.catch(() => null);
+    janji.catch(() => null); // galat ditangani saat foto benar-benar dikirim
+    siapUnggah.current.set(f.id, { kunci, janji });
+    return janji;
+  }, []);
+  useEffect(() => {
+    const idAda = new Set(foto.map((f) => f.id));
+    for (const id of siapUnggah.current.keys()) if (!idAda.has(id)) siapUnggah.current.delete(id);
+    foto.forEach(jadwalkanKompres);
+  }, [foto, jadwalkanKompres]);
+  const fotoSiapUnggah = async (f) => {
+    try {
+      const ada = siapUnggah.current.get(f.id);
+      const hasil = ada && ada.kunci === kunciKompres(f) ? await ada.janji : null;
+      if (hasil) return hasil;
+    } catch { /* dicoba ulang langsung di bawah */ }
+    return kompresFoto(f.potongan ? f.potongan.blob : f.file, f.putaran);
+  };
 
   // Jenis berformulir (KTP 3, KTP 4, Pemohon & STNK) memakai jumlah foto tertentu & data pengajuan yang ikut tercetak
   const susunan = dipilih ? infoSusunan(dipilih.kode_layout) : null;
@@ -158,7 +192,7 @@ export default function KirimBerkasPage() {
       if (foto.length > 0) setProgres(`Mengunggah 0/${foto.length} foto...`);
       const hasil = await Promise.allSettled(foto.map(async (f, i) => {
         // Foto yang sudah dipotong: unggah HASIL potongan (sudah lurus & pas), bukan foto mentahnya
-        const kecil = await kompresFoto(f.potongan ? f.potongan.blob : f.file, f.putaran);
+        const kecil = await fotoSiapUnggah(f);
         const path = await unggahBerkas(antreanId, i + 1, kecil);
         const { data: baris, error } = await supabase.from('antrean_files').insert([{
           antrean_id: antreanId, storage_path: path, urutan: i + 1, ukuran_kb: Math.round(kecil.size / 1024),

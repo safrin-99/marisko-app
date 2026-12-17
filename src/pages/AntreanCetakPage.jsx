@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -18,6 +18,7 @@ const TAB = [
 const BADGE = { ANTRI: 'ui-badge-warning', PROSES: 'ui-badge-neutral', SELESAI: 'ui-badge-success', BATAL: 'ui-badge-danger' };
 const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
 const POLLING_MS = 45000; // cadangan bila koneksi realtime terputus
+const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
 
 const formatWaktu = (iso) => {
   if (!iso) return { tanggal: '-', jam: '-' };
@@ -48,6 +49,46 @@ export default function AntreanCetakPage() {
   });
   const { segarkan } = riwayat;
 
+  // Cepat seperti GAS: foto antrean aktif diunduh di LATAR begitu daftar tampil, dan data kategori disimpan sekali.
+  // Saat "Buka & Cetak" diklik, foto biasanya sudah ada di memori sehingga PDF langsung disusun (±0,1 detik)
+  // tanpa menunggu Worker/Supabase lagi.
+  const simpananFoto = useRef(new Map()); // storage_path -> Promise<Blob>
+  const simpananKategori = useRef(new Map()); // id -> baris kategori_cetak
+  const ambilFoto = useCallback((key) => {
+    let janji = simpananFoto.current.get(key);
+    if (!janji) {
+      janji = ambilBerkas(key);
+      simpananFoto.current.set(key, janji);
+      janji.catch(() => simpananFoto.current.delete(key)); // gagal: dicoba lagi saat benar-benar dibutuhkan
+    }
+    return janji;
+  }, []);
+  const ambilKategori = async (id) => {
+    if (simpananKategori.current.has(id)) return simpananKategori.current.get(id);
+    const { data } = await supabase.from('kategori_cetak').select('*').eq('id', id).single();
+    if (data) simpananKategori.current.set(id, data);
+    return data || null;
+  };
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    supabase.from('kategori_cetak').select('*').then(({ data }) => (data || []).forEach((k) => simpananKategori.current.set(k.id, k)));
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin || tab !== 'AKTIF') return;
+    // Sesaat setelah pindah tab, daftar masih berisi baris tab sebelumnya: tunggu sampai benar-benar antrean aktif
+    if (riwayat.isLoading || riwayat.rows.length === 0) return;
+    if (!riwayat.rows.every((r) => r.status === 'ANTRI' || r.status === 'PROSES')) return;
+    const dipakai = new Set();
+    riwayat.rows.slice(0, PRA_UNDUH_MAKS).forEach((r) => (r.antrean_files || []).forEach((b) => {
+      dipakai.add(b.storage_path);
+      ambilFoto(b.storage_path).catch(() => {});
+    }));
+    // Foto antrean yang sudah tidak tampil dilepas dari memori
+    for (const key of simpananFoto.current.keys()) if (!dipakai.has(key)) simpananFoto.current.delete(key);
+  }, [riwayat.rows, riwayat.isLoading, isAdmin, tab, ambilFoto]);
+
   // Antrean baru/berubah muncul tanpa refresh manual (realtime), dengan cadangan penyegaran berkala
   useEffect(() => {
     const saluran = supabase
@@ -75,12 +116,14 @@ export default function AntreanCetakPage() {
       jendela.document.body.textContent = 'Menyiapkan berkas cetak… mohon tunggu sebentar.';
     }
     try {
-      const { data: kat, error: errKat } = await supabase.from('kategori_cetak').select('*').eq('id', baris.kategori_id).single();
-      const kategori = kat || { kode_layout: baris.kode_layout_snapshot, ukuran_kertas: 'F4', orientasi: 'portrait', skala_cetak: 1 };
-      if (errKat && !kat) console.warn('Kategori tidak ditemukan, memakai data salinan antrean.');
       const berkas = [...(baris.antrean_files || [])].sort((a, b) => a.urutan - b.urutan);
       if (berkas.length === 0) throw new Error('Antrean ini tidak memiliki foto.');
-      const blobs = await Promise.all(berkas.map((b) => ambilBerkas(b.storage_path)));
+      // Kategori & foto diambil BERSAMAAN (biasanya keduanya sudah tersimpan di memori)
+      const [kat, blobs] = await Promise.all([
+        ambilKategori(baris.kategori_id),
+        Promise.all(berkas.map((b) => ambilFoto(b.storage_path))),
+      ]);
+      const kategori = kat || { kode_layout: baris.kode_layout_snapshot, ukuran_kertas: 'F4', orientasi: 'portrait', skala_cetak: 1 };
       const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs, dataForm: baris.data_form || null });
       const alamat = URL.createObjectURL(blob);
       if (jendela) {

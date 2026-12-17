@@ -101,7 +101,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="flex h-screen bg-stone-50 text-stone-900 overflow-hidden relative">
+    <div className="flex h-dvh bg-stone-50 text-stone-900 overflow-hidden relative">
 
       {showLogoutModal && createPortal(
         <div className={`ui-overlay ${isLogoutClosing ? 'ui-overlay-closing' : ''}`}>
@@ -132,7 +132,7 @@ export default function Layout({ children }) {
         />
       )}
 
-      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-screen bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
+      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-dvh bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
 
         <div className="h-16 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
@@ -194,7 +194,7 @@ export default function Layout({ children }) {
         </div>
       </div>
 
-      <main className="flex-1 h-screen overflow-hidden relative flex flex-col bg-white">
+      <main className="flex-1 h-dvh overflow-hidden relative flex flex-col bg-white">
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">

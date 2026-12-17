@@ -110,7 +110,7 @@
 
   /* ---------- Modal & notifikasi ---------- */
   .ui-overlay { @apply fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-950/40 backdrop-blur-[2px] animate-overlay-in motion-reduce:animate-none; }
-  .ui-modal { @apply relative z-10 w-full max-w-md p-6 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-modal-in motion-reduce:animate-none; }
+  .ui-modal { @apply relative z-10 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-modal-in motion-reduce:animate-none; }
   .ui-overlay-closing { @apply animate-overlay-out motion-reduce:animate-none; }
   .ui-modal-closing { @apply animate-modal-out motion-reduce:animate-none; }
   .ui-modal-icon-success { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-green-50 text-green-700; }

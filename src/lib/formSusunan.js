@@ -8,19 +8,34 @@
 //   Pemohon dan STNK (ADIRA)-> KTP STNK di kartu 1,2,4 + KTP Pemohon di kartu 3, data LENGKAP
 // Murni (tanpa DOM) agar bisa diuji unit; dipakai halaman Kirim Berkas & pembuat PDF.
 //   Suami Istri             -> tanpa form; 2 foto berlabel (KTP Suami di atas, KTP Istri di bawah)
+//   KTP Cash                -> 1 KTP diulang 3× (sama dengan KTP 3), label kiri "CASH";
+//                              data: motor, OTR, POTONGAN, TOTAL (otomatis OTR − POTONGAN), NO HP
+//   Cetak Brosur            -> TANPA foto (dicetak manual dari Excel): Nama, Nomor WhatsApp/HP, Jumlah Cetak
 // =====================================================================
+
+// Kolom khusus Cetak Brosur (satu akun dipakai bersama, jadi nama pemesan diketik)
+const KOLOM_NAMA = { kunci: 'nama', label: 'Nama Marketing / CS', contoh: 'mis. WIDYA', jenis: 'teks', wajib: true, lebar: true };
 
 export const KOLOM_FORM = [
   { kunci: 'leasing', label: 'Leasing / CMO', contoh: 'ADIRA/RIKO', jenis: 'teks' },
   { kunci: 'sales', label: 'Nama Sales', contoh: 'WIDYA', jenis: 'teks' },
   { kunci: 'motor', label: 'Tipe Motor / Warna', contoh: 'BEAT SPORTY CBS / BLACK', jenis: 'teks', wajib: true, lebar: true },
-  { kunci: 'otr', label: 'OTR', contoh: '21.507.000', jenis: 'rupiah', lengkapSaja: true },
-  { kunci: 'stor', label: 'STOR', contoh: '500.000', jenis: 'rupiah', lengkapSaja: true },
-  { kunci: 'groos', label: 'GROOS', contoh: '2.200.000', jenis: 'rupiah', lengkapSaja: true },
-  { kunci: 'tenor', label: 'TENOR', contoh: '36', jenis: 'angka', lengkapSaja: true, satuan: 'bulan' },
-  { kunci: 'angsuran', label: 'ANGSURAN', contoh: '949.000', jenis: 'rupiah', lengkapSaja: true },
+  { kunci: 'otr', label: 'OTR', contoh: '21.507.000', jenis: 'rupiah' },
+  { kunci: 'stor', label: 'STOR', contoh: '500.000', jenis: 'rupiah' },
+  { kunci: 'groos', label: 'GROOS', contoh: '2.200.000', jenis: 'rupiah' },
+  { kunci: 'tenor', label: 'TENOR', contoh: '36', jenis: 'angka', satuan: 'bulan' },
+  { kunci: 'angsuran', label: 'ANGSURAN', contoh: '949.000', jenis: 'rupiah' },
+  { kunci: 'potongan', label: 'POTONGAN', contoh: '507.000', jenis: 'rupiah' },
+  { kunci: 'total', label: 'TOTAL', contoh: 'otomatis: OTR − POTONGAN', jenis: 'rupiah', otomatis: true },
   { kunci: 'no_hp', label: 'NO HP', contoh: '08xxxxxxxxxx', jenis: 'hp', wajib: true },
 ];
+
+// Urutan isian per jenis form (urutan ini juga urutan baris tabel yang dicetak)
+const DAFTAR_KOLOM = {
+  lengkap: ['leasing', 'sales', 'motor', 'otr', 'stor', 'groos', 'tenor', 'angsuran', 'no_hp'],
+  ringkas: ['leasing', 'sales', 'motor', 'no_hp'],
+  cash: ['sales', 'motor', 'otr', 'potongan', 'total', 'no_hp'],
+};
 
 // Kolom yang tercetak sebagai LABEL/JUDUL (bukan baris tabel)
 const BUKAN_BARIS = ['leasing', 'sales', 'motor'];
@@ -29,8 +44,10 @@ const BUKAN_BARIS = ['leasing', 'sales', 'motor'];
 export const SUSUNAN_FORM = {
   layout_ktp_3: { form: 'lengkap', ulang: 3, foto: ['KTP'] },
   layout_ktp_4: { form: 'ringkas', ulang: 4, foto: ['KTP'] },
+  layout_ktp_cash: { form: 'cash', ulang: 3, foto: ['KTP'], labelKiri: 'CASH' }, // label kiri tetap, bukan nama leasing
   layout_pemohon_stnk: { form: 'lengkap', foto: ['KTP Pemohon', 'KTP STNK/BPKB'] },
   layout_suami_istri: { form: null, foto: ['KTP Suami', 'KTP Istri'] }, // tanpa form, hanya 2 foto berlabel
+  layout_brosur: { form: 'brosur', foto: [] }, // tanpa foto
 };
 
 export const infoSusunan = (kodeLayout) => SUSUNAN_FORM[kodeLayout] || null;
@@ -38,7 +55,20 @@ export const infoSusunan = (kodeLayout) => SUSUNAN_FORM[kodeLayout] || null;
 export function kolomUntuk(kodeLayout) {
   const info = infoSusunan(kodeLayout);
   if (!info || !info.form) return [];
-  return KOLOM_FORM.filter((k) => info.form === 'lengkap' || !k.lengkapSaja);
+  if (info.form === 'brosur') {
+    const hp = KOLOM_FORM.find((k) => k.kunci === 'no_hp');
+    return [KOLOM_NAMA, { ...hp, label: 'Nomor WhatsApp / HP' }];
+  }
+  const daftar = DAFTAR_KOLOM[info.form] || [];
+  return daftar.map((kunci) => KOLOM_FORM.find((k) => k.kunci === kunci));
+}
+
+// TOTAL kredit cash = OTR − POTONGAN (diformat bertitik). Kosong bila OTR belum diisi.
+export function hitungTotal(data) {
+  const otr = Number(hanyaAngka(data?.otr));
+  if (!otr) return '';
+  const potongan = Number(hanyaAngka(data?.potongan)) || 0;
+  return formatRibuan(String(Math.max(0, otr - potongan)));
 }
 
 export const hanyaAngka = (s) => String(s ?? '').replace(/\D/g, '');
@@ -64,7 +94,7 @@ export function bersihkanForm(kodeLayout, nilai) {
   if (kolom.length === 0) return null;
   const hasil = {};
   kolom.forEach((k) => {
-    const v = rapikanNilai(k, nilai?.[k.kunci]);
+    const v = k.otomatis ? hitungTotal(nilai) : rapikanNilai(k, nilai?.[k.kunci]);
     if (v) hasil[k.kunci] = v.slice(0, 80);
   });
   return hasil;

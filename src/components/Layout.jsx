@@ -158,7 +158,7 @@ export default function Layout({ children }) {
                 <div className="px-2.5 mb-1.5 ui-nav-caption">
                   {section.title}
                 </div>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1">
                   {section.items.map((item) => {
                     const isActive = currentPath.startsWith(item.path) || (currentPath === '/' && item.path === '/dashboard');
                     const Icon = item.icon;

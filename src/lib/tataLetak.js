@@ -12,7 +12,7 @@ const KTP = [269.29, 170.08]; // 9,5 × 6,0 cm (sedikit lebih besar dari fisik a
 // Rasio slot KTP & tata letak yang memakainya — dipakai editor "Potong 4 Sudut" agar hasil crop
 // tepat memenuhi slot (tanpa sisa putih), sehingga KTP tercetak penuh, tidak kecil.
 export const RASIO_KTP = KTP[0] / KTP[1];
-export const LAYOUT_KTP = ['layout_ktp_3', 'layout_ktp_4', 'layout_suami_istri', 'layout_pemohon_stnk'];
+export const LAYOUT_KTP = ['layout_ktp_3', 'layout_ktp_4', 'layout_ktp_cash', 'layout_suami_istri', 'layout_pemohon_stnk'];
 const MARGIN_ATAS = 42.5; // 1,5 cm
 const MARGIN_UMUM = 28.35;
 const TINGGI_MAKS_LEASING = 510; // 18 cm
@@ -59,6 +59,7 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
   switch (kodeLayout) {
     case 'layout_ktp_3':
     case 'layout_ktp_4':
+    case 'layout_ktp_cash':
     case 'layout_pemohon_stnk': {
       // Satu kolom kartu KTP rata tengah. KTP 3/4: SATU foto diulang 3×/4× (foto berikutnya → halaman berikutnya).
       // Pemohon & STNK: foto 1 = Pemohon, foto 2 = STNK/BPKB → kartu 1,2,4 = STNK, kartu 3 = Pemohon.
@@ -91,7 +92,8 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
           tempat(idx, hal, kartuX + (KTP[0] - u.w) / 2, kartuY(s) + (KTP[1] - u.h) / 2, u.w, u.h);
         });
         const ySlotKiri = atasLabel(SLOT_LABEL_KIRI);
-        if (dataForm?.leasing) tulis({ halaman: hal, isi: dataForm.leasing, x: kartuX / 2, y: ySlotKiri, ukuran: UKURAN_LABEL, rata: 'tengah', garisBawah: true, lebarMaks: lebarKiri });
+        const labelKiri = info.labelKiri || dataForm?.leasing; // KTP Cash: selalu "CASH"
+        if (labelKiri) tulis({ halaman: hal, isi: labelKiri, x: kartuX / 2, y: ySlotKiri, ukuran: UKURAN_LABEL, rata: 'tengah', garisBawah: true, lebarMaks: lebarKiri });
         if (dataForm?.sales) tulis({ halaman: hal, isi: dataForm.sales, x: kartuX / 2, y: ySlotKiri + SPASI_LABEL, ukuran: UKURAN_LABEL, rata: 'tengah', lebarMaks: lebarKiri });
         r.kanan.forEach(([s, isi]) => tulis({ halaman: hal, isi, x: xKanan, y: atasLabel(s), ukuran: UKURAN_LABEL, rata: 'kiri', garisBawah: true, lebarMaks: lebarKanan }));
 

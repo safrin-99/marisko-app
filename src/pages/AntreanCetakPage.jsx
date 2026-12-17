@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto } from 'lucide-react';
+import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
@@ -124,6 +124,21 @@ export default function AntreanCetakPage() {
   };
 
   // Hapus permanen: foto di R2 dihapus dulu (butuh barisnya masih ada), lalu antreannya
+  // Mulai ulang nomor antrean dari #1 (masa uji coba / saat diluncurkan ke semua Marketing & CS).
+  // Database hanya mengizinkan bila SEMUA antrean sudah dihapus, supaya nomor tidak pernah kembar.
+  const mulaiUlangNomor = async () => {
+    tutupModal();
+    const { error } = await supabase.rpc('print_station_ulang_nomor');
+    if (error) {
+      const pesan = /masih ada antrean/i.test(error.message || '')
+        ? 'Masih ada antrean. Hapus semua antrean dulu (tab Aktif: Batal lalu Del; tab Selesai & Dibatalkan: Del), baru mulai ulang nomor.'
+        : 'Nomor belum bisa dimulai ulang. Periksa koneksi internet lalu coba lagi.';
+      setModal({ isOpen: true, type: 'error', title: 'Belum Bisa Mulai Ulang', message: pesan, actionData: null });
+      return;
+    }
+    setModal({ isOpen: true, type: 'success', title: 'Nomor Dimulai Ulang', message: 'Antrean berikutnya akan bernomor #1.', actionData: null });
+  };
+
   const hapus = async (baris) => {
     tutupModal();
     setSibuk(baris.id);
@@ -153,6 +168,8 @@ export default function AntreanCetakPage() {
             <div className="flex w-full gap-3 justify-center">
               {modal.type === 'confirm_batal' ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Kembali</button><button onClick={() => batalkan(modal.actionData)} className="ui-btn-primary flex-1">Ya, Batalkan</button></>
+              ) : modal.type === 'confirm_ulang' ? (
+                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={mulaiUlangNomor} className="ui-btn-primary flex-1">Ya, Mulai dari #1</button></>
               ) : modal.type === 'confirm_hapus' ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => hapus(modal.actionData)} className="ui-btn-primary flex-1">Ya, Hapus!</button></>
               ) : (
@@ -190,7 +207,12 @@ export default function AntreanCetakPage() {
               {riwayat.adaFilter && (
                 <button onClick={riwayat.resetFilter} className="ui-btn-icon" title="Reset Filter"><X className="w-4 h-4" /></button>
               )}
-              <button onClick={riwayat.segarkan} className="ui-btn-sm w-full sm:w-auto sm:ml-auto">
+              {isAdmin && (
+                <button onClick={() => setModal({ isOpen: true, type: 'confirm_ulang', title: 'Mulai Ulang Nomor Antrean?', message: 'Nomor antrean berikutnya akan kembali ke #1. Hanya bisa bila semua antrean (Aktif, Selesai, Dibatalkan) sudah dihapus.', actionData: null })} className="ui-btn-sm w-full sm:w-auto sm:ml-auto">
+                  <RotateCcw className="w-3.5 h-3.5" /> Mulai Ulang Nomor
+                </button>
+              )}
+              <button onClick={riwayat.segarkan} className={`ui-btn-sm w-full sm:w-auto ${isAdmin ? '' : 'sm:ml-auto'}`}>
                 <RefreshCw className={`w-3.5 h-3.5 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
               </button>
             </div>
@@ -218,6 +240,8 @@ export default function AntreanCetakPage() {
                   riwayat.rows.map((row) => {
                     const w = formatWaktu(row.waktu_masuk);
                     const jumlahFoto = (row.antrean_files || []).length;
+                    // Cetak Brosur tidak membawa foto: ADMIN mencetak manual dari Excel lalu menekan Selesai
+                    const tanpaFoto = jumlahFoto === 0;
                     const bisaAksi = isAdmin && sibuk !== row.id;
                     return (
                       <tr key={row.id} className="ui-tr">
@@ -228,20 +252,23 @@ export default function AntreanCetakPage() {
                         </td>
                         <td className="ui-td">
                           <div className="font-medium text-stone-900">{row.nama_kategori_snapshot}</div>
-                          <div className="ui-meta"><IkonFoto className="w-3.5 h-3.5" /> {jumlahFoto} foto{row.jumlah_lembar > 1 ? ` · ${row.jumlah_lembar} lembar` : ''}{row.jenis_kertas ? ` · ${row.jenis_kertas}` : ''}</div>
-                          {row.data_form?.motor && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.motor}{row.data_form.leasing ? ` · ${row.data_form.leasing}` : ''}</div>}
+                          {tanpaFoto
+                            ? <div className="ui-meta"><Megaphone className="w-3.5 h-3.5" /> {row.jumlah_lembar} lembar · cetak dari Excel</div>
+                            : <div className="ui-meta"><IkonFoto className="w-3.5 h-3.5" /> {jumlahFoto} foto{row.jumlah_lembar > 1 ? ` · ${row.jumlah_lembar} lembar` : ''}{row.jenis_kertas ? ` · ${row.jenis_kertas}` : ''}</div>}
+                          {row.data_form?.nama && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.nama}{row.data_form.no_hp ? ` · ${row.data_form.no_hp}` : ''}</div>}
+                          {row.data_form?.motor && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.motor}{row.data_form.leasing ? ` · ${row.data_form.leasing}` : row.kode_layout_snapshot === 'layout_ktp_cash' ? ' · CASH' : ''}</div>}
                           {row.catatan && <div className="text-xs text-stone-500 mt-0.5">{row.catatan}</div>}
                         </td>
                         <td className="ui-td"><span className={BADGE[row.status]}>{LABEL[row.status] || row.status}</span></td>
                         {isAdmin && (
                           <td className="ui-td">
                             <div className="flex items-center justify-end gap-1 flex-wrap">
-                              {(row.status === 'ANTRI' || row.status === 'PROSES') && (
+                              {(row.status === 'ANTRI' || row.status === 'PROSES') && !tanpaFoto && (
                                 <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action">
                                   {sibuk === row.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />} Buka &amp; Cetak
                                 </button>
                               )}
-                              {row.status === 'PROSES' && (
+                              {(row.status === 'PROSES' || (row.status === 'ANTRI' && tanpaFoto)) && (
                                 <button onClick={() => tandaiSelesai(row)} disabled={!bisaAksi} className="ui-action"><CheckCircle2 className="w-3.5 h-3.5" /> Selesai</button>
                               )}
                               {(row.status === 'ANTRI' || row.status === 'PROSES') && (
@@ -249,7 +276,7 @@ export default function AntreanCetakPage() {
                               )}
                               {(row.status === 'SELESAI' || row.status === 'BATAL') && (
                                 <>
-                                  <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi || jumlahFoto === 0} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>
+                                  {!tanpaFoto && <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>}
                                   <button onClick={() => setModal({ isOpen: true, type: 'confirm_hapus', title: 'Yakin Ingin Menghapus?', message: `Antrean #${row.nomor_antrean} beserta ${jumlahFoto} foto akan dihapus permanen.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>
                                 </>
                               )}

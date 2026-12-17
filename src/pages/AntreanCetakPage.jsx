@@ -94,9 +94,11 @@ export default function AntreanCetakPage() {
         tautan.click();
         tautan.remove();
       }
-      if (baris.status === 'ANTRI') {
+      // Sekali cetak = selesai: berkas langsung pindah ke tab Selesai (tidak perlu klik "Selesai" lagi).
+      // Cetak Ulang dari tab Selesai/Dibatalkan tidak mengubah status.
+      if (baris.status === 'ANTRI' || baris.status === 'PROSES') {
         const { data: sesi } = await supabase.auth.getSession();
-        await ubahStatus(baris, 'PROSES', { dicetak_oleh: sesi?.session?.user?.id || null });
+        await ubahStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
       }
       segarkan();
     } catch (err) {

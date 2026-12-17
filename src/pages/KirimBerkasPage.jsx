@@ -138,7 +138,7 @@ export default function KirimBerkasPage() {
         jenis_kertas: dipilih.is_brosur ? (jenisKertas.trim() || null) : null,
         catatan: catatan.trim() || null,
         // Hanya dikirim untuk jenis berformulir — jenis lain tidak bergantung pada kolom ini
-        ...(susunan ? { data_form: bersihkanForm(dipilih.kode_layout, dataForm) } : {}),
+        ...(kolomForm.length > 0 ? { data_form: bersihkanForm(dipilih.kode_layout, dataForm) } : {}),
       }]).select('id, nomor_antrean').single();
       if (errAntrean) throw errAntrean;
       antreanId = antrean.id;
@@ -342,7 +342,7 @@ export default function KirimBerkasPage() {
               )}
             </div>
 
-            {susunan && (
+            {kolomForm.length > 0 && (
               <div className="ui-panel p-4 sm:p-5">
                 <div className="flex items-baseline justify-between gap-3 mb-1">
                   <span className="ui-label !mb-0">Data Pengajuan</span>

@@ -7,6 +7,7 @@
 //   KTP Susunan 4           -> 1 KTP diulang 4×, data RINGKAS (motor + NO HP)
 //   Pemohon dan STNK (ADIRA)-> KTP STNK di kartu 1,2,4 + KTP Pemohon di kartu 3, data LENGKAP
 // Murni (tanpa DOM) agar bisa diuji unit; dipakai halaman Kirim Berkas & pembuat PDF.
+//   Suami Istri             -> tanpa form; 2 foto berlabel (KTP Suami di atas, KTP Istri di bawah)
 // =====================================================================
 
 export const KOLOM_FORM = [
@@ -29,13 +30,14 @@ export const SUSUNAN_FORM = {
   layout_ktp_3: { form: 'lengkap', ulang: 3, foto: ['KTP'] },
   layout_ktp_4: { form: 'ringkas', ulang: 4, foto: ['KTP'] },
   layout_pemohon_stnk: { form: 'lengkap', foto: ['KTP Pemohon', 'KTP STNK/BPKB'] },
+  layout_suami_istri: { form: null, foto: ['KTP Suami', 'KTP Istri'] }, // tanpa form, hanya 2 foto berlabel
 };
 
 export const infoSusunan = (kodeLayout) => SUSUNAN_FORM[kodeLayout] || null;
 
 export function kolomUntuk(kodeLayout) {
   const info = infoSusunan(kodeLayout);
-  if (!info) return [];
+  if (!info || !info.form) return [];
   return KOLOM_FORM.filter((k) => info.form === 'lengkap' || !k.lengkapSaja);
 }
 

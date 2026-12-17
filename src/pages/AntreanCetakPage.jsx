@@ -81,7 +81,7 @@ export default function AntreanCetakPage() {
       const berkas = [...(baris.antrean_files || [])].sort((a, b) => a.urutan - b.urutan);
       if (berkas.length === 0) throw new Error('Antrean ini tidak memiliki foto.');
       const blobs = await Promise.all(berkas.map((b) => ambilBerkas(b.storage_path)));
-      const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs });
+      const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs, dataForm: baris.data_form || null });
       const alamat = URL.createObjectURL(blob);
       if (jendela) {
         jendela.location.href = alamat;
@@ -227,6 +227,7 @@ export default function AntreanCetakPage() {
                         <td className="ui-td">
                           <div className="font-medium text-stone-900">{row.nama_kategori_snapshot}</div>
                           <div className="ui-meta"><IkonFoto className="w-3.5 h-3.5" /> {jumlahFoto} foto{row.jumlah_lembar > 1 ? ` · ${row.jumlah_lembar} lembar` : ''}{row.jenis_kertas ? ` · ${row.jenis_kertas}` : ''}</div>
+                          {row.data_form?.motor && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.motor}{row.data_form.leasing ? ` · ${row.data_form.leasing}` : ''}</div>}
                           {row.catatan && <div className="text-xs text-stone-500 mt-0.5">{row.catatan}</div>}
                         </td>
                         <td className="ui-td"><span className={BADGE[row.status]}>{LABEL[row.status] || row.status}</span></td>

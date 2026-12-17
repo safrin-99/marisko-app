@@ -255,7 +255,7 @@ export default function AntreanCetakPage() {
                           {tanpaFoto
                             ? <div className="ui-meta"><Megaphone className="w-3.5 h-3.5" /> {row.jumlah_lembar} lembar · cetak dari Excel</div>
                             : <div className="ui-meta"><IkonFoto className="w-3.5 h-3.5" /> {jumlahFoto} foto{row.jumlah_lembar > 1 ? ` · ${row.jumlah_lembar} lembar` : ''}{row.jenis_kertas ? ` · ${row.jenis_kertas}` : ''}</div>}
-                          {row.data_form?.nama && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.nama}{row.data_form.no_hp ? ` · ${row.data_form.no_hp}` : ''}</div>}
+                          {tanpaFoto && row.data_form?.no_hp && <div className="text-xs font-medium text-stone-700 mt-0.5">WA/HP {row.data_form.no_hp}</div>}
                           {row.data_form?.motor && <div className="text-xs font-medium text-stone-700 mt-0.5">{row.data_form.motor}{row.data_form.leasing ? ` · ${row.data_form.leasing}` : row.kode_layout_snapshot === 'layout_ktp_cash' ? ' · CASH' : ''}</div>}
                           {row.catatan && <div className="text-xs text-stone-500 mt-0.5">{row.catatan}</div>}
                         </td>

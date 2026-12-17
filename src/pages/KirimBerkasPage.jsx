@@ -28,7 +28,15 @@ export default function KirimBerkasPage() {
   const [modal, setModal] = useState(MODAL_TUTUP);
   const idBerikut = useRef(1);
   const inputFile = useRef(null);
-  const namaPengirim = localStorage.getItem('adminName') || '';
+  // Akun Marketing/CS dipakai bersama, jadi nama pengirim DIKETIK dan diingat di perangkat ini.
+  // ADMIN: terisi otomatis dengan nama akunnya.
+  const [namaPengirim, setNamaPengirim] = useState(() => {
+    try {
+      const tersimpan = localStorage.getItem('printNamaPengirim');
+      if (tersimpan) return tersimpan;
+      return (localStorage.getItem('adminRole') || '').toUpperCase() === 'ADMIN' ? (localStorage.getItem('adminName') || '').toUpperCase() : '';
+    } catch { return ''; }
+  });
 
   const muatDaftarKategori = async () => {
     setMuatKategori(true);
@@ -104,6 +112,8 @@ export default function KirimBerkasPage() {
   };
 
   const kirim = async () => {
+    const namaBersih = namaPengirim.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (namaBersih.length < 2) { setModal({ isOpen: true, type: 'error', title: 'Isi Nama Pengirim', message: 'Tulis nama Marketing / CS yang mengirim berkas ini.' }); return; }
     if (!dipilih) { setModal({ isOpen: true, type: 'error', title: 'Pilih Jenis Dokumen', message: 'Pilih dulu jenis susunan cetak yang diinginkan.' }); return; }
     if (foto.length === 0 && maksFoto > 0) { setModal({ isOpen: true, type: 'error', title: 'Belum Ada Foto', message: 'Tambahkan minimal satu foto dokumen.' }); return; }
     if (dipilih.is_brosur && !(Number(jumlahLembar) >= 1)) { setModal({ isOpen: true, type: 'error', title: 'Jumlah Cetak', message: 'Isi jumlah cetak brosur (minimal 1 lembar).' }); return; }
@@ -131,7 +141,7 @@ export default function KirimBerkasPage() {
       const { data: antrean, error: errAntrean } = await supabase.from('antrean_cetak').insert([{
         user_id: userId,
         kategori_id: dipilih.id,
-        nama_pengirim_snapshot: namaPengirim || 'TANPA NAMA',
+        nama_pengirim_snapshot: namaBersih.slice(0, 60),
         nama_kategori_snapshot: dipilih.nama_kategori,
         kode_layout_snapshot: dipilih.kode_layout,
         jumlah_lembar: dipilih.is_brosur ? Number(jumlahLembar) : 1,
@@ -170,6 +180,8 @@ export default function KirimBerkasPage() {
         throw new Error(`${gagal.length} dari ${foto.length} foto gagal dikirim (${pesan}). Pengajuan dibatalkan, silakan coba kirim lagi.`);
       }
 
+      try { localStorage.setItem('printNamaPengirim', namaBersih); } catch { /* mode privat: tidak diingat */ }
+      setNamaPengirim(namaBersih);
       reset();
       setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean!', message: `Nomor antrean ${antrean.nomor_antrean}. Berkas akan dicetak sesuai urutan masuk.` });
     } catch (err) {
@@ -229,8 +241,18 @@ export default function KirimBerkasPage() {
         <div className="ui-card overflow-hidden">
           <div className="p-5 md:p-7 space-y-6">
             <div>
-              <label className="ui-label">Pengirim</label>
-              <div className="ui-input flex items-center bg-stone-100 text-stone-700 cursor-not-allowed select-none">{namaPengirim || '-'}</div>
+              <label className="ui-label" htmlFor="nama-pengirim">Nama Marketing / CS *</label>
+              <input
+                id="nama-pengirim"
+                type="text"
+                autoComplete="name"
+                value={namaPengirim}
+                onChange={(e) => setNamaPengirim(e.target.value.toUpperCase())}
+                placeholder="Tulis nama Anda, mis. WIDYA"
+                disabled={mengirim}
+                className="ui-input"
+              />
+              <p className="mt-1.5 text-xs text-stone-500">Akun dipakai bersama, jadi tulis nama Anda. Nama ini diingat di perangkat ini.</p>
             </div>
 
             <div>

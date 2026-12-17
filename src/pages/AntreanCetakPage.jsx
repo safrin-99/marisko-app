@@ -68,7 +68,12 @@ export default function AntreanCetakPage() {
     setSibuk(baris.id);
     // Tab dibuka SEKARANG (saat klik) agar tidak diblokir pemblokir pop-up; isinya diganti PDF setelah selesai disusun
     const jendela = window.open('', '_blank');
-    if (jendela) jendela.document.title = 'Menyiapkan berkas cetak...';
+    if (jendela) {
+      // Tab baru kosong selama foto diunduh & PDF disusun (beberapa detik): beri keterangan agar tidak dikira macet
+      jendela.document.title = 'Menyiapkan berkas cetak...';
+      jendela.document.body.style.cssText = 'margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;font:15px system-ui,sans-serif;color:#57534e;background:#fafaf9';
+      jendela.document.body.textContent = 'Menyiapkan berkas cetak… mohon tunggu sebentar.';
+    }
     try {
       const { data: kat, error: errKat } = await supabase.from('kategori_cetak').select('*').eq('id', baris.kategori_id).single();
       const kategori = kat || { kode_layout: baris.kode_layout_snapshot, ukuran_kertas: 'F4', orientasi: 'portrait', skala_cetak: 1 };

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { kompresFoto } from '../lib/kompres';
 import { unggahBerkas, hapusBerkas } from '../lib/berkas';
 import { LAYOUT_KTP } from '../lib/tataLetak';
-import { infoSusunan, kolomUntuk, rapikanNilai, bersihkanForm, periksaForm } from '../lib/formSusunan';
+import { infoSusunan, kolomUntuk, rapikanNilai, bersihkanForm, periksaForm, hitungTotal } from '../lib/formSusunan';
 import PemotongPerspektif from '../components/PemotongPerspektif';
 
 // SAKTI: Print Station — Marketing/CS mengirim foto berkas konsumen ke antrean cetak. Foto dikecilkan di browser,
@@ -21,7 +21,6 @@ export default function KirimBerkasPage() {
   const [foto, setFoto] = useState([]); // { id, file, url, putaran, potongan: null | { blob, url, sudut, putaranSumber } }
   const [sunting, setSunting] = useState(null); // id foto yang sedang dipotong (editor 4 sudut)
   const [jumlahLembar, setJumlahLembar] = useState(1);
-  const [jenisKertas, setJenisKertas] = useState('');
   const [catatan, setCatatan] = useState('');
   const [dataForm, setDataForm] = useState({}); // isi "Data Pengajuan" (KTP 3 / KTP 4 / Pemohon & STNK)
   const [mengirim, setMengirim] = useState(false);
@@ -99,7 +98,6 @@ export default function KirimBerkasPage() {
     setFoto([]);
     setDipilih(null);
     setJumlahLembar(1);
-    setJenisKertas('');
     setCatatan('');
     setDataForm({});
     if (inputFile.current) inputFile.current.value = '';
@@ -107,10 +105,12 @@ export default function KirimBerkasPage() {
 
   const kirim = async () => {
     if (!dipilih) { setModal({ isOpen: true, type: 'error', title: 'Pilih Jenis Dokumen', message: 'Pilih dulu jenis susunan cetak yang diinginkan.' }); return; }
-    if (foto.length === 0) { setModal({ isOpen: true, type: 'error', title: 'Belum Ada Foto', message: 'Tambahkan minimal satu foto dokumen.' }); return; }
-    if (dipilih.is_brosur && !(Number(jumlahLembar) >= 1)) { setModal({ isOpen: true, type: 'error', title: 'Jumlah Lembar', message: 'Isi jumlah lembar cetak brosur (minimal 1).' }); return; }
+    if (foto.length === 0 && maksFoto > 0) { setModal({ isOpen: true, type: 'error', title: 'Belum Ada Foto', message: 'Tambahkan minimal satu foto dokumen.' }); return; }
+    if (dipilih.is_brosur && !(Number(jumlahLembar) >= 1)) { setModal({ isOpen: true, type: 'error', title: 'Jumlah Cetak', message: 'Isi jumlah cetak brosur (minimal 1 lembar).' }); return; }
     if (susunan && foto.length !== susunan.foto.length) {
-      const pesan = susunan.foto.length === 1
+      const pesan = susunan.foto.length === 0
+        ? `${dipilih.nama_kategori} tidak memakai foto. Hapus ${foto.length} foto yang ditandai "Tidak dipakai".`
+        : susunan.foto.length === 1
         ? `${dipilih.nama_kategori} memakai 1 foto KTP (dicetak ${susunan.ulang}× dalam satu halaman). Sisakan 1 foto saja.`
         : `${dipilih.nama_kategori} membutuhkan tepat ${susunan.foto.length} foto: ${susunan.foto.join(' dan ')}.`;
       setModal({ isOpen: true, type: 'error', title: 'Jumlah Foto Tidak Sesuai', message: pesan });
@@ -135,7 +135,7 @@ export default function KirimBerkasPage() {
         nama_kategori_snapshot: dipilih.nama_kategori,
         kode_layout_snapshot: dipilih.kode_layout,
         jumlah_lembar: dipilih.is_brosur ? Number(jumlahLembar) : 1,
-        jenis_kertas: dipilih.is_brosur ? (jenisKertas.trim() || null) : null,
+        jenis_kertas: null,
         catatan: catatan.trim() || null,
         // Hanya dikirim untuk jenis berformulir — jenis lain tidak bergantung pada kolom ini
         ...(kolomForm.length > 0 ? { data_form: bersihkanForm(dipilih.kode_layout, dataForm) } : {}),
@@ -145,7 +145,7 @@ export default function KirimBerkasPage() {
 
       // Kecilkan + unggah + catat SEMUA foto bersamaan (bukan satu per satu)
       let selesai = 0;
-      setProgres(`Mengunggah 0/${foto.length} foto...`);
+      if (foto.length > 0) setProgres(`Mengunggah 0/${foto.length} foto...`);
       const hasil = await Promise.allSettled(foto.map(async (f, i) => {
         // Foto yang sudah dipotong: unggah HASIL potongan (sudah lurus & pas), bukan foto mentahnya
         const kecil = await kompresFoto(f.potongan ? f.potongan.blob : f.file, f.putaran);
@@ -252,13 +252,7 @@ export default function KirimBerkasPage() {
               )}
             </div>
 
-            {dipilih?.is_brosur && (
-              <div className="ui-panel p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div><label className="ui-label" htmlFor="jumlah-lembar">Jumlah Lembar</label><input id="jumlah-lembar" type="number" min="1" value={jumlahLembar} onChange={(e) => setJumlahLembar(e.target.value)} className="ui-input" /></div>
-                <div><label className="ui-label" htmlFor="jenis-kertas">Jenis Kertas</label><input id="jenis-kertas" type="text" value={jenisKertas} onChange={(e) => setJenisKertas(e.target.value)} placeholder="HVS 80 gr / Art Paper..." className="ui-input" /></div>
-              </div>
-            )}
-
+            {(maksFoto > 0 || foto.length > 0) && (
             <div>
               <label className="ui-label">Foto Dokumen ({foto.length}/{maksFoto})</label>
               <input ref={inputFile} id="input-foto" type="file" accept="image/*" multiple={maksFoto > 1} className="sr-only" onChange={(e) => { tambahFoto(e.target.files); e.target.value = ''; }} />
@@ -277,7 +271,7 @@ export default function KirimBerkasPage() {
               )}
 
               {fotoBerlebih > 0 && (
-                <div className="ui-alert-danger mt-3" role="alert"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {dipilih.nama_kategori} hanya memakai {maksFoto} foto. Hapus {fotoBerlebih} foto yang ditandai &quot;Tidak dipakai&quot;.</div>
+                <div className="ui-alert-danger mt-3" role="alert"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {maksFoto === 0 ? `${dipilih.nama_kategori} tidak memakai foto.` : `${dipilih.nama_kategori} hanya memakai ${maksFoto} foto.`} Hapus {fotoBerlebih} foto yang ditandai &quot;Tidak dipakai&quot;.</div>
               )}
 
               {susunan && susunan.foto.length === 2 && foto.length === 2 && (
@@ -341,14 +335,15 @@ export default function KirimBerkasPage() {
                 </ul>
               )}
             </div>
+            )}
 
             {kolomForm.length > 0 && (
               <div className="ui-panel p-4 sm:p-5">
                 <div className="flex items-baseline justify-between gap-3 mb-1">
-                  <span className="ui-label !mb-0">Data Pengajuan</span>
-                  <span className="text-xs text-stone-500">* wajib diisi</span>
+                  <span className="ui-label !mb-0">{dipilih?.is_brosur ? 'Data Cetak Brosur' : 'Data Pengajuan'}</span>
+                  <span className="text-xs font-bold text-red-600">* wajib diisi</span>
                 </div>
-                <p className="text-xs text-stone-500 mb-4">Ikut tercetak: Leasing/CMO &amp; Sales di samping kartu, tipe motor dan data di bawah kartu.</p>
+                <p className="text-xs text-stone-500 mb-4">{dipilih?.is_brosur ? 'Brosur dicetak ADMIN dari template Excel. Tidak perlu foto.' : 'Ikut tercetak: Leasing/CMO & Sales di samping kartu, tipe motor dan data di bawah kartu.'}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {kolomForm.map((k) => (
                     <div key={k.kunci} className={k.lebar ? 'sm:col-span-2' : ''}>
@@ -358,14 +353,21 @@ export default function KirimBerkasPage() {
                         type={k.jenis === 'hp' ? 'tel' : 'text'}
                         inputMode={k.jenis === 'hp' ? 'tel' : k.jenis === 'teks' ? undefined : 'numeric'}
                         autoComplete="off"
-                        value={dataForm[k.kunci] || ''}
+                        value={k.otomatis ? hitungTotal(dataForm) : (dataForm[k.kunci] || '')}
+                        readOnly={k.otomatis}
                         onChange={(e) => ubahKolom(k, e.target.value)}
                         placeholder={k.contoh}
                         disabled={mengirim}
-                        className="ui-input"
+                        className={`ui-input ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''}`}
                       />
                     </div>
                   ))}
+                  {dipilih?.is_brosur && (
+                    <div className="sm:col-span-2">
+                      <label className="ui-label" htmlFor="jumlah-lembar">Jumlah Cetak (Berapa Lembar) *</label>
+                      <input id="jumlah-lembar" type="number" min="1" inputMode="numeric" value={jumlahLembar} onChange={(e) => setJumlahLembar(e.target.value)} placeholder="Contoh: 50" disabled={mengirim} className="ui-input" />
+                    </div>
+                  )}
                 </div>
               </div>
             )}

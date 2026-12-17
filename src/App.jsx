@@ -6,6 +6,7 @@ import { loadProfile, clearLocalLogin, signOutLocal } from './lib/auth';
 
 // Import Komponen Layout (Ini yang berisi Sidebar)
 import Layout from './components/Layout';
+import PemberitahuanVersi from './components/PemberitahuanVersi';
 
 // Import Halaman (Pages): Login & Dashboard langsung dimuat (halaman pertama yang dilihat)
 import LoginPage from './pages/LoginPage';
@@ -198,6 +199,7 @@ const AreaHalaman = ({ children }) => {
 export default function App() {
   return (
     <Router>
+      <PemberitahuanVersi />
       <Routes>
         {/* =======================================================
             HALAMAN LOGIN (TIDAK ADA SIDEBAR, BEBAS AKSES)

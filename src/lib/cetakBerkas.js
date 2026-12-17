@@ -1,6 +1,5 @@
 import { jsPDF } from 'jspdf';
 import { hitungTataLetak } from './tataLetak';
-import urlFontCetak from '../assets/fonts/LibreBaskerville-Regular.ttf?url';
 
 // SAKTI: Membuat PDF siap cetak dari foto-foto satu antrean, mengikuti tata letak kategorinya (lihat tataLetak.js),
 // termasuk teks form pengajuan (label Leasing/Sales, PEMOHON, STNK/BPKB, tipe motor & tabel data).
@@ -36,35 +35,12 @@ async function siapkanGambar(blob, putar) {
   return { dataUrl, w, h };
 }
 
-// Font cetak: Libre Baskerville (SIL OFL 1.1, file asli tanpa diubah — lisensi di assets/fonts/).
-// Diunduh sekali saat pertama mencetak lalu dipakai ulang. Bila gagal dimuat, cetak tetap jalan dengan Times.
-const NAMA_FONT = 'LibreBaskerville';
-let janjiFont = null;
-function muatFontCetak() {
-  if (!janjiFont) {
-    janjiFont = fetch(urlFontCetak)
-      .then((r) => { if (!r.ok) throw new Error(`font ${r.status}`); return r.arrayBuffer(); })
-      .then((buf) => {
-        const bytes = new Uint8Array(buf);
-        let biner = '';
-        for (let i = 0; i < bytes.length; i += 0x8000) biner += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-        return btoa(biner);
-      })
-      .catch(() => { janjiFont = null; return null; }); // coba lagi di cetak berikutnya
-  }
-  return janjiFont;
-}
-
 // Tulis teks hasil tata letak. y = sisi ATAS baris; diperkecil otomatis bila melebihi lebarMaks.
-function tulisTeks(doc, daftar, fontBase64) {
+// Font Helvetica: font standar PDF yang ukuran hurufnya identik dengan Arial (Arial sendiri tidak boleh
+// disematkan karena lisensinya); penampil PDF di Windows menampilkannya sebagai Arial. Tanpa unduhan.
+function tulisTeks(doc, daftar) {
   if (daftar.length === 0) return;
-  if (fontBase64) {
-    doc.addFileToVFS(`${NAMA_FONT}.ttf`, fontBase64);
-    doc.addFont(`${NAMA_FONT}.ttf`, NAMA_FONT, 'normal');
-    doc.setFont(NAMA_FONT, 'normal');
-  } else {
-    doc.setFont('times', 'normal');
-  }
+  doc.setFont('helvetica', 'normal');
   doc.setTextColor(0, 0, 0);
   doc.setDrawColor(0, 0, 0);
   daftar.forEach((t) => {
@@ -115,10 +91,7 @@ export async function buatPdfCetak({ kategori, blobs, dataForm = null }) {
     const k = kunciGambar(it);
     if (!disiapkan.has(k)) disiapkan.set(k, siapkanGambar(blobs[it.indeks], it.putar));
   });
-  const [siap, fontBase64] = await Promise.all([
-    Promise.all(tata.item.map((it) => disiapkan.get(kunciGambar(it)))),
-    (tata.teks || []).length ? muatFontCetak() : null,
-  ]);
+  const siap = await Promise.all(tata.item.map((it) => disiapkan.get(kunciGambar(it))));
 
   const [W, H] = tata.kertas;
   const doc = new jsPDF({ unit: 'pt', format: [W, H], orientation: W > H ? 'landscape' : 'portrait', compress: true });
@@ -127,6 +100,6 @@ export async function buatPdfCetak({ kategori, blobs, dataForm = null }) {
     doc.setPage(it.halaman + 1);
     doc.addImage(siap[n].dataUrl, 'JPEG', it.x, it.y, it.w, it.h, kunciGambar(it));
   });
-  tulisTeks(doc, tata.teks || [], fontBase64);
+  tulisTeks(doc, tata.teks || []);
   return { blob: doc.output('blob'), halaman: tata.jumlahHalaman, kertas: tata.kertas };
 }

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle, Crop } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { kompresFoto } from '../lib/kompres';
 import { unggahBerkas, hapusBerkas } from '../lib/berkas';
+import { LAYOUT_KTP } from '../lib/tataLetak';
+import PemotongPerspektif from '../components/PemotongPerspektif';
 
 // SAKTI: Print Station — Marketing/CS mengirim foto berkas konsumen ke antrean cetak. Foto dikecilkan di browser,
 // lalu diunggah PARALEL lewat Penjaga Berkas (R2 privat). ADMIN mencetaknya dari halaman Antrean Cetak.
@@ -15,7 +17,8 @@ export default function KirimBerkasPage() {
   const [muatKategori, setMuatKategori] = useState(true);
   const [gagalKategori, setGagalKategori] = useState(false);
   const [dipilih, setDipilih] = useState(null);
-  const [foto, setFoto] = useState([]); // { id, file, url, putaran }
+  const [foto, setFoto] = useState([]); // { id, file, url, putaran, potongan: null | { blob, url, sudut, putaranSumber } }
+  const [sunting, setSunting] = useState(null); // id foto yang sedang dipotong (editor 4 sudut)
   const [jumlahLembar, setJumlahLembar] = useState(1);
   const [jenisKertas, setJenisKertas] = useState('');
   const [catatan, setCatatan] = useState('');
@@ -43,22 +46,40 @@ export default function KirimBerkasPage() {
   // Alamat pratinjau dibersihkan saat halaman ditutup
   const fotoRef = useRef(foto);
   useEffect(() => { fotoRef.current = foto; });
-  useEffect(() => () => fotoRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
+  const lepasUrl = (f) => { URL.revokeObjectURL(f.url); if (f.potongan) URL.revokeObjectURL(f.potongan.url); };
+  useEffect(() => () => fotoRef.current.forEach(lepasUrl), []);
 
   const tambahFoto = (daftar) => {
     const gambar = Array.from(daftar || []).filter((f) => f.type.startsWith('image/'));
     if (gambar.length === 0) return;
-    setFoto((lama) => [...lama, ...gambar.map((file) => ({ id: idBerikut.current++, file, url: URL.createObjectURL(file), putaran: 0 }))].slice(0, MAKS_FOTO));
+    setFoto((lama) => [...lama, ...gambar.map((file) => ({ id: idBerikut.current++, file, url: URL.createObjectURL(file), putaran: 0, potongan: null }))].slice(0, MAKS_FOTO));
   };
   const putar = (id, arah) => setFoto((lama) => lama.map((f) => (f.id === id ? { ...f, putaran: (f.putaran + arah + 4) % 4 } : f)));
   const hapusFoto = (id) => setFoto((lama) => {
     const f = lama.find((x) => x.id === id);
-    if (f) URL.revokeObjectURL(f.url);
+    if (f) lepasUrl(f);
     return lama.filter((x) => x.id !== id);
   });
 
+  // Potong 4 sudut: hasilnya sudah tegak, jadi putaran kartu kembali 0 (putaran berikutnya berlaku untuk hasil potongan)
+  const terapkanPotongan = (id, potongan) => setFoto((lama) => lama.map((f) => {
+    if (f.id !== id) return f;
+    if (f.potongan) URL.revokeObjectURL(f.potongan.url);
+    return { ...f, potongan, putaran: 0 };
+  }));
+  const kembalikanAsli = (id) => setFoto((lama) => lama.map((f) => {
+    if (f.id !== id || !f.potongan) return f;
+    URL.revokeObjectURL(f.potongan.url);
+    return { ...f, putaran: f.potongan.putaranSumber, potongan: null };
+  }));
+
+  // Brosur dicetak apa adanya; dokumen lain bisa dipotong. Slot KTP: hasil dikunci ke rasio kartu.
+  const bolehPotong = !!dipilih && !dipilih.is_brosur;
+  const layoutKtp = !!dipilih && LAYOUT_KTP.includes(dipilih.kode_layout);
+  const fotoSunting = foto.find((f) => f.id === sunting) || null;
+
   const reset = () => {
-    foto.forEach((f) => URL.revokeObjectURL(f.url));
+    foto.forEach(lepasUrl);
     setFoto([]);
     setDipilih(null);
     setJumlahLembar(1);
@@ -98,7 +119,8 @@ export default function KirimBerkasPage() {
       let selesai = 0;
       setProgres(`Mengunggah 0/${foto.length} foto...`);
       const hasil = await Promise.allSettled(foto.map(async (f, i) => {
-        const kecil = await kompresFoto(f.file, f.putaran);
+        // Foto yang sudah dipotong: unggah HASIL potongan (sudah lurus & pas), bukan foto mentahnya
+        const kecil = await kompresFoto(f.potongan ? f.potongan.blob : f.file, f.putaran);
         const path = await unggahBerkas(antreanId, i + 1, kecil);
         const { data: baris, error } = await supabase.from('antrean_files').insert([{
           antrean_id: antreanId, storage_path: path, urutan: i + 1, ukuran_kb: Math.round(kecil.size / 1024),
@@ -157,7 +179,20 @@ export default function KirimBerkasPage() {
   return (
     <>
       {renderModal()}
-      <div className="max-w-3xl mx-auto pb-12 space-y-6">
+      {fotoSunting && (
+        <PemotongPerspektif
+          key={fotoSunting.id}
+          berkas={fotoSunting.file}
+          putaranAwal={fotoSunting.potongan ? fotoSunting.potongan.putaranSumber : fotoSunting.putaran}
+          sudutAwal={fotoSunting.potongan ? fotoSunting.potongan.sudut : null}
+          rasioKtp={layoutKtp}
+          adaPotongan={!!fotoSunting.potongan}
+          onBatal={() => setSunting(null)}
+          onTerapkan={(hasil) => { terapkanPotongan(fotoSunting.id, hasil); setSunting(null); }}
+          onKembalikan={() => { kembalikanAsli(fotoSunting.id); setSunting(null); }}
+        />
+      )}
+      <div className="max-w-4xl mx-auto pb-12 space-y-6">
         <div>
           <h2 className="ui-page-title"><Send className="w-6 h-6 text-stone-500" /> Kirim Berkas Baru</h2>
           <p className="ui-page-subtitle">Pilih susunan cetak, tambahkan foto dokumen, lalu kirim ke antrean cetak.</p>
@@ -205,26 +240,50 @@ export default function KirimBerkasPage() {
                 <span className="text-xs text-stone-500">Klik untuk membuka kamera / galeri foto. Bisa lebih dari satu.</span>
               </label>
 
+              {foto.length > 0 && !dipilih?.is_brosur && (
+                <p className="mt-3 text-xs text-stone-500">
+                  {!dipilih
+                    ? 'Pilih jenis susunan dulu agar foto bisa dipotong.'
+                    : layoutKtp
+                      ? 'Klik foto (atau ikon potong) lalu tandai 4 sudut KTP — hasil cetak jadi pas ukuran KTP dan lurus.'
+                      : 'Klik foto (atau ikon potong) lalu tandai 4 sudut dokumen agar hasil cetak pas dan lurus.'}
+                </p>
+              )}
+
               {foto.length > 0 && (
-                <ul className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {foto.map((f, i) => (
-                    <li key={f.id} className="ui-panel p-2 flex flex-col gap-2">
+                <ul className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {foto.map((f, i) => {
+                    const Bingkai = bolehPotong ? 'button' : 'div';
+                    return (
+                    <li key={f.id} className="ui-panel p-2.5 flex flex-col gap-2.5">
                       {/* Putaran ganjil: kotak gambar ditukar (75% × 133,33% dari kotak 4:3) lalu diputar, sehingga tepat memenuhi kotak */}
-                      <div className="relative aspect-[4/3] bg-stone-200 rounded-md overflow-hidden">
+                      <Bingkai
+                        {...(bolehPotong ? { type: 'button', onClick: () => setSunting(f.id), disabled: mengirim, 'aria-label': `Buka foto ${i + 1} untuk dipotong`, title: 'Klik untuk memotong 4 sudut' } : {})}
+                        className={`relative block w-full aspect-[4/3] bg-stone-200 rounded-md overflow-hidden ${bolehPotong ? 'cursor-zoom-in hover:ring-2 hover:ring-brand/60 transition-shadow' : ''}`}
+                      >
                         <div className="absolute top-1/2 left-1/2 transition-transform" style={{ width: f.putaran % 2 ? '75%' : '100%', height: f.putaran % 2 ? '133.333%' : '100%', transform: `translate(-50%, -50%) rotate(${f.putaran * 90}deg)` }}>
-                          <img src={f.url} alt={`Foto ${i + 1}`} className="w-full h-full object-contain" />
+                          <img src={f.potongan ? f.potongan.url : f.url} alt={`Foto ${i + 1}`} className="w-full h-full object-contain" />
                         </div>
-                      </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-semibold text-stone-600">#{i + 1}</span>
+                      </Bingkai>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-xs font-semibold text-stone-600">#{i + 1}</span>
+                          {f.potongan
+                            ? <span className="ui-badge-success">Sudah dipotong</span>
+                            : layoutKtp ? <span className="ui-badge-warning">Belum dipotong</span> : null}
+                        </div>
                         <div className="flex gap-1">
+                          {bolehPotong && (
+                            <button type="button" onClick={() => setSunting(f.id)} disabled={mengirim} className="ui-btn-icon !w-8 !h-8" title="Potong 4 sudut" aria-label={`Potong foto ${i + 1}`}><Crop className="w-4 h-4" /></button>
+                          )}
                           <button type="button" onClick={() => putar(f.id, -1)} disabled={mengirim} className="ui-btn-icon !w-8 !h-8" title="Putar ke kiri" aria-label={`Putar foto ${i + 1} ke kiri`}><RotateCcw className="w-4 h-4" /></button>
                           <button type="button" onClick={() => putar(f.id, 1)} disabled={mengirim} className="ui-btn-icon !w-8 !h-8" title="Putar ke kanan" aria-label={`Putar foto ${i + 1} ke kanan`}><RotateCw className="w-4 h-4" /></button>
                           <button type="button" onClick={() => hapusFoto(f.id)} disabled={mengirim} className="ui-btn-icon !w-8 !h-8 text-red-700" title="Hapus foto" aria-label={`Hapus foto ${i + 1}`}><Trash2 className="w-4 h-4" /></button>
                         </div>
                       </div>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               )}
             </div>

@@ -17,6 +17,34 @@
 
 
 -- ---------------------------------------------------------------------
+-- BAGIAN 0 — Izinkan peran MARKETING & CS di tabel profiles
+-- Bila tabel profiles dulu dibuat dengan pembatas daftar peran (CHECK), akun
+-- MARKETING/CS akan ditolak database. Pembatas lama dihapus lalu diganti yang
+-- baru. "NOT VALID" = hanya berlaku untuk data baru/diubah, sehingga baris lama
+-- tidak diperiksa ulang dan skrip ini tidak gagal karena data lama.
+-- ---------------------------------------------------------------------
+do $$
+declare
+  c record;
+begin
+  for c in
+    select conname
+    from pg_constraint
+    where conrelid = 'public.profiles'::regclass
+      and contype = 'c'
+      and pg_get_constraintdef(oid) ilike '%role%'
+  loop
+    execute format('alter table public.profiles drop constraint %I', c.conname);
+  end loop;
+end $$;
+
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles
+  add constraint profiles_role_check
+  check (role in ('ADMIN', 'POS BUOL', 'KARYAWAN', 'MARKETING', 'CS')) not valid;
+
+
+-- ---------------------------------------------------------------------
 -- BAGIAN A — Tambah peran MARKETING & CS pada pengelolaan akun
 -- (menimpa dua fungsi dari file 05 dengan daftar peran yang diperluas;
 --  isinya sama persis, hanya daftar peran yang bertambah)

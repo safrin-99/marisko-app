@@ -8,50 +8,72 @@ File:
 - `berkas-gateway.js` — kode Worker.
 - `wrangler.toml` — konfigurasi (binding R2 + variabel).
 
-## Cara deploy LEWAT DASHBOARD (tanpa CLI)
+Akun Cloudflare: subdomain `bountyhub99.workers.dev`, jadi URL Worker nanti:
+`https://marisko-berkas-gateway.bountyhub99.workers.dev`
 
-1. Cloudflare → menu kiri **Compute** → **Workers & Pages** → **Create** →
-   **Create Worker**. Beri nama `marisko-berkas-gateway` → **Deploy** (kode
-   contoh bawaan dulu).
-2. Buka Worker itu → **Edit code**. Hapus semua, tempel isi `berkas-gateway.js`,
-   lalu **Deploy**.
-3. Worker → **Settings** → **Bindings** → **Add** → **R2 bucket**:
-   - Variable name: `BERKAS`
-   - Bucket: `marisko-berkas`
-4. Masih di **Settings** → **Variables and Secrets**, tambah:
-   - `SUPABASE_URL` = `https://ygqdpsmifqnmjfhircry.supabase.co`
-   - `SUPABASE_ANON_KEY` = anon key (salin dari `src/lib/supabase.js`, baris
-     `supabaseAnonKey`). Ini kunci PUBLIK, bukan service role — jangan pakai
-     service role.
-   - `ALLOWED_ORIGINS` = alamat aplikasi Marisko, dipisah koma. Contoh:
-     `https://<domain-produksi-marisko>,http://localhost:5173`
-5. **Deploy** lagi agar binding & variabel aktif. Catat URL Worker-nya
-   (mis. `https://marisko-berkas-gateway.<subdomain>.workers.dev`) dan kirim ke
-   saya — aplikasi akan memanggil URL itu.
+---
 
-## Cara deploy LEWAT CLI (alternatif)
+## Cara A — Dari komputermu (paling mudah, tanpa berbagi token)
+
+Project ini sudah ada di komputermu. Buka terminal di folder project:
 
 ```bash
 cd cloudflare-worker
-npx wrangler deploy
+npx wrangler login      # buka browser, login Cloudflare (tidak ada token yang dibagikan)
+npx wrangler deploy     # deploy Worker + binding R2 (dari wrangler.toml)
 npx wrangler secret put SUPABASE_ANON_KEY   # tempel anon key saat diminta
-# ALLOWED_ORIGINS bisa diisi di [vars] wrangler.toml atau lewat dashboard
 ```
+
+Lalu set origin aplikasi (sekali): buka `wrangler.toml`, hapus tanda `#` pada
+baris `ALLOWED_ORIGINS` dan isi alamat Marisko-mu, mis.
+`ALLOWED_ORIGINS = "https://<domain-produksi-marisko>,http://localhost:5173"`,
+lalu `npx wrangler deploy` sekali lagi.
+
+Anon key disalin dari `src/lib/supabase.js` (baris `supabaseAnonKey`). Itu kunci
+PUBLIK, bukan service role.
+
+---
+
+## Cara B — Lewat dashboard Cloudflare (tanpa terminal)
+
+UI Cloudflare terbaru:
+
+1. **Compute → Workers & Pages → Create application** → pada menu yang muncul,
+   pilih **Start with Hello World!** (bukan "From Git" / "Upload static files").
+2. Beri nama `marisko-berkas-gateway` → **Deploy** (kode contoh bawaan dulu).
+3. Buka Worker itu → **Edit code** (atau **</> Edit**). Hapus semua, tempel isi
+   `berkas-gateway.js`, lalu **Deploy**.
+4. Worker → **Settings** → **Bindings** → **Add binding** → **R2 bucket**:
+   - Variable name: `BERKAS`
+   - R2 bucket: `marisko-berkas`
+5. Masih di **Settings** → **Variables and Secrets** → tambah tiga:
+   - `SUPABASE_URL` = `https://ygqdpsmifqnmjfhircry.supabase.co`
+   - `SUPABASE_ANON_KEY` = anon key (salin dari `src/lib/supabase.js`). Kunci
+     PUBLIK, bukan service role.
+   - `ALLOWED_ORIGINS` = alamat Marisko, dipisah koma, mis.
+     `https://<domain-produksi-marisko>,http://localhost:5173`
+6. **Deploy** lagi agar binding & variabel aktif.
+
+---
+
+## Setelah deploy
+
+Kirim ke saya **URL Worker**-nya
+(`https://marisko-berkas-gateway.bountyhub99.workers.dev`). Aplikasi akan
+memanggil URL itu untuk unggah/lihat berkas.
 
 ## Uji dulu dengan berkas PALSU sebelum dipakai sungguhan
 
 Keamanan berkas KTP/KK bergantung pada Worker + RLS ini, jadi uji dulu:
 1. Jalankan `supabase/08_print_station.sql` di Supabase.
 2. Buat akun uji peran MARKETING.
-3. Lewat aplikasi (setelah layar unggah selesai dibuat) atau alat seperti
-   `curl`, coba: unggah foto contoh → buka sebagai ADMIN (boleh) → buka sebagai
-   KARYAWAN atau tanpa login (harus DITOLAK 403).
-4. Pastikan yang ditolak memang tidak bisa membuka berkas.
+3. Setelah layar unggah selesai dibuat: unggah foto contoh sebagai MARKETING →
+   buka sebagai ADMIN (boleh) → buka sebagai KARYAWAN atau tanpa login (harus
+   DITOLAK 403).
 
 ## Catatan keamanan
 
 - Worker tidak menyimpan kunci rahasia. Anon key bersifat publik; keputusan
   akses dibuat oleh RLS Supabase memakai token login pengguna.
-- Bucket harus tetap **privat** (Public Access: Disabled). Jangan hubungkan ke
-  domain publik.
+- Bucket harus tetap **privat** (Public Access: Disabled).
 - Nama objek diacak dan tidak memakai NIK/nama konsumen.

@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf';
 import { hitungTataLetak } from './tataLetak';
 
-// SAKTI: Membuat PDF siap cetak dari foto-foto satu antrean, mengikuti tata letak kategorinya (lihat tataLetak.js).
+// SAKTI: Membuat PDF siap cetak dari foto-foto satu antrean, mengikuti tata letak kategorinya (lihat tataLetak.js),
+// termasuk teks form pengajuan (label Leasing/Sales, PEMOHON, STNK/BPKB, tipe motor & tabel data).
 
 const bacaDataUrl = (blob) => new Promise((selesai, gagal) => {
   const pembaca = new FileReader();
@@ -34,8 +35,36 @@ async function siapkanGambar(blob, putar) {
   return { dataUrl, w, h };
 }
 
-// blobs = foto sesuai urutan; kategori = baris kategori_cetak (kode_layout, ukuran_kertas, orientasi, skala_cetak)
-export async function buatPdfCetak({ kategori, blobs }) {
+// Tulis teks hasil tata letak. y = sisi ATAS baris; diperkecil otomatis bila melebihi lebarMaks.
+// Font Times (serif bawaan PDF) sebagai pengganti Bookman Old Style di dokumen Word dealer.
+function tulisTeks(doc, daftar) {
+  doc.setFont('times', 'normal');
+  doc.setTextColor(0, 0, 0);
+  doc.setDrawColor(0, 0, 0);
+  daftar.forEach((t) => {
+    doc.setPage(t.halaman + 1);
+    let ukuran = t.ukuran;
+    doc.setFontSize(ukuran);
+    let lebar = doc.getTextWidth(t.isi);
+    if (t.lebarMaks && lebar > t.lebarMaks) {
+      ukuran = (ukuran * t.lebarMaks) / lebar;
+      doc.setFontSize(ukuran);
+      lebar = doc.getTextWidth(t.isi);
+    }
+    const x0 = t.rata === 'tengah' ? t.x - lebar / 2 : t.x;
+    const garisDasar = t.y + ukuran * 0.8;
+    doc.text(t.isi, x0, garisDasar);
+    if (t.garisBawah) {
+      const yGaris = garisDasar + ukuran * 0.12;
+      doc.setLineWidth(Math.max(0.6, ukuran * 0.05));
+      doc.line(x0, yGaris, x0 + lebar, yGaris);
+    }
+  });
+}
+
+// blobs = foto sesuai urutan; kategori = baris kategori_cetak (kode_layout, ukuran_kertas, orientasi, skala_cetak);
+// dataForm = antrean_cetak.data_form (opsional)
+export async function buatPdfCetak({ kategori, blobs, dataForm = null }) {
   // Ukuran asli dulu (tanpa putaran) agar tata letak bisa memutuskan perlu diputar atau tidak
   const ukuran = await Promise.all(blobs.map(async (b) => {
     const bm = await createImageBitmap(b);
@@ -49,17 +78,26 @@ export async function buatPdfCetak({ kategori, blobs }) {
     orientasi: kategori.orientasi,
     skala: Number(kategori.skala_cetak) || 1,
     gambar: ukuran,
+    dataForm,
   });
 
-  // Gambar disiapkan paralel (sesuai putaran yang diminta tata letak), lalu ditempel berurutan
-  const siap = await Promise.all(tata.item.map((it) => siapkanGambar(blobs[it.indeks], it.putar)));
+  // Gambar disiapkan paralel (sesuai putaran yang diminta tata letak), lalu ditempel berurutan.
+  // Foto yang dipakai berulang (KTP Susunan 3/4) diproses SEKALI & disematkan SEKALI (alias) agar PDF tetap kecil.
+  const kunciGambar = (it) => `foto-${it.indeks}-${it.putar}`;
+  const disiapkan = new Map();
+  tata.item.forEach((it) => {
+    const k = kunciGambar(it);
+    if (!disiapkan.has(k)) disiapkan.set(k, siapkanGambar(blobs[it.indeks], it.putar));
+  });
+  const siap = await Promise.all(tata.item.map((it) => disiapkan.get(kunciGambar(it))));
 
   const [W, H] = tata.kertas;
   const doc = new jsPDF({ unit: 'pt', format: [W, H], orientation: W > H ? 'landscape' : 'portrait', compress: true });
   for (let hal = 1; hal < tata.jumlahHalaman; hal++) doc.addPage([W, H], W > H ? 'landscape' : 'portrait');
   tata.item.forEach((it, n) => {
     doc.setPage(it.halaman + 1);
-    doc.addImage(siap[n].dataUrl, 'JPEG', it.x, it.y, it.w, it.h);
+    doc.addImage(siap[n].dataUrl, 'JPEG', it.x, it.y, it.w, it.h, kunciGambar(it));
   });
+  tulisTeks(doc, tata.teks || []);
   return { blob: doc.output('blob'), halaman: tata.jumlahHalaman, kertas: tata.kertas };
 }

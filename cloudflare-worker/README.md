@@ -56,6 +56,14 @@ UI Cloudflare terbaru:
 
 ---
 
+## Menguji di pratinjau Vercel (sebelum fitur masuk ke produksi)
+
+Worker hanya menerima panggilan dari alamat yang tercantum di `ALLOWED_ORIGINS`.
+Alamat pratinjau Vercel berbeda dari produksi, jadi tambahkan alamat pratinjau
+cabang itu ke `ALLOWED_ORIGINS` (dipisah koma) selama pengujian, mis.:
+`https://marisko-app.vercel.app,http://localhost:5173,https://marisko-app-git-<nama-cabang>-safrin-99s-projects.vercel.app`
+Alamat tepatnya diberikan Claude saat ada pratinjau yang siap diuji.
+
 ## Setelah deploy
 
 Kirim ke saya **URL Worker**-nya

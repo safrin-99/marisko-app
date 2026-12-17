@@ -6,6 +6,10 @@ export const KERTAS = {
   A4: [595.28, 841.89], // 21,0 × 29,7 cm
 };
 const KTP = [269.29, 170.08]; // 9,5 × 6,0 cm (sedikit lebih besar dari fisik agar NIK & alamat tajam)
+// Rasio slot KTP & tata letak yang memakainya — dipakai editor "Potong 4 Sudut" agar hasil crop
+// tepat memenuhi slot (tanpa sisa putih), sehingga KTP tercetak penuh, tidak kecil.
+export const RASIO_KTP = KTP[0] / KTP[1];
+export const LAYOUT_KTP = ['layout_ktp_3', 'layout_ktp_4', 'layout_suami_istri'];
 const MARGIN_ATAS = 42.5; // 1,5 cm
 const GAP_1CM = 28.35;
 const MARGIN_UMUM = 28.35;

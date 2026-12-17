@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import { Users, UserPlus, KeyRound, Edit, Trash2, RefreshCw, AlertCircle, CheckCircle2, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-// Nilai role di database tetap ADMIN / POS BUOL / KARYAWAN; role POS dipakai juga untuk cabang Lakea
+// Nilai role di database: ADMIN / POS BUOL / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
   { value: 'ADMIN', label: 'ADMIN (Induk)', ket: 'Semua menu, termasuk Pengaturan.' },
   { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Pengaturan dan Cuti & Izin.' },
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
+  { value: 'MARKETING', label: 'MARKETING', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
+  { value: 'CS', label: 'CS', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
 ];
 const labelPeran = (role) => DAFTAR_PERAN.find((p) => p.value === role)?.label || 'Belum ada role';
 

@@ -40,6 +40,12 @@ export default {
       return jsonRes({ error: 'Belum login (token tidak ada).' }, 401, cors);
     }
 
+    // Konfigurasi wajib: tanpa ini fetch ke Supabase akan gagal (dulu tampil 500 tak jelas).
+    // SUPABASE_URL harus URL lengkap berawalan https:// (mis. https://xxxx.supabase.co).
+    if (!/^https?:\/\//.test(env.SUPABASE_URL || '') || !env.SUPABASE_ANON_KEY) {
+      return jsonRes({ error: 'Konfigurasi penjaga berkas belum lengkap: pastikan variabel SUPABASE_URL (berawalan https://) dan SUPABASE_ANON_KEY sudah diisi di Worker.' }, 503, cors);
+    }
+
     const url = new URL(request.url);
     try {
       if (request.method === 'POST' && url.pathname === '/upload') {

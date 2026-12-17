@@ -39,6 +39,8 @@ const NotaPage = muatHalaman(() => import('./pages/NotaPage'));
 const SettingsPage = muatHalaman(() => import('./pages/SettingsPage'));
 const InputSpaPage = muatHalaman(() => import('./pages/InputSpaPage'));
 const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
+const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
+const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
 // Komponen Sakti untuk Memblokir Akses (Protected Route)
 // Berbasis sesi Supabase Auth: mengisi localStorage secara manual tidak membuka halaman.
@@ -100,23 +102,40 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-// SAKTI: Halaman yang menunya disembunyikan untuk KARYAWAN juga ditolak bila dibuka lewat URL.
-// Ini hanya lapisan tampilan; pengaman sebenarnya harus di database (Supabase Auth + RLS).
-const NonKaryawanRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
+// SAKTI: Penjaga rute berbasis DAFTAR IZIN (bukan daftar larangan), supaya peran baru (MARKETING, CS) tidak
+// ikut lolos ke halaman yang bukan haknya. Ini hanya lapisan tampilan; pengaman sebenarnya ada di database (RLS).
+const peranSaatIni = () => localStorage.getItem('adminRole')?.toUpperCase() || '';
+const PERAN_STAF_CETAK = ['MARKETING', 'CS'];
 
-  if (userRole === 'KARYAWAN') {
+// Beranda per peran: Marketing/CS belum punya dashboard sendiri, jadi langsung ke Print Station
+const BerandaRoute = ({ children }) => {
+  if (PERAN_STAF_CETAK.includes(peranSaatIni())) {
+    return <Navigate to="/print/kirim" replace />;
+  }
+  return children;
+};
+
+// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN & POS
+const NonKaryawanRoute = ({ children }) => {
+  if (!['ADMIN', 'POS BUOL'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return children;
 };
 
-// SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN; akun POS ditolak walau dibuka lewat URL.
-const TanpaPosRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
+// Print Station: ADMIN, MARKETING, CS
+const PrintStationRoute = ({ children }) => {
+  if (!['ADMIN', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
-  if (userRole === 'POS BUOL') {
+  return children;
+};
+
+// SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN; POS dan peran lain ditolak walau dibuka lewat URL.
+const TanpaPosRoute = ({ children }) => {
+  if (!['ADMIN', 'KARYAWAN'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -125,9 +144,7 @@ const TanpaPosRoute = ({ children }) => {
 
 // SAKTI: Pengaturan (logo & TTD Kepala Cabang) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
 const AdminRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
-
-  if (userRole !== 'ADMIN') {
+  if (peranSaatIni() !== 'ADMIN') {
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -200,7 +217,7 @@ export default function App() {
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 
                 {/* ROUTING RINGKASAN */}
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<BerandaRoute><DashboardPage /></BerandaRoute>} />
                 
                 {/* ROUTING MODUL UTAMA */}
                 <Route path="/bastk" element={<NonKaryawanRoute><BastkPage /></NonKaryawanRoute>} />
@@ -216,6 +233,10 @@ export default function App() {
                 {/* Modul Penjualan (SPA): akses sama dengan BASTK */}
                 <Route path="/penjualan/input-spa" element={<NonKaryawanRoute><InputSpaPage /></NonKaryawanRoute>} />
                 <Route path="/penjualan/data-spa" element={<NonKaryawanRoute><DataSpaPage /></NonKaryawanRoute>} />
+
+                {/* ROUTING PRINT STATION */}
+                <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />
+                <Route path="/print/antrean" element={<PrintStationRoute><AntreanCetakPage /></PrintStationRoute>} />
 
                 {/* ROUTING SISTEM */}
                 <Route path="/settings" element={<AdminRoute><SettingsPage /></AdminRoute>} />

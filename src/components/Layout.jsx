@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen, Send, ListChecks } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 
@@ -31,7 +31,18 @@ export default function Layout({ children }) {
     }, 180);
   };
 
-  let menuSections = [
+  // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); peran lain tidak melihat menu itu
+  const adalahStafCetak = ['MARKETING', 'CS'].includes(userRole);
+
+  let menuSections = adalahStafCetak ? [
+    {
+      title: "Print Station",
+      items: [
+        { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
+        { path: '/print/antrean', icon: ListChecks, label: 'Status Antrean' }
+      ]
+    }
+  ] : [
     {
       title: "Ringkasan",
       items: [
@@ -49,7 +60,7 @@ export default function Layout({ children }) {
     }
   ];
 
-  if (userRole !== 'KARYAWAN') {
+  if (['ADMIN', 'POS BUOL'].includes(userRole)) {
     menuSections.push(
       {
         title: "Modul Keuangan",
@@ -73,6 +84,13 @@ export default function Layout({ children }) {
   // SAKTI: Logo & TTD hanya boleh diubah ADMIN (database juga menolak peran lain)
   if (userRole === 'ADMIN') {
     menuSections.push(
+      {
+        title: "Print Station",
+        items: [
+          { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
+          { path: '/print/antrean', icon: ListChecks, label: 'Antrean Cetak' }
+        ]
+      },
       {
         title: "Sistem",
         items: [

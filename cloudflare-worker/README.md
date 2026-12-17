@@ -79,6 +79,19 @@ Keamanan berkas KTP/KK bergantung pada Worker + RLS ini, jadi uji dulu:
    buka sebagai ADMIN (boleh) → buka sebagai KARYAWAN atau tanpa login (harus
    DITOLAK 403).
 
+## Kalau muncul galat saat menguji
+
+- **Tes token palsu memberi 500 / "Kesalahan server penjaga berkas."** → variabel
+  **`SUPABASE_URL`** belum benar: hilang, salah nama, atau **tanpa awalan `https://`**.
+  Isi persis `https://ygqdpsmifqnmjfhircry.supabase.co` lalu **Deploy** ulang.
+  (Versi Worker terbaru akan menjawab 503 dengan pesan jelas bila variabel belum lengkap.)
+- **Token palsu memberi 403** → konfigurasi sudah benar (token ditolak Supabase, sesuai harapan).
+- **Galat CORS di browser** → alamat yang kamu buka belum ada di `ALLOWED_ORIGINS`.
+
+Uji cepat tanpa browser (ganti URL Worker bila beda):
+`curl -i -H "Authorization: Bearer palsu" "https://marisko-berkas-gateway.bountyhub99.workers.dev/file?key=tes"`
+→ harus **403** (bukan 500).
+
 ## Catatan keamanan
 
 - Worker tidak menyimpan kunci rahasia. Anon key bersifat publik; keputusan

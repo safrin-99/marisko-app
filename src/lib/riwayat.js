@@ -35,7 +35,9 @@ export async function ambilSemuaBaris(buatQuery) {
 //   saring(query)  : filter tetap tambahan, mis. (q) => q.eq('kategori', kategori)
 //   kunciSaring    : berubah => kembali ke halaman 1 dan isi lama dikosongkan
 //   nomor          : { kolom, saring?, pakai(rows) } untuk usulan nomor otomatis dari 10 data terakhir (bukan dari halaman yang tampil)
-export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUrut, saring = (q) => q, kunciSaring = '', nomor = null }) {
+//   pilih          : kolom yang diambil (bawaan '*'; boleh memuat tabel terkait, mis. '*, antrean_files(id)')
+//   kolomWaktu     : kolom pengurut utama (bawaan created_at); urutNaik = true untuk yang TERLAMA dulu (mis. antrean FIFO)
+export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUrut, saring = (q) => q, kunciSaring = '', nomor = null, pilih = '*', kolomWaktu = 'created_at', urutNaik = false }) {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [halaman, setHalaman] = useState(0); // halaman yang diminta
@@ -63,7 +65,7 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
 
   // Simpan nilai terkini agar fungsi di bawah selalu memakai filter yang berlaku, juga saat dipanggil dari pemanggil lama (mis. langganan realtime)
   useEffect(() => {
-    terbaru.current = { tabel, kolomCari, kolomTanggal, kolomUrut, saring, nomor, halaman, cariAktif, searchTerm, startDate, endDate, jumlahBaris: rows.length };
+    terbaru.current = { tabel, kolomCari, kolomTanggal, kolomUrut, saring, nomor, pilih, kolomWaktu, urutNaik, halaman, cariAktif, searchTerm, startDate, endDate, jumlahBaris: rows.length };
   });
 
   const muat = useCallback(async () => {
@@ -72,9 +74,9 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     setIsLoading(true);
     setGagal(false);
     const query = terapkanFilter(
-      p.saring(supabase.from(p.tabel).select('*', { count: 'exact' }))
-        .order('created_at', { ascending: false })
-        .order(p.kolomUrut, { ascending: false })
+      p.saring(supabase.from(p.tabel).select(p.pilih, { count: 'exact' }))
+        .order(p.kolomWaktu, { ascending: p.urutNaik })
+        .order(p.kolomUrut, { ascending: p.urutNaik })
         .range(p.halaman * PER_HALAMAN, p.halaman * PER_HALAMAN + PER_HALAMAN - 1),
       { kolomCari: p.kolomCari, kunci: p.cariAktif, kolomTanggal: p.kolomTanggal, dari: p.startDate, sampai: p.endDate },
     );
@@ -148,9 +150,9 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     setSedangUnduh(true);
     try {
       return await ambilSemuaBaris(() => terapkanFilter(
-        p.saring(supabase.from(p.tabel).select('*'))
-          .order('created_at', { ascending: false })
-          .order(p.kolomUrut, { ascending: false }),
+        p.saring(supabase.from(p.tabel).select(p.pilih))
+          .order(p.kolomWaktu, { ascending: p.urutNaik })
+          .order(p.kolomUrut, { ascending: p.urutNaik }),
         { kolomCari: p.kolomCari, kunci: p.searchTerm, kolomTanggal: p.kolomTanggal, dari: p.startDate, sampai: p.endDate },
       ));
     } finally {

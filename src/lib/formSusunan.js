@@ -13,9 +13,6 @@
 //   Cetak Brosur            -> TANPA foto (dicetak manual dari Excel): Nama, Nomor WhatsApp/HP, Jumlah Cetak
 // =====================================================================
 
-// Kolom khusus Cetak Brosur (satu akun dipakai bersama, jadi nama pemesan diketik)
-const KOLOM_NAMA = { kunci: 'nama', label: 'Nama Marketing / CS', contoh: 'mis. WIDYA', jenis: 'teks', wajib: true, lebar: true };
-
 export const KOLOM_FORM = [
   { kunci: 'leasing', label: 'Leasing / CMO', contoh: 'ADIRA/RIKO', jenis: 'teks' },
   { kunci: 'sales', label: 'Nama Sales', contoh: 'WIDYA', jenis: 'teks' },
@@ -57,7 +54,7 @@ export function kolomUntuk(kodeLayout) {
   if (!info || !info.form) return [];
   if (info.form === 'brosur') {
     const hp = KOLOM_FORM.find((k) => k.kunci === 'no_hp');
-    return [KOLOM_NAMA, { ...hp, label: 'Nomor WhatsApp / HP' }];
+    return [{ ...hp, label: 'Nomor WhatsApp / HP', lebar: true }]; // nama pemesan = Nama Marketing / CS di atas formulir
   }
   const daftar = DAFTAR_KOLOM[info.form] || [];
   return daftar.map((kunci) => KOLOM_FORM.find((k) => k.kunci === kunci));

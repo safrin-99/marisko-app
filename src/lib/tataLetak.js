@@ -14,9 +14,13 @@ const KTP = [269.29, 170.08]; // 9,5 × 6,0 cm (sedikit lebih besar dari fisik a
 export const RASIO_KTP = KTP[0] / KTP[1];
 export const LAYOUT_KTP = ['layout_ktp_3', 'layout_ktp_4', 'layout_suami_istri', 'layout_pemohon_stnk'];
 const MARGIN_ATAS = 42.5; // 1,5 cm
-const GAP_1CM = 28.35;
 const MARGIN_UMUM = 28.35;
 const TINGGI_MAKS_LEASING = 510; // 18 cm
+// Suami Istri & Bukti TF (diukur dari gambar model dealer, acuan lebar KTP 9,5 cm)
+const JARAK_SUAMI_ISTRI = 12.75; // ±0,45 cm antara KTP suami (atas) & istri (bawah)
+const LEBAR_TF = 161.6; // ±5,7 cm per salinan bukti TF tegak (tinggi ikut rasio: ±11,9 cm untuk tangkapan layar HP)
+const JARAK_TF = 24.7; // ±0,87 cm antara dua salinan
+const JARAK_BARIS_TF = 14.17; // 0,5 cm antar baris bila ada lebih dari satu bukti TF
 
 // --- Susunan dokumen leasing (diukur dari PDF contoh dealer) ---
 const JARAK_KARTU = 5.67; // 0,2 cm: kartu hampir menempel, seperti di dokumen contoh
@@ -107,12 +111,12 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
       break;
     }
     case 'layout_suami_istri': {
-      // 2 kartu sejajar di bagian atas
-      const x0 = ditengah(2 * KTP[0] + GAP_1CM);
+      // 1 kolom rata tengah: foto 1 = KTP Suami (atas), foto 2 = KTP Istri (bawah), jarak ±0,45 cm
+      const kartuX = ditengah(KTP[0]);
       gambar.forEach((g, i) => {
-        const hal = Math.floor(i / 2), kolom = i % 2;
+        const hal = Math.floor(i / 2), baris = i % 2;
         const u = muat(g.w, g.h, KTP[0], KTP[1]);
-        tempat(i, hal, x0 + kolom * (KTP[0] + GAP_1CM) + (KTP[0] - u.w) / 2, MARGIN_ATAS + (KTP[1] - u.h) / 2, u.w, u.h);
+        tempat(i, hal, kartuX + (KTP[0] - u.w) / 2, MARGIN_ATAS + baris * (KTP[1] + JARAK_SUAMI_ISTRI) + (KTP[1] - u.h) / 2, u.w, u.h);
       });
       jumlahHalaman = Math.max(1, Math.ceil(gambar.length / 2));
       break;
@@ -131,18 +135,19 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
       break;
     }
     case 'layout_leasing': {
-      // 2 kolom sejajar; lebar kolom dikunci 9,5 cm; TINGGI mengikuti rasio asli (jangan dipaksa 6 cm), maks 18 cm
-      const kolomW = KTP[0];
-      const x0 = ditengah(2 * kolomW + GAP_1CM);
+      // Bukti TF: SETIAP foto dicetak 2× berdampingan, rata tengah. Tegak (tangkapan layar HP): lebar ±5,7 cm,
+      // tinggi ikut rasio asli (maks 18 cm). Mendatar: lebar maks setengah ruang cetak. Baris berikut menurun / halaman baru.
+      const lebarMaksMendatar = (W - 2 * MARGIN_UMUM - JARAK_TF) / 2;
       const batasBawah = H - MARGIN_ATAS;
       let halaman = 0, y = MARGIN_ATAS;
-      for (let i = 0; i < gambar.length; i += 2) {
-        const baris = gambar.slice(i, i + 2).map((g) => muat(g.w, g.h, kolomW, TINGGI_MAKS_LEASING));
-        const tinggiBaris = Math.max(...baris.map((u) => u.h));
-        if (y + tinggiBaris > batasBawah && y > MARGIN_ATAS) { halaman++; y = MARGIN_ATAS; }
-        baris.forEach((u, k) => tempat(i + k, halaman, x0 + k * (kolomW + GAP_1CM), y, u.w, u.h));
-        y += tinggiBaris + GAP_1CM;
-      }
+      gambar.forEach((g, i) => {
+        const u = muat(g.w, g.h, g.h >= g.w ? LEBAR_TF : lebarMaksMendatar, TINGGI_MAKS_LEASING);
+        if (y + u.h > batasBawah && y > MARGIN_ATAS) { halaman++; y = MARGIN_ATAS; }
+        const x0 = ditengah(2 * u.w + JARAK_TF);
+        tempat(i, halaman, x0, y, u.w, u.h);
+        tempat(i, halaman, x0 + u.w + JARAK_TF, y, u.w, u.h);
+        y += u.h + JARAK_BARIS_TF;
+      });
       jumlahHalaman = halaman + 1;
       break;
     }

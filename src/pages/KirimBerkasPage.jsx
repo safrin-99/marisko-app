@@ -33,6 +33,10 @@ export default function KirimBerkasPage() {
   const inputFile = useRef(null);
   // Akun Marketing/CS dipakai bersama, jadi nama pengirim DIKETIK dan diingat di perangkat ini.
   // ADMIN: terisi otomatis dengan nama akunnya.
+  // MARKETING / CS: menentukan label MKT / CS di Antrean Cetak (seperti GAS). Diingat di perangkat ini.
+  const [bagian, setBagian] = useState(() => {
+    try { const b = localStorage.getItem('printBagianPengirim'); return b === 'MARKETING' || b === 'CS' ? b : ''; } catch { return ''; }
+  });
   const [namaPengirim, setNamaPengirim] = useState(() => {
     try {
       const tersimpan = localStorage.getItem('printNamaPengirim');
@@ -148,6 +152,7 @@ export default function KirimBerkasPage() {
   const kirim = async () => {
     const namaBersih = namaPengirim.replace(/\s+/g, ' ').trim().toUpperCase();
     if (namaBersih.length < 2) { setModal({ isOpen: true, type: 'error', title: 'Isi Nama Pengirim', message: 'Tulis nama Marketing / CS yang mengirim berkas ini.' }); return; }
+    if (bagian !== 'MARKETING' && bagian !== 'CS') { setModal({ isOpen: true, type: 'error', title: 'Pilih Marketing / CS', message: 'Pilih apakah Anda Marketing atau CS.' }); return; }
     if (!dipilih) { setModal({ isOpen: true, type: 'error', title: 'Pilih Jenis Dokumen', message: 'Pilih dulu jenis susunan cetak yang diinginkan.' }); return; }
     if (foto.length === 0 && maksFoto > 0) { setModal({ isOpen: true, type: 'error', title: 'Belum Ada Foto', message: 'Tambahkan minimal satu foto dokumen.' }); return; }
     if (dipilih.is_brosur && !(Number(jumlahLembar) >= 1)) { setModal({ isOpen: true, type: 'error', title: 'Jumlah Cetak', message: 'Isi jumlah cetak brosur (minimal 1 lembar).' }); return; }
@@ -176,6 +181,7 @@ export default function KirimBerkasPage() {
         user_id: userId,
         kategori_id: dipilih.id,
         nama_pengirim_snapshot: namaBersih.slice(0, 60),
+        bagian_pengirim: bagian,
         nama_kategori_snapshot: dipilih.nama_kategori,
         kode_layout_snapshot: dipilih.kode_layout,
         jumlah_lembar: dipilih.is_brosur ? Number(jumlahLembar) : 1,
@@ -212,7 +218,7 @@ export default function KirimBerkasPage() {
         throw new Error(`${gagal.length} dari ${foto.length} foto gagal dikirim (${pesan}). Pengajuan dibatalkan, silakan coba kirim lagi.`);
       }
 
-      try { localStorage.setItem('printNamaPengirim', namaBersih); } catch { /* mode privat: tidak diingat */ }
+      try { localStorage.setItem('printNamaPengirim', namaBersih); localStorage.setItem('printBagianPengirim', bagian); } catch { /* mode privat: tidak diingat */ }
       setNamaPengirim(namaBersih);
       reset();
       setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean!', message: `Nomor antrean ${antrean.nomor_antrean}. Berkas akan dicetak sesuai urutan masuk.` });
@@ -273,6 +279,14 @@ export default function KirimBerkasPage() {
         <div className="ui-card overflow-hidden">
           <div className="p-5 md:p-7 space-y-6">
             <div>
+              <span className="ui-label" id="label-bagian">Bagian *</span>
+              <div className="grid grid-cols-2 gap-2 mb-4" role="radiogroup" aria-labelledby="label-bagian">
+                {[{ nilai: 'MARKETING', label: 'Marketing' }, { nilai: 'CS', label: 'CS' }].map((p) => (
+                  <button key={p.nilai} type="button" role="radio" aria-checked={bagian === p.nilai} data-bagian={p.nilai} onClick={() => setBagian(p.nilai)} disabled={mengirim} className={bagian === p.nilai ? 'ui-choice-active' : 'ui-choice'}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <label className="ui-label" htmlFor="nama-pengirim">Nama Marketing / CS *</label>
               <input
                 id="nama-pengirim"
@@ -284,7 +298,7 @@ export default function KirimBerkasPage() {
                 disabled={mengirim}
                 className="ui-input"
               />
-              <p className="mt-1.5 text-xs text-stone-500">Akun dipakai bersama, jadi tulis nama Anda. Nama ini diingat di perangkat ini.</p>
+              <p className="mt-1.5 text-xs text-stone-500">Akun dipakai bersama, jadi pilih bagian dan tulis nama Anda. Keduanya diingat di perangkat ini.</p>
             </div>
 
             <div>

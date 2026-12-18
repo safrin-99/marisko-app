@@ -28,8 +28,11 @@ const kelompokPengirim = (baris) => {
   const indeks = new Map();
   baris.forEach((r) => {
     const nama = (r.nama_pengirim_snapshot || 'TANPA NAMA').replace(/\s+/g, ' ').trim().toUpperCase() || 'TANPA NAMA';
-    if (!indeks.has(nama)) { indeks.set(nama, daftar.length); daftar.push({ nama, baris: [] }); }
-    daftar[indeks.get(nama)].baris.push(r);
+    if (!indeks.has(nama)) { indeks.set(nama, daftar.length); daftar.push({ nama, bagian: null, baris: [] }); }
+    const g = daftar[indeks.get(nama)];
+    g.baris.push(r);
+    if (!g.bagian && (r.bagian_pengirim === 'MARKETING' || r.bagian_pengirim === 'CS')) g.bagian = r.bagian_pengirim; // antrean lama: tanpa label
+
   });
   return daftar;
 };
@@ -281,6 +284,7 @@ export default function AntreanCetakPage() {
                     <tr className="bg-stone-100/70">
                       <td colSpan={isAdmin ? 5 : 4} className="px-4 py-2">
                         <div className="flex items-center gap-2 flex-wrap">
+                          {g.bagian && <span className={g.bagian === 'CS' ? 'inline-flex items-center px-1.5 py-0.5 rounded bg-blue-700 text-white text-[11px] font-bold tracking-[0.04em]' : 'inline-flex items-center px-1.5 py-0.5 rounded bg-stone-900 text-white text-[11px] font-bold tracking-[0.04em]'} title={g.bagian === 'CS' ? 'CS' : 'Marketing'}>{g.bagian === 'CS' ? 'CS' : 'MKT'}</span>}
                           <span className="text-sm font-bold text-stone-900 uppercase">{g.nama}</span>
                           <span className="ui-badge-neutral bg-white border border-stone-200">{g.baris.length} permintaan{riwayat.total > riwayat.rows.length ? ' di halaman ini' : ''}</span>
                         </div>

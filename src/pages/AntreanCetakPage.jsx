@@ -21,6 +21,19 @@ const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: '
 const POLLING_MS = 45000; // cadangan bila koneksi realtime terputus
 const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
 
+// Seperti GAS: antrean dikelompokkan per nama pengirim (Marketing/CS) agar tidak tercampur.
+// Urutan kelompok mengikuti kemunculan pertamanya di daftar, jadi tab Aktif tetap mendahulukan yang masuk paling awal.
+const kelompokPengirim = (baris) => {
+  const daftar = [];
+  const indeks = new Map();
+  baris.forEach((r) => {
+    const nama = (r.nama_pengirim_snapshot || 'TANPA NAMA').replace(/\s+/g, ' ').trim().toUpperCase() || 'TANPA NAMA';
+    if (!indeks.has(nama)) { indeks.set(nama, daftar.length); daftar.push({ nama, baris: [] }); }
+    daftar[indeks.get(nama)].baris.push(r);
+  });
+  return daftar;
+};
+
 const formatWaktu = (iso) => {
   if (!iso) return { tanggal: '-', jam: '-' };
   const d = new Date(iso);
@@ -263,7 +276,17 @@ export default function AntreanCetakPage() {
                 ) : riwayat.rows.length === 0 ? (
                   <tr><td colSpan={isAdmin ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif. 🎉' : 'Belum ada data.'}</td></tr>
                 ) : (
-                  riwayat.rows.map((row) => {
+                  kelompokPengirim(riwayat.rows).map((g) => (
+                    <React.Fragment key={g.nama}>
+                    <tr className="bg-stone-100/70">
+                      <td colSpan={isAdmin ? 5 : 4} className="px-4 py-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-bold text-stone-900 uppercase">{g.nama}</span>
+                          <span className="ui-badge-neutral bg-white border border-stone-200">{g.baris.length} permintaan{riwayat.total > riwayat.rows.length ? ' di halaman ini' : ''}</span>
+                        </div>
+                      </td>
+                    </tr>
+                    {g.baris.map((row) => {
                     const w = formatWaktu(row.waktu_masuk);
                     const jumlahFoto = (row.antrean_files || []).length;
                     // Cetak Brosur tidak membawa foto: ADMIN mencetak manual dari Excel lalu menekan Selesai
@@ -311,7 +334,9 @@ export default function AntreanCetakPage() {
                         )}
                       </tr>
                     );
-                  })
+                    })}
+                    </React.Fragment>
+                  ))
                 )}
               </tbody>
             </table>

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { kompresFoto } from '../lib/kompres';
 import { unggahBerkas } from '../lib/berkas';
 import { LAYOUT_KTP } from '../lib/tataLetak';
-import { infoSusunan, kolomUntuk, rapikanNilai, bersihkanForm, periksaForm, hitungTotal } from '../lib/formSusunan';
+import { infoSusunan, kolomUntuk, rapikanNilai, bersihkanForm, periksaForm, hitungTotal, kolomKosong } from '../lib/formSusunan';
 import PemotongPerspektif from '../components/PemotongPerspektif';
 
 // SAKTI: Print Station — Marketing/CS mengirim foto berkas konsumen ke antrean cetak. Foto dikecilkan di browser,
@@ -26,6 +26,7 @@ export default function KirimBerkasPage() {
   const [jumlahLembar, setJumlahLembar] = useState(1);
   const [catatan, setCatatan] = useState('');
   const [dataForm, setDataForm] = useState({}); // isi "Data Pengajuan" (KTP 3 / KTP 4 / Pemohon & STNK)
+  const [tandaiKosong, setTandaiKosong] = useState(false); // setelah Kirim ditolak: isian wajib yang kosong ditandai merah
   const [mengirim, setMengirim] = useState(false);
   const [progres, setProgres] = useState('');
   const [modal, setModal] = useState(MODAL_TUTUP);
@@ -100,6 +101,7 @@ export default function KirimBerkasPage() {
   const susunan = dipilih ? infoSusunan(dipilih.kode_layout) : null;
   const maksFoto = susunan ? susunan.foto.length : MAKS_FOTO;
   const kolomForm = dipilih ? kolomUntuk(dipilih.kode_layout) : [];
+  const isianKosong = tandaiKosong && dipilih ? new Set(kolomKosong(dipilih.kode_layout, dataForm)) : new Set();
   const fotoBerlebih = foto.length - maksFoto;
 
   const tambahFoto = (daftar) => {
@@ -146,6 +148,7 @@ export default function KirimBerkasPage() {
     setJumlahLembar(1);
     setCatatan('');
     setDataForm({});
+    setTandaiKosong(false);
     if (inputFile.current) inputFile.current.value = '';
   };
 
@@ -166,7 +169,13 @@ export default function KirimBerkasPage() {
       return;
     }
     const galatForm = susunan ? periksaForm(dipilih.kode_layout, dataForm) : null;
-    if (galatForm) { setModal({ isOpen: true, type: 'error', title: 'Data Pengajuan Belum Lengkap', message: galatForm }); return; }
+    if (galatForm) {
+      setTandaiKosong(true);
+      const pertama = kolomKosong(dipilih.kode_layout, dataForm)[0];
+      if (pertama) document.getElementById(`form-${pertama}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Pengajuan Belum Lengkap', message: galatForm });
+      return;
+    }
 
     setMengirim(true);
     setProgres('Membuat antrean...');
@@ -312,7 +321,7 @@ export default function KirimBerkasPage() {
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {kategori.map((k) => (
-                    <button key={k.id} type="button" onClick={() => setDipilih(k)} disabled={mengirim} className={`${dipilih?.id === k.id ? 'ui-choice-active' : 'ui-choice'} !h-auto min-h-12 py-2`}>
+                    <button key={k.id} type="button" onClick={() => { setDipilih(k); setTandaiKosong(false); }} disabled={mengirim} className={`${dipilih?.id === k.id ? 'ui-choice-active' : 'ui-choice'} !h-auto min-h-12 py-2`}>
                       {k.nama_kategori}
                     </button>
                   ))}
@@ -426,8 +435,10 @@ export default function KirimBerkasPage() {
                         onChange={(e) => ubahKolom(k, e.target.value)}
                         placeholder={k.contoh}
                         disabled={mengirim}
-                        className={`ui-input ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''}`}
+                        aria-invalid={isianKosong.has(k.kunci) || undefined}
+                        className={`ui-input ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''} ${isianKosong.has(k.kunci) ? '!border-red-500 !bg-red-50' : ''}`}
                       />
+                      {isianKosong.has(k.kunci) && <p className="mt-1 text-xs font-semibold text-red-600">Wajib diisi</p>}
                     </div>
                   ))}
                   {dipilih?.is_brosur && (

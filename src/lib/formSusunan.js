@@ -39,10 +39,10 @@ const BUKAN_BARIS = ['leasing', 'sales', 'motor'];
 
 // foto = label tiap foto sesuai urutan unggah (jumlahnya = jumlah foto yang dibutuhkan)
 export const SUSUNAN_FORM = {
-  layout_ktp_3: { form: 'lengkap', ulang: 3, foto: ['KTP'] },
+  layout_ktp_3: { form: 'lengkap', ulang: 3, foto: ['KTP'], semuaWajib: true }, // semua isian wajib
   layout_ktp_4: { form: 'ringkas', ulang: 4, foto: ['KTP'] },
-  layout_ktp_cash: { form: 'cash', ulang: 3, foto: ['KTP'], labelKiri: 'CASH' }, // label kiri tetap, bukan nama leasing
-  layout_pemohon_stnk: { form: 'lengkap', foto: ['KTP Pemohon', 'KTP STNK/BPKB'] },
+  layout_ktp_cash: { form: 'cash', ulang: 3, foto: ['KTP'], labelKiri: 'CASH', semuaWajib: true }, // label kiri tetap, bukan nama leasing
+  layout_pemohon_stnk: { form: 'lengkap', foto: ['KTP Pemohon', 'KTP STNK/BPKB'], semuaWajib: true },
   layout_suami_istri: { form: null, foto: ['KTP Suami', 'KTP Istri'] }, // tanpa form, hanya 2 foto berlabel
   layout_brosur: { form: 'brosur', foto: [] }, // tanpa foto
 };
@@ -57,7 +57,16 @@ export function kolomUntuk(kodeLayout) {
     return [{ ...hp, label: 'Nomor WhatsApp / HP', lebar: true }]; // nama pemesan = Nama Marketing / CS di atas formulir
   }
   const daftar = DAFTAR_KOLOM[info.form] || [];
-  return daftar.map((kunci) => KOLOM_FORM.find((k) => k.kunci === kunci));
+  return daftar
+    .map((kunci) => KOLOM_FORM.find((k) => k.kunci === kunci))
+    .map((k) => (info.semuaWajib && !k.otomatis ? { ...k, wajib: true } : k));
+}
+
+// Kunci isian wajib yang masih kosong (untuk menandai isian merah di formulir)
+export function kolomKosong(kodeLayout, nilai) {
+  const bersih = bersihkanForm(kodeLayout, nilai);
+  if (!bersih) return [];
+  return kolomUntuk(kodeLayout).filter((k) => k.wajib && !bersih[k.kunci]).map((k) => k.kunci);
 }
 
 // TOTAL kredit cash = OTR − POTONGAN (diformat bertitik). Kosong bila OTR belum diisi.
@@ -101,8 +110,9 @@ export function bersihkanForm(kodeLayout, nilai) {
 export function periksaForm(kodeLayout, nilai) {
   const bersih = bersihkanForm(kodeLayout, nilai);
   if (!bersih) return null;
-  const kurang = kolomUntuk(kodeLayout).filter((k) => k.wajib && !bersih[k.kunci]).map((k) => k.label);
-  if (kurang.length) return `Lengkapi dulu: ${kurang.join(', ')}.`;
+  const kosong = kolomKosong(kodeLayout, nilai);
+  const kurang = kolomUntuk(kodeLayout).filter((k) => kosong.includes(k.kunci)).map((k) => k.label);
+  if (kurang.length) return `Belum diisi: ${kurang.join(', ')}. Isian yang belum diisi ditandai merah.`;
   if (bersih.no_hp && hanyaAngka(bersih.no_hp).length < 9) return 'NO HP terlalu pendek. Periksa kembali.';
   return null;
 }

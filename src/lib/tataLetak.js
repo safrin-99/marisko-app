@@ -142,19 +142,24 @@ export function hitungTataLetak({ kodeLayout, ukuranKertas = 'F4', orientasi = '
       break;
     }
     case 'layout_leasing': {
-      // Bukti TF: SETIAP foto dicetak 2× berdampingan, rata tengah. Tegak (tangkapan layar HP): lebar ±5,7 cm,
-      // tinggi ikut rasio asli (maks 18 cm). Mendatar: lebar maks setengah ruang cetak. Baris berikut menurun / halaman baru.
+      // Bukti TF: 1 foto -> dicetak 2x berdampingan. 2 foto atau lebih -> SETIAP foto sekali, 2 per baris
+      // (foto 1 kiri, foto 2 kanan), rata tengah. Tegak (tangkapan layar HP): lebar ±5,7 cm, tinggi ikut rasio
+      // asli (maks 18 cm). Mendatar: lebar maks setengah ruang cetak. Baris berikut menurun / halaman baru.
       const lebarMaksMendatar = (W - 2 * MARGIN_UMUM - JARAK_TF) / 2;
       const batasBawah = H - MARGIN_ATAS;
+      const urutan = gambar.length === 1 ? [0, 0] : gambar.map((_, i) => i);
       let halaman = 0, y = MARGIN_ATAS;
-      gambar.forEach((g, i) => {
-        const u = muat(g.w, g.h, g.h >= g.w ? LEBAR_TF : lebarMaksMendatar, TINGGI_MAKS_LEASING);
-        if (y + u.h > batasBawah && y > MARGIN_ATAS) { halaman++; y = MARGIN_ATAS; }
-        const x0 = ditengah(2 * u.w + JARAK_TF);
-        tempat(i, halaman, x0, y, u.w, u.h);
-        tempat(i, halaman, x0 + u.w + JARAK_TF, y, u.w, u.h);
-        y += u.h + JARAK_BARIS_TF;
-      });
+      for (let n = 0; n < urutan.length; n += 2) {
+        const pasangan = urutan.slice(n, n + 2).map((i) => {
+          const g = gambar[i];
+          return { i, ...muat(g.w, g.h, g.h >= g.w ? LEBAR_TF : lebarMaksMendatar, TINGGI_MAKS_LEASING) };
+        });
+        const tinggiBaris = Math.max(...pasangan.map((u) => u.h));
+        if (y + tinggiBaris > batasBawah && y > MARGIN_ATAS) { halaman++; y = MARGIN_ATAS; }
+        let x = ditengah(pasangan.reduce((jml, u) => jml + u.w, 0) + JARAK_TF * (pasangan.length - 1));
+        pasangan.forEach((u) => { tempat(u.i, halaman, x, y, u.w, u.h); x += u.w + JARAK_TF; });
+        y += tinggiBaris + JARAK_BARIS_TF;
+      }
       jumlahHalaman = halaman + 1;
       break;
     }

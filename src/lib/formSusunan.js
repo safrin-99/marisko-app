@@ -22,7 +22,7 @@ export const KOLOM_FORM = [
   { kunci: 'groos', label: 'GROOS', contoh: '2.200.000', jenis: 'rupiah' },
   { kunci: 'tenor', label: 'TENOR', contoh: '36', jenis: 'angka', satuan: 'bulan' },
   { kunci: 'angsuran', label: 'ANGSURAN', contoh: '949.000', jenis: 'rupiah' },
-  { kunci: 'potongan', label: 'POTONGAN', contoh: '507.000', jenis: 'rupiah' },
+  { kunci: 'potongan', label: 'POTONGAN', contoh: '507.000', jenis: 'rupiah', opsional: true },
   { kunci: 'total', label: 'TOTAL', contoh: 'otomatis: OTR − POTONGAN', jenis: 'rupiah', otomatis: true },
   { kunci: 'no_hp', label: 'NO HP', contoh: '08xxxxxxxxxx', jenis: 'hp', wajib: true },
 ];
@@ -59,7 +59,7 @@ export function kolomUntuk(kodeLayout) {
   const daftar = DAFTAR_KOLOM[info.form] || [];
   return daftar
     .map((kunci) => KOLOM_FORM.find((k) => k.kunci === kunci))
-    .map((k) => (info.semuaWajib && !k.otomatis ? { ...k, wajib: true } : k));
+    .map((k) => (info.semuaWajib && !k.otomatis && !k.opsional ? { ...k, wajib: true } : k)); // opsional: mis. POTONGAN di Cash
 }
 
 // Kunci isian wajib yang masih kosong (untuk menandai isian merah di formulir)

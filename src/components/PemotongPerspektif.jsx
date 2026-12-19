@@ -14,6 +14,14 @@ const SUDUT_AWAL = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.
 const NAMA_SUDUT = ['kiri atas', 'kanan atas', 'kanan bawah', 'kiri bawah'];
 const batas = (n, min, maks) => Math.min(maks, Math.max(min, n));
 
+// Ukur ruang kosong di dalam elemen (tanpa padding) — tempat foto ditampilkan utuh
+function ukurRuang(el) {
+  const cs = getComputedStyle(el);
+  const w = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const h = el.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  return { w: Math.max(0, Math.floor(w)), h: Math.max(0, Math.floor(h)) };
+}
+
 // Foto (arah kamera/EXIF dihormati) diputar per 90° ke kanvas kerja, sisi terpanjang dibatasi
 async function gambarKeKanvas(kanvas, berkas, putaran) {
   const bitmap = await createImageBitmap(berkas, { imageOrientation: 'from-image' });
@@ -92,6 +100,7 @@ function luruskan(kanvasSumber, sudutPx, rasioTarget) {
 
 export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal = null, rasioKtp = false, adaPotongan = false, onBatal, onTerapkan, onKembalikan }) {
   const kanvasRef = useRef(null);
+  const panggungRef = useRef(null); // area gelap tempat foto ditampilkan
   const seret = useRef(null); // indeks titik yang sedang diseret
   const awal = useRef({ putaran: putaranAwal, sudut: sudutAwal }); // dipakai untuk membuka ulang potongan lama
   const [putaran, setPutaran] = useState(putaranAwal);
@@ -99,6 +108,7 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
   const [sudut, setSudut] = useState(null); // 4 titik dalam px gambar kerja
   const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState(null); // { putaran, pesan }
+  const [ruang, setRuang] = useState(null); // { w, h } px ruang tampil di panggung
   const memuat = !dimuat || dimuat.putaran !== putaran;
 
   // Gambar ulang saat foto/putaran berubah; titik kembali ke posisi awal (atau potongan lama bila ada)
@@ -114,6 +124,24 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
       .catch(() => { if (aktif) setGalat({ putaran, pesan: 'Foto tidak bisa dibuka. Coba foto lain.' }); });
     return () => { aktif = false; };
   }, [berkas, putaran]);
+
+  // Ikuti ukuran panggung (layar HP diputar, keyboard, ubah ukuran jendela) supaya foto selalu muat utuh
+  useEffect(() => {
+    const el = panggungRef.current;
+    if (!el) return undefined;
+    const ukur = () => {
+      const r = ukurRuang(el);
+      setRuang((lama) => (lama && lama.w === r.w && lama.h === r.h ? lama : r));
+    };
+    ukur();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', ukur);
+      return () => window.removeEventListener('resize', ukur);
+    }
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Esc = batal (kecuali sedang memproses)
   useEffect(() => {
@@ -180,6 +208,13 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
     }
   };
 
+  // Foto ditampilkan UTUH (contain) di panggung: lebar & tinggi tampil dihitung dari ruang yang tersedia,
+  // jadi pojok foto — dan ke-4 titik — tidak pernah terpotong di luar area yang terlihat (foto HP tegak/tinggi).
+  const skalaTampil = dimuat && ruang && ruang.w > 0 && ruang.h > 0 ? Math.min(ruang.w / dimuat.w, ruang.h / dimuat.h) : null;
+  const ukuranTampil = skalaTampil
+    ? { width: `${Math.max(1, Math.floor(dimuat.w * skalaTampil))}px`, height: `${Math.max(1, Math.floor(dimuat.h * skalaTampil))}px` }
+    : undefined;
+
   const pesanGalat = galat && galat.putaran === putaran ? galat.pesan : '';
   const poligon = sudut && dimuat && !memuat ? urutkanSudut(sudut) : null;
   const petunjuk = rasioKtp
@@ -189,7 +224,7 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
   return createPortal(
     <div className="ui-overlay" role="dialog" aria-modal="true" aria-labelledby="judul-potong">
       <div className="absolute inset-0" onClick={memproses ? undefined : onBatal}></div>
-      <div className="ui-modal !max-w-5xl !p-0 flex flex-col max-h-[calc(100dvh-2rem)] overflow-hidden">
+      <div className="ui-modal !max-w-5xl !p-0 flex flex-col h-[calc(100dvh-2rem)] sm:h-[min(calc(100dvh-2rem),56rem)]">
         <div className="px-5 py-4 border-b border-stone-200 flex items-start justify-between gap-3">
           <div>
             <h3 id="judul-potong" className="ui-modal-title !mb-0.5 flex items-center gap-2"><Crop className="w-5 h-5 text-stone-500" /> Potong 4 Sudut</h3>
@@ -198,9 +233,10 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
           <button type="button" onClick={onBatal} disabled={memproses} className="ui-btn-icon" aria-label="Tutup"><X className="w-4 h-4" /></button>
         </div>
 
-        <div className="flex-1 min-h-0 bg-stone-900 flex items-center justify-center p-3 sm:p-5 overflow-auto">
+        {/* Padding panggung >= setengah titik (w-7) supaya titik di tepi foto tetap utuh & bisa diseret */}
+        <div ref={panggungRef} className="flex-1 min-h-[16rem] bg-stone-900 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
           <div className="relative inline-block touch-none select-none">
-            <canvas ref={kanvasRef} className={`block max-w-full max-h-[60vh] w-auto h-auto ${memuat ? 'opacity-0' : ''}`} aria-label="Foto yang akan dipotong" />
+            <canvas ref={kanvasRef} style={ukuranTampil} className={`block max-w-full max-h-full ${memuat ? 'opacity-0' : ''}`} aria-label="Foto yang akan dipotong" />
             {poligon && (
               <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${dimuat.w} ${dimuat.h}`} preserveAspectRatio="none" aria-hidden="true">
                 <path fillRule="evenodd" fill="rgba(12,10,9,0.55)" d={`M0 0H${dimuat.w}V${dimuat.h}H0Z M${poligon.map((p) => `${p.x} ${p.y}`).join(' L')}Z`} />

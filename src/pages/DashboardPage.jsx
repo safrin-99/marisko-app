@@ -6,13 +6,14 @@ import { Link } from 'react-router-dom';
 // SAKTI: Dashboard — kartu angka (menghitung naik + dibanding bulan lalu), grafik tren 6 bulan, aktivitas terbaru,
 // akses cepat. Animasi hanya lewat token tema & dimatikan bila pengguna memilih "kurangi gerak".
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const JUMLAH_BULAN = 6;
 const TABEL = { bastk: 'bastk_history', kredit: 'kwitansi_history', cash: 'kwitansi_cash_history', indent: 'kwitansi_indent_history' };
 const KARTU = [
-  { kunci: 'bastk', label: 'Dokumen BASTK', icon: FileText },
-  { kunci: 'kredit', label: 'Kwitansi Kredit', icon: Receipt },
-  { kunci: 'cash', label: 'Kwitansi Cash', icon: Banknote },
-  { kunci: 'indent', label: 'Kwitansi Indent', icon: ClipboardSignature },
+  { kunci: 'bastk', label: 'Dokumen BASTK' },
+  { kunci: 'kredit', label: 'Kwitansi Kredit' },
+  { kunci: 'cash', label: 'Kwitansi Cash' },
+  { kunci: 'indent', label: 'Kwitansi Indent' },
 ];
 
 const kurangiGerak = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -42,34 +43,17 @@ function useHitungNaik(target) {
   return kurangiGerak() ? target : nilai;
 }
 
-function TitikLive() {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-600 whitespace-nowrap" title="Data langsung dari database">
-      <span className="relative flex w-2 h-2">
-        <span className="absolute inline-flex w-full h-full rounded-full bg-green-700 opacity-60 animate-ping motion-reduce:animate-none"></span>
-        <span className="relative inline-flex w-2 h-2 rounded-full bg-green-700"></span>
-      </span>
-      <span>Live DB</span>
-    </span>
-  );
-}
-
 // bulanIni = tanggal 1 s.d. hari ini; pembanding = tanggal yang sama di bulan lalu (adil untuk bulan yang masih berjalan)
-function KartuAngka({ label, icon, total, bulanIni, pembanding, labelPembanding, seriBastk, tanpaData }) {
-  const Icon = icon;
+function KartuAngka({ label, total, bulanIni, pembanding, labelPembanding, seriBastk, tanpaData }) {
   const tampil = useHitungNaik(tanpaData ? 0 : total);
   const persen = pembanding > 0 ? Math.round(((bulanIni - pembanding) / pembanding) * 100) : null;
   return (
     <div className="ui-card p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        {/* Warna ikon = warna batangnya di grafik tren (kuning BASTK, abu gelap kwitansi) */}
-        <span className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${seriBastk ? 'bg-brand text-brand-fg' : 'bg-stone-900 text-white'}`}>
-          <Icon className="w-4 h-4" />
-        </span>
-        <TitikLive />
-      </div>
-      {/* Label di bawah ikon agar tidak terpotong di layar HP maupun laptop */}
-      <p className="mt-2 text-[13px] font-medium text-stone-600">{label}</p>
+      {/* Titik warna = warna batangnya di grafik tren (kuning BASTK, abu gelap kwitansi) */}
+      <p className="flex items-center gap-2 text-[13px] font-medium text-stone-600">
+        <span aria-hidden="true" className={`w-2 h-2 rounded-full flex-shrink-0 ${seriBastk ? 'bg-brand' : 'bg-stone-900'}`}></span>
+        {label}
+      </p>
       <p className="mt-3 text-2xl sm:text-3xl font-semibold tracking-tight text-stone-900 tabular-nums">{tanpaData ? '-' : formatAngka(tampil)}</p>
       <div className="mt-2 flex flex-col gap-1 text-xs text-stone-500">
         <span className="tabular-nums">{tanpaData ? '\u00a0' : `${formatAngka(bulanIni)} bulan ini`}</span>
@@ -155,9 +139,9 @@ function GrafikTren({ bulan, isLoading, catatanBulanIni }) {
 }
 
 const BADGE_CUTI = {
-  DISETUJUI: { kelas: 'ui-badge-success', icon: CheckCircle },
-  DITOLAK: { kelas: 'ui-badge-danger', icon: XCircle },
-  DIPROSES: { kelas: 'ui-badge-warning', icon: Clock },
+  DISETUJUI: { kelas: 'ui-badge-success', icon: CheckCircle, teks: 'Disetujui' },
+  DITOLAK: { kelas: 'ui-badge-danger', icon: XCircle, teks: 'Ditolak' },
+  DIPROSES: { kelas: 'ui-badge-warning', icon: Clock, teks: 'Diproses' },
 };
 
 export default function DashboardPage() {
@@ -167,6 +151,7 @@ export default function DashboardPage() {
   const [recentActivities, setRecentActivities] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
+  const [diperbarui, setDiperbarui] = useState(null);
 
   const adminName = localStorage.getItem('adminName') || 'Admin';
   // SAKTI: Ambil Role dari localStorage untuk mengamankan Akses Cepat!
@@ -239,6 +224,7 @@ export default function DashboardPage() {
         return { label: r.label, ...per, kwitansi: per.kredit + per.cash + per.indent };
       }));
       setRecentActivities(activities);
+      setDiperbarui(new Date());
       setErrorMsg('');
     } catch (e) {
       console.error('Gagal load data dashboard', e);
@@ -261,6 +247,7 @@ export default function DashboardPage() {
   };
 
   const bulanIni = bulanan[bulanan.length - 1] || {};
+  const hariIni = new Date();
   // Blok "Memuat data..." hanya saat pertama dibuka; saat Refresh isi lama tetap tampil agar halaman tidak melompat
   const muatAwal = isLoading && bulanan.length === 0;
   // Saat gagal, pesan muncul sekali di atas dan daerah data tidak ditampilkan (seperti AkunPanel mengganti isinya)
@@ -270,8 +257,8 @@ export default function DashboardPage() {
     <div className="max-w-6xl mx-auto pb-12 space-y-6">
 
       <div>
-        <h2 className="ui-page-title">Selamat Datang, {adminName}! 👋</h2>
-        <p className="ui-page-subtitle">Ringkasan aktivitas MARISKO PERKASA hari ini.</p>
+        <h2 className="ui-page-title">Ringkasan {BULAN_PANJANG[hariIni.getMonth()]} {hariIni.getFullYear()}</h2>
+        <p className="ui-page-subtitle">CV. Marisko Perkasa · masuk sebagai {adminName}</p>
       </div>
 
       {errorMsg && (
@@ -312,10 +299,17 @@ export default function DashboardPage() {
         {!gagal && (
         <div className="xl:col-span-2 ui-card flex flex-col overflow-hidden">
           <div className="ui-card-header">
-            <h3 className="ui-card-title"><Activity className="w-4 h-4 text-stone-500" /> Live Data Terbaru</h3>
-            <button onClick={fetchDashboardData} disabled={isLoading} className="ui-btn-sm">
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
-            </button>
+            <h3 className="ui-card-title"><Activity className="w-4 h-4 text-stone-500" /> Aktivitas Terbaru</h3>
+            <div className="flex items-center gap-3">
+              {diperbarui && (
+                <span className="text-xs text-stone-500 tabular-nums" title="Data diambil dari database saat halaman dibuka atau Refresh">
+                  Diperbarui {diperbarui.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+              <button onClick={fetchDashboardData} disabled={isLoading} className="ui-btn-sm">
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+              </button>
+            </div>
           </div>
 
           <div className="flex-1">
@@ -338,8 +332,7 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={`${act.type}-${act.id}-${idx}`}
-                      className="ui-tr flex items-center justify-between gap-4 px-5 py-3 animate-page-in motion-reduce:animate-none"
-                      style={{ animationDelay: `${idx * 60}ms` }}
+                      className="ui-tr flex items-center justify-between gap-4 px-5 py-3"
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <div className="w-9 h-9 bg-stone-100 rounded-lg flex items-center justify-center flex-shrink-0 text-stone-600">
@@ -348,15 +341,17 @@ export default function DashboardPage() {
                         <div className="min-w-0">
                           <h4 className="font-semibold text-sm text-stone-900 truncate">{act.customer}</h4>
                           <div className="ui-meta flex-wrap">
-                            <span className="w-full sm:w-auto font-semibold text-stone-700 uppercase tracking-[0.03em]">{act.type}</span><span className="hidden sm:inline">•</span><span className="truncate">{timeAgo(act.time)}</span>
+                            <span className="w-full sm:w-auto font-medium text-stone-700">{act.type}</span><span className="hidden sm:inline">•</span><span className="truncate">{timeAgo(act.time)}</span>
                           </div>
                         </div>
                       </div>
                       <div className="text-right flex-shrink-0">
                         <div className="ui-docno">{act.id}</div>
-                        <div className={`mt-1 ${badgeCuti ? badgeCuti.kelas : 'ui-badge-success'}`}>
-                          {BadgeIcon && <BadgeIcon className="w-3 h-3" />} {act.status}
-                        </div>
+                        {badgeCuti && (
+                          <div className={`mt-1 ${badgeCuti.kelas} normal-case tracking-normal`}>
+                            <BadgeIcon className="w-3 h-3" /> {badgeCuti.teks}
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

@@ -5,6 +5,7 @@ import { FileText, Edit, Trash2, RefreshCw, Clock, ChevronDown, ChevronLeft, Che
 import { supabase } from '../lib/supabase';
 import { formatRupiah } from '../lib/angka';
 import { getLogosSignedUrl } from '../lib/storage';
+import { tempelGambarPas } from '../lib/gambarPdf';
 import { scanKtp, susunAlamat } from '../lib/bacaKtp';
 import { jsPDF } from "jspdf";
 import { DAFTAR_KATEGORI, OPSI_PEMBIAYAAN } from '../lib/pilihanBastk';
@@ -458,10 +459,9 @@ export default function BastkPage() {
     currentY += 28; 
     
     if (ttdBase64) {
-      try { 
-        let imgFormat = 'PNG'; 
-        if (ttdBase64.toLowerCase().includes('jpeg') || ttdBase64.toLowerCase().includes('jpg')) imgFormat = 'JPEG';
-        doc.addImage(ttdBase64, imgFormat, 140, currentY - 26, 40, 20); 
+      try {
+        // Rasio asli TTD dipertahankan (tidak gepeng): muat di kotak maks 50 × 22 mm, tengah di atas nama
+        tempelGambarPas(doc, ttdBase64, { tengahX: 160, bawahY: currentY - 4, maksLebar: 50, maksTinggi: 22 });
       } catch (e) { console.error("Gagal Render TTD", e); }
     }
     

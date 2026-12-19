@@ -456,14 +456,16 @@ export default function BastkPage() {
     doc.text("Yang menerima kendaraan", 55, currentY, { align: "center" });
     doc.text("Yang menyerahkan kendaraan", 160, currentY, { align: "center" });
     
-    currentY += 28; 
+    // Ruang tanda tangan 36 mm: cukup untuk cap seukuran cap asli dealer (± 38 mm), jadi nama konsumen
+    // dan nama Kepala Cabang turun bersama.
+    currentY += 36; 
     
     if (ttdBase64) {
       try {
-        // Rasio asli TTD dipertahankan (tidak gepeng). Kotak maks 65 × 29 mm: cap mulai tepat di bawah
-        // "Yang menyerahkan kendaraan" dan bagian bawahnya boleh mengenai nama, seperti cap asli.
+        // Rasio asli TTD dipertahankan (tidak gepeng). Tinggi maks 37 mm ≈ diameter cap asli: cap mulai tepat
+        // di bawah "Yang menyerahkan kendaraan" dan bagian bawahnya boleh mengenai nama, seperti cap asli.
         // Nama ditulis sesudah gambar, jadi tetap terbaca di atas cap.
-        tempelGambarPas(doc, ttdBase64, { tengahX: 160, bawahY: currentY + 2, maksLebar: 65, maksTinggi: 29 });
+        tempelGambarPas(doc, ttdBase64, { tengahX: 160, bawahY: currentY + 2, maksLebar: 80, maksTinggi: 37 });
       } catch (e) { console.error("Gagal Render TTD", e); }
     }
     

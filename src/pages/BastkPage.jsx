@@ -470,7 +470,11 @@ export default function BastkPage() {
     }
     
     doc.setFont("helvetica", "bold");
-    doc.text(data.namaKonsumen, 55, currentY, { align: "center" }); doc.line(55 - (doc.getTextWidth(data.namaKonsumen)/2), currentY + 1, 55 + (doc.getTextWidth(data.namaKonsumen)/2), currentY + 1); 
+    // Leasing Adira: kolom TTD konsumen hanya memuat nama pemohon (nama sebelum "/"), bukan nama pasangan
+    const namaTtdKonsumen = data.jenisPembiayaan === 'ADIRA'
+      ? (data.namaKonsumen.split('/')[0].trim() || data.namaKonsumen)
+      : data.namaKonsumen;
+    doc.text(namaTtdKonsumen, 55, currentY, { align: "center" }); doc.line(55 - (doc.getTextWidth(namaTtdKonsumen)/2), currentY + 1, 55 + (doc.getTextWidth(namaTtdKonsumen)/2), currentY + 1); 
     doc.text("BACHTIAR LATIEF", 160, currentY, { align: "center" }); doc.line(160 - (doc.getTextWidth("BACHTIAR LATIEF")/2), currentY + 1, 160 + (doc.getTextWidth("BACHTIAR LATIEF")/2), currentY + 1); 
     currentY += 5;
     doc.setFont("helvetica", "normal"); doc.text("KONSUMEN", 55, currentY, { align: "center" }); doc.text("KEPALA CABANG", 160, currentY, { align: "center" });

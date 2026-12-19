@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Crop, RotateCcw, RotateCw, RefreshCw, Undo2, X, AlertCircle } from 'lucide-react';
+import { Crop, RotateCcw, RotateCw, RefreshCw, Undo2, X, AlertCircle, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { urutkanSudut, rasioDariSudut, hitungHomografi, ukuranKotak } from '../lib/perspektif';
 import { RASIO_KTP } from '../lib/tataLetak';
 
@@ -13,6 +13,18 @@ const MAKS_HASIL = 1100; // sama dengan batas kompres unggahan
 const SUDUT_AWAL = [{ x: 0.08, y: 0.08 }, { x: 0.92, y: 0.08 }, { x: 0.92, y: 0.92 }, { x: 0.08, y: 0.92 }];
 const NAMA_SUDUT = ['kiri atas', 'kanan atas', 'kanan bawah', 'kiri bawah'];
 const batas = (n, min, maks) => Math.min(maks, Math.max(min, n));
+const ZOOM_MAKS = 6; // perbesaran tampilan maksimum (gambar kerja sampai 2000 px, tetap tajam)
+const LANGKAH_ZOOM = 1.5; // tiap tekan tombol +/−
+const PANDANG_AWAL = { z: 1, x: 0, y: 0 }; // zoom & geseran tampilan (px layar dari posisi tengah)
+
+// Batasi geseran supaya tepi foto tidak bisa ditarik masuk melewati tepi area tampil
+function jepitPandang(v, dasar, ruang) {
+  const z = batas(v.z, 1, ZOOM_MAKS);
+  if (!dasar || !ruang) return { z, x: 0, y: 0 };
+  const mx = Math.max(0, (dasar.w * z - ruang.w) / 2);
+  const my = Math.max(0, (dasar.h * z - ruang.h) / 2);
+  return { z, x: batas(v.x, -mx, mx), y: batas(v.y, -my, my) };
+}
 
 // Ukur ruang kosong di dalam elemen (tanpa padding) — tempat foto ditampilkan utuh
 function ukurRuang(el) {
@@ -101,7 +113,9 @@ function luruskan(kanvasSumber, sudutPx, rasioTarget) {
 export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal = null, rasioKtp = false, adaPotongan = false, onBatal, onTerapkan, onKembalikan }) {
   const kanvasRef = useRef(null);
   const panggungRef = useRef(null); // area gelap tempat foto ditampilkan
-  const seret = useRef(null); // indeks titik yang sedang diseret
+  const jari = useRef(new Map()); // pointerId -> { x, y } jari/mouse yang sedang menyentuh panggung (bukan titik)
+  const gestur = useRef(null); // gestur geser/cubit yang sedang berjalan
+  const seret = useRef(null); // { i, id, titikAwal, pos } titik yang sedang diseret
   const awal = useRef({ putaran: putaranAwal, sudut: sudutAwal }); // dipakai untuk membuka ulang potongan lama
   const [putaran, setPutaran] = useState(putaranAwal);
   const [dimuat, setDimuat] = useState(null); // { putaran, w, h } gambar kerja yang sudah tergambar
@@ -109,7 +123,19 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
   const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState(null); // { putaran, pesan }
   const [ruang, setRuang] = useState(null); // { w, h } px ruang tampil di panggung
+  const [pandangMentah, setPandang] = useState(PANDANG_AWAL); // zoom & geseran (dijepit saat dipakai)
   const memuat = !dimuat || dimuat.putaran !== putaran;
+
+  // Foto ditampilkan UTUH (contain) di panggung: lebar & tinggi tampil dihitung dari ruang yang tersedia,
+  // jadi pojok foto — dan ke-4 titik — tidak pernah terpotong di luar area yang terlihat (foto HP tegak/tinggi).
+  // Saat di-zoom, kanvas dibuat lebih besar (bukan di-scale lewat transform) supaya titik tetap berukuran sama
+  // dan tetap mudah diseret; bagian yang keluar area tampil dipotong dan bisa digeser.
+  const skalaTampil = dimuat && ruang && ruang.w > 0 && ruang.h > 0 ? Math.min(ruang.w / dimuat.w, ruang.h / dimuat.h) : null;
+  const dasar = skalaTampil ? { w: dimuat.w * skalaTampil, h: dimuat.h * skalaTampil } : null; // ukuran tampil zoom 1
+  const pandang = jepitPandang(pandangMentah, dasar, ruang);
+  const ukuranTampil = dasar
+    ? { width: `${Math.max(1, Math.floor(dasar.w * pandang.z))}px`, height: `${Math.max(1, Math.floor(dasar.h * pandang.z))}px` }
+    : undefined;
 
   // Gambar ulang saat foto/putaran berubah; titik kembali ke posisi awal (atau potongan lama bila ada)
   useEffect(() => {
@@ -143,12 +169,111 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
     return () => ro.disconnect();
   }, []);
 
+  // Nilai terbaru untuk penangan gestur/roda mouse (dibaca di luar render)
+  const terkini = useRef({ pandang: PANDANG_AWAL, dasar: null, ruang: null, aktif: false });
+  useLayoutEffect(() => {
+    terkini.current = { pandang, dasar, ruang, aktif: !memuat && !memproses && !!dasar };
+  });
+
+  // Ubah zoom dengan menjaga titik foto di bawah `jangkar` (px layar relatif tengah panggung) tetap di tempat
+  const zoomDi = (zBaru, jangkar = { x: 0, y: 0 }, awalPandang = null) => {
+    const { pandang: p, dasar: d, ruang: r } = terkini.current;
+    const asal = awalPandang || p;
+    const z = batas(zBaru, 1, ZOOM_MAKS);
+    const k = z / asal.z;
+    setPandang(jepitPandang({ z, x: jangkar.x - (jangkar.x - asal.x) * k, y: jangkar.y - (jangkar.y - asal.y) * k }, d, r));
+  };
+  const tengahPanggung = () => {
+    const r = panggungRef.current.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  // Gestur di panggung (selain di titik): 1 jari/mouse = geser tampilan, 2 jari = cubit untuk zoom (sambil geser)
+  const mulaiGestur = () => {
+    const pts = [...jari.current.values()];
+    const { pandang: p } = terkini.current;
+    if (pts.length >= 2) {
+      const [a, b] = pts;
+      gestur.current = { jenis: 'cubit', awal: p, tengah: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, jarak: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+    } else if (pts.length === 1) {
+      gestur.current = { jenis: 'geser', awal: p, mulai: pts[0] };
+    } else {
+      gestur.current = null;
+    }
+  };
+  const panggungDown = (e) => {
+    if (!terkini.current.aktif) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const sr = seret.current;
+    if (sr && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    if (sr) {
+      // Jari kedua menyentuh saat jari pertama memegang titik: itu niat CUBIT, bukan seret.
+      // Kembalikan titik ke posisi semula lalu jadikan kedua jari gestur cubit.
+      seret.current = null;
+      setSudut((s) => s.map((q, j) => (j === sr.i ? sr.titikAwal : q)));
+      jari.current.set(sr.id, sr.pos); // gerakannya tetap sampai ke panggung (bubbling dari titik)
+    }
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    jari.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    mulaiGestur();
+  };
+  const panggungMove = (e) => {
+    if (!jari.current.has(e.pointerId) || !gestur.current) return;
+    jari.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gestur.current;
+    const { dasar: d, ruang: r } = terkini.current;
+    const pts = [...jari.current.values()];
+    if (g.jenis === 'geser') {
+      setPandang(jepitPandang({ z: g.awal.z, x: g.awal.x + pts[0].x - g.mulai.x, y: g.awal.y + pts[0].y - g.mulai.y }, d, r));
+    } else if (pts.length >= 2) {
+      const [a, b] = pts;
+      const c = tengahPanggung();
+      const tengah = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const z = batas(g.awal.z * (Math.hypot(a.x - b.x, a.y - b.y) / g.jarak), 1, ZOOM_MAKS);
+      // titik foto yang semula di bawah tengah dua jari tetap di bawah tengah dua jari
+      const qx = (g.tengah.x - c.x - g.awal.x) / g.awal.z;
+      const qy = (g.tengah.y - c.y - g.awal.y) / g.awal.z;
+      setPandang(jepitPandang({ z, x: tengah.x - c.x - qx * z, y: tengah.y - c.y - qy * z }, d, r));
+    }
+  };
+  const panggungUp = (e) => {
+    if (!jari.current.delete(e.pointerId)) return;
+    mulaiGestur(); // jari tersisa melanjutkan dari posisi sekarang (tidak meloncat)
+  };
+
+  // Roda mouse / cubit touchpad = zoom di posisi kursor (listener non-pasif agar halaman tidak ikut tergulir)
+  useEffect(() => {
+    const el = panggungRef.current;
+    if (!el) return undefined;
+    const roda = (e) => {
+      if (!terkini.current.aktif) return;
+      e.preventDefault();
+      const c = tengahPanggung();
+      const { pandang: p } = terkini.current;
+      zoomDi(p.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), { x: e.clientX - c.x, y: e.clientY - c.y });
+    };
+    el.addEventListener('wheel', roda, { passive: false });
+    return () => el.removeEventListener('wheel', roda);
+  }, []); // penangan membaca nilai terbaru lewat ref `terkini`
+
+  const perbesar = () => zoomDi(pandang.z * LANGKAH_ZOOM);
+  const perkecil = () => zoomDi(pandang.z / LANGKAH_ZOOM);
+  const pasLayar = () => setPandang(PANDANG_AWAL);
+
   // Esc = batal (kecuali sedang memproses)
   useEffect(() => {
-    const tekan = (e) => { if (e.key === 'Escape' && !memproses) onBatal(); };
+    const tekan = (e) => {
+      if (e.key === 'Escape' && !memproses) onBatal();
+      if (!terkini.current.aktif || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+      const z = terkini.current.pandang.z;
+      if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomDi(z * LANGKAH_ZOOM); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomDi(z / LANGKAH_ZOOM); }
+      else if (e.key === '0') { e.preventDefault(); setPandang(PANDANG_AWAL); }
+    };
     window.addEventListener('keydown', tekan);
     return () => window.removeEventListener('keydown', tekan);
-  }, [memproses, onBatal]);
+  }, [memproses, onBatal]); // zoomDi membaca nilai terbaru lewat ref `terkini`
 
   const keKoordinat = (clientX, clientY) => {
     const r = kanvasRef.current.getBoundingClientRect();
@@ -158,19 +283,21 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
     };
   };
   const mulaiSeret = (i) => (e) => {
-    if (memproses) return;
+    e.stopPropagation(); // jangan ikut memulai geser/cubit tampilan di panggung
+    if (memproses || jari.current.size > 0) return; // sedang geser/cubit tampilan
     e.preventDefault();
     setGalat(null); // pengguna sedang membetulkan titik: pesan lama tidak relevan lagi
-    seret.current = i;
+    seret.current = { i, id: e.pointerId, titikAwal: sudut[i], pos: { x: e.clientX, y: e.clientY } };
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const gerakSeret = (e) => {
-    if (seret.current === null) return;
+    const sr = seret.current;
+    if (!sr || sr.id !== e.pointerId) return;
+    sr.pos = { x: e.clientX, y: e.clientY };
     const p = keKoordinat(e.clientX, e.clientY);
-    const i = seret.current;
-    setSudut((s) => s.map((q, j) => (j === i ? p : q)));
+    setSudut((s) => s.map((q, j) => (j === sr.i ? p : q)));
   };
-  const akhiriSeret = () => { seret.current = null; };
+  const akhiriSeret = (e) => { if (seret.current?.id === e.pointerId) seret.current = null; };
 
   // Tombol panah menggeser titik yang sedang difokus (Shift = langkah besar) — presisi di komputer
   const geserKeyboard = (i) => (e) => {
@@ -182,7 +309,7 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
     setSudut((s) => s.map((q, j) => (j === i ? { x: batas(q.x + arah[0] * langkah, 0, dimuat.w), y: batas(q.y + arah[1] * langkah, 0, dimuat.h) } : q)));
   };
 
-  const putar = (arah) => { if (!memproses) { setGalat(null); setPutaran((p) => (p + arah + 4) % 4); } };
+  const putar = (arah) => { if (!memproses) { setGalat(null); setPandang(PANDANG_AWAL); setPutaran((p) => (p + arah + 4) % 4); } };
   const resetTitik = () => { if (dimuat && !memproses) { setGalat(null); setSudut(SUDUT_AWAL.map((p) => ({ x: p.x * dimuat.w, y: p.y * dimuat.h }))); } };
 
   const terapkan = async () => {
@@ -208,18 +335,12 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
     }
   };
 
-  // Foto ditampilkan UTUH (contain) di panggung: lebar & tinggi tampil dihitung dari ruang yang tersedia,
-  // jadi pojok foto — dan ke-4 titik — tidak pernah terpotong di luar area yang terlihat (foto HP tegak/tinggi).
-  const skalaTampil = dimuat && ruang && ruang.w > 0 && ruang.h > 0 ? Math.min(ruang.w / dimuat.w, ruang.h / dimuat.h) : null;
-  const ukuranTampil = skalaTampil
-    ? { width: `${Math.max(1, Math.floor(dimuat.w * skalaTampil))}px`, height: `${Math.max(1, Math.floor(dimuat.h * skalaTampil))}px` }
-    : undefined;
 
   const pesanGalat = galat && galat.putaran === putaran ? galat.pesan : '';
   const poligon = sudut && dimuat && !memuat ? urutkanSudut(sudut) : null;
   const petunjuk = rasioKtp
-    ? 'Seret ke-4 titik tepat ke pojok KTP. Bila KTP menyamping/terbalik, putar dulu sampai tulisannya tegak.'
-    : 'Seret ke-4 titik tepat ke pojok dokumen. Bila menyamping/terbalik, putar dulu sampai tulisannya tegak.';
+    ? 'Seret ke-4 titik tepat ke pojok KTP. Cubit dua jari untuk memperbesar. Bila KTP menyamping/terbalik, putar dulu.'
+    : 'Seret ke-4 titik tepat ke pojok dokumen. Cubit dua jari untuk memperbesar. Bila menyamping/terbalik, putar dulu.';
 
   return createPortal(
     <div className="ui-overlay" role="dialog" aria-modal="true" aria-labelledby="judul-potong">
@@ -234,9 +355,17 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
         </div>
 
         {/* Padding panggung >= setengah titik (w-7) supaya titik di tepi foto tetap utuh & bisa diseret */}
-        <div ref={panggungRef} className="flex-1 min-h-[16rem] bg-stone-900 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
-          <div className="relative inline-block touch-none select-none">
-            <canvas ref={kanvasRef} style={ukuranTampil} className={`block max-w-full max-h-full ${memuat ? 'opacity-0' : ''}`} aria-label="Foto yang akan dipotong" />
+        {/* touch-none: cubit/geser di sini mengatur zoom foto, bukan zoom halaman */}
+        <div
+          ref={panggungRef}
+          onPointerDown={panggungDown}
+          onPointerMove={panggungMove}
+          onPointerUp={panggungUp}
+          onPointerCancel={panggungUp}
+          className={`relative flex-1 min-h-[16rem] bg-stone-900 flex items-center justify-center p-4 sm:p-6 overflow-hidden touch-none select-none ${pandang.z > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        >
+          <div className="relative inline-block shrink-0" style={{ transform: `translate(${pandang.x}px, ${pandang.y}px)` }}>
+            <canvas ref={kanvasRef} style={ukuranTampil} className={`block ${ukuranTampil ? '' : 'max-w-full max-h-full'} ${memuat ? 'opacity-0' : ''}`} aria-label="Foto yang akan dipotong" />
             {poligon && (
               <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox={`0 0 ${dimuat.w} ${dimuat.h}`} preserveAspectRatio="none" aria-hidden="true">
                 <path fillRule="evenodd" fill="rgba(12,10,9,0.55)" d={`M0 0H${dimuat.w}V${dimuat.h}H0Z M${poligon.map((p) => `${p.x} ${p.y}`).join(' L')}Z`} />
@@ -257,9 +386,12 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
                 onPointerUp={akhiriSeret}
                 onPointerCancel={akhiriSeret}
                 onKeyDown={geserKeyboard(i)}
-                className="absolute w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand/90 shadow-lg cursor-grab active:cursor-grabbing outline-none focus-visible:ring-4 focus-visible:ring-brand/60"
+                className="absolute w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-brand bg-brand/25 shadow-[0_0_0_1px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.4)] cursor-grab active:cursor-grabbing outline-none focus-visible:ring-4 focus-visible:ring-brand/60 flex items-center justify-center"
                 style={{ left: `${(p.x / dimuat.w) * 100}%`, top: `${(p.y / dimuat.h) * 100}%` }}
-              />
+              >
+                {/* Isi tembus pandang + titik tengah: pojok dokumen tetap terlihat saat menaruh titik */}
+                <span className="block w-1.5 h-1.5 rounded-full bg-white ring-1 ring-black/70 pointer-events-none" />
+              </div>
             ))}
             {memuat && !pesanGalat && (
               <div className="absolute inset-0 flex items-center justify-center text-sm text-stone-300 min-w-[12rem] min-h-[8rem]"><RefreshCw className="w-5 h-5 animate-spin mr-2" /> Membuka foto...</div>
@@ -274,6 +406,13 @@ export default function PemotongPerspektif({ berkas, putaranAwal = 0, sudutAwal 
               <button type="button" onClick={() => putar(-1)} disabled={memproses} className="ui-btn-sm"><RotateCcw className="w-4 h-4" /> Putar kiri</button>
               <button type="button" onClick={() => putar(1)} disabled={memproses} className="ui-btn-sm"><RotateCw className="w-4 h-4" /> Putar kanan</button>
               <button type="button" onClick={resetTitik} disabled={memproses || memuat} className="ui-btn-sm"><RefreshCw className="w-4 h-4" /> Reset titik</button>
+              {/* Zoom di baris tombol (bukan melayang di atas foto) supaya tidak menutupi titik di pojok */}
+              <div className="flex items-center gap-1" role="group" aria-label="Zoom foto">
+                <button type="button" onClick={perkecil} disabled={memproses || memuat || pandang.z <= 1} className="ui-btn-icon disabled:opacity-40" aria-label="Perkecil foto" title="Perkecil (−)"><ZoomOut className="w-4 h-4" /></button>
+                <span className="min-w-[2.75rem] text-center text-xs font-semibold tabular-nums text-stone-600" aria-live="polite">{Math.round(pandang.z * 100)}%</span>
+                <button type="button" onClick={perbesar} disabled={memproses || memuat || pandang.z >= ZOOM_MAKS} className="ui-btn-icon disabled:opacity-40" aria-label="Perbesar foto" title="Perbesar (+)"><ZoomIn className="w-4 h-4" /></button>
+                {pandang.z > 1 && <button type="button" onClick={pasLayar} disabled={memproses} className="ui-btn-icon" aria-label="Kembalikan ke ukuran pas" title="Pas layar (0)"><Maximize2 className="w-4 h-4" /></button>}
+              </div>
               {adaPotongan && <button type="button" onClick={onKembalikan} disabled={memproses} className="ui-btn-sm"><Undo2 className="w-4 h-4" /> Pakai foto asli</button>}
             </div>
             <div className="flex gap-3 sm:ml-auto">

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download, BellRing } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
+import { tempelGambarPas } from '../lib/gambarPdf';
 import { useRiwayatHalaman, ambilSemuaBaris, terapkanFilter } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { jsPDF } from "jspdf";
@@ -343,11 +344,8 @@ export default function CutiPage() {
     
     if (ttdBase64) {
       try {
-        let imgFormat = 'PNG';
-        if (ttdBase64.toLowerCase().includes('jpeg') || ttdBase64.toLowerCase().includes('jpg')) imgFormat = 'JPEG';
-        
-        // SAKTI: Ukuran 40x26, posisi Y persis di -28 (Pas di tengah, tidak gepeng, tidak mepet nama)
-        doc.addImage(ttdBase64, imgFormat, centerKiri - 20, currentY - 28, 40, 26);
+        // SAKTI: Rasio asli TTD dipertahankan (tidak gepeng): muat di kotak maks 45 × 26 mm, tengah di atas nama
+        tempelGambarPas(doc, ttdBase64, { tengahX: centerKiri, bawahY: currentY - 2, maksLebar: 45, maksTinggi: 26 });
       } catch (e) {}
     }
 

@@ -460,8 +460,10 @@ export default function BastkPage() {
     
     if (ttdBase64) {
       try {
-        // Rasio asli TTD dipertahankan (tidak gepeng): muat di kotak maks 50 × 22 mm, tengah di atas nama
-        tempelGambarPas(doc, ttdBase64, { tengahX: 160, bawahY: currentY - 4, maksLebar: 50, maksTinggi: 22 });
+        // Rasio asli TTD dipertahankan (tidak gepeng). Kotak maks 65 × 29 mm: cap mulai tepat di bawah
+        // "Yang menyerahkan kendaraan" dan bagian bawahnya boleh mengenai nama, seperti cap asli.
+        // Nama ditulis sesudah gambar, jadi tetap terbaca di atas cap.
+        tempelGambarPas(doc, ttdBase64, { tengahX: 160, bawahY: currentY + 2, maksLebar: 65, maksTinggi: 29 });
       } catch (e) { console.error("Gagal Render TTD", e); }
     }
     

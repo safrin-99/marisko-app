@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw } from 'lucide-react';
+import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw, Edit } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
 import { buatPdfCetak } from '../lib/cetakBerkas';
 import { cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
+import SuntingAntrean from '../components/SuntingAntrean';
 
 // SAKTI: Print Station — daftar antrean cetak. ADMIN: buka & cetak, tandai selesai/batal. Marketing/CS: hanya melihat
 // status pengajuan miliknya sendiri (dibatasi aturan akses database). Antrean aktif diurut FIFO (yang masuk lebih dulu di atas).
@@ -52,6 +53,7 @@ export default function AntreanCetakPage() {
   const tabAktif = TAB.find((t) => t.id === tab);
   const [modal, setModal] = useState(MODAL_TUTUP);
   const [sibuk, setSibuk] = useState(null); // id antrean yang sedang diproses (cetak/ubah/hapus)
+  const [sunting, setSunting] = useState(null); // baris tab Selesai yang sedang diedit
   const tutupModal = () => setModal(MODAL_TUTUP);
 
   const riwayat = useRiwayatHalaman({
@@ -204,7 +206,7 @@ export default function AntreanCetakPage() {
         <div className="absolute inset-0" onClick={tutupModal}></div>
         <div className="ui-modal">
           <div className="flex flex-col items-center text-center">
-            {modal.type === 'success' ? <div className="ui-modal-icon-success"><CheckCircle2 className="w-6 h-6" /></div> : <div className="ui-modal-icon-danger"><AlertCircle className="w-6 h-6" /></div>}
+            {modal.type === 'success' || modal.type === 'edit_tersimpan' ? <div className="ui-modal-icon-success"><CheckCircle2 className="w-6 h-6" /></div> : <div className="ui-modal-icon-danger"><AlertCircle className="w-6 h-6" /></div>}
             <h3 className="ui-modal-title">{modal.title}</h3>
             <p className="ui-modal-text">{modal.message}</p>
             <div className="flex w-full gap-3 justify-center">
@@ -212,6 +214,8 @@ export default function AntreanCetakPage() {
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Kembali</button><button onClick={() => batalkan(modal.actionData)} className="ui-btn-primary flex-1">Ya, Batalkan</button></>
               ) : modal.type === 'confirm_ulang' ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={mulaiUlangNomor} className="ui-btn-primary flex-1">Ya, Mulai dari #1</button></>
+              ) : modal.type === 'edit_tersimpan' && modal.actionData ? (
+                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { const b = modal.actionData; tutupModal(); bukaDanCetak(b); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak Ulang</button></>
               ) : modal.type === 'confirm_hapus' ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => hapus(modal.actionData)} className="ui-btn-primary flex-1">Ya, Hapus!</button></>
               ) : (
@@ -228,6 +232,19 @@ export default function AntreanCetakPage() {
   return (
     <>
       {renderModal()}
+      {sunting && (
+        <SuntingAntrean
+          baris={sunting}
+          onBatal={() => setSunting(null)}
+          onTersimpan={(baru) => {
+            setSunting(null);
+            segarkan();
+            const adaFoto = (baru.antrean_files || []).length > 0;
+            // Baris hasil simpan dipakai langsung untuk Cetak Ulang, jadi tidak perlu menunggu daftar disegarkan
+            setModal({ isOpen: true, type: adaFoto ? 'edit_tersimpan' : 'success', title: 'Perubahan Tersimpan', message: adaFoto ? `Antrean #${baru.nomor_antrean} sudah diperbarui. Cetak ulang sekarang dengan data baru?` : `Antrean #${baru.nomor_antrean} sudah diperbarui.`, actionData: adaFoto ? baru : null });
+          }}
+        />
+      )}
       <div className="max-w-6xl mx-auto pb-12 space-y-6">
         <div>
           <h2 className="ui-page-title"><ListChecks className="w-6 h-6 text-stone-500" /> {isAdmin ? 'Antrean Cetak' : 'Status Antrean'}</h2>
@@ -330,6 +347,7 @@ export default function AntreanCetakPage() {
                               {(row.status === 'SELESAI' || row.status === 'BATAL') && (
                                 <>
                                   {!tanpaFoto && <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>}
+                                  {row.status === 'SELESAI' && <button onClick={() => setSunting(row)} disabled={!bisaAksi} className="ui-action"><Edit className="w-3.5 h-3.5" /> Edit</button>}
                                   <button onClick={() => setModal({ isOpen: true, type: 'confirm_hapus', title: 'Yakin Ingin Menghapus?', message: `Antrean #${row.nomor_antrean} beserta ${jumlahFoto} foto akan dihapus permanen.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>
                                 </>
                               )}

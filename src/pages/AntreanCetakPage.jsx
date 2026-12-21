@@ -19,7 +19,6 @@ const TAB = [
 ];
 const BADGE = { ANTRI: 'ui-badge-warning', PROSES: 'ui-badge-neutral', SELESAI: 'ui-badge-success', BATAL: 'ui-badge-danger' };
 const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
-const POLLING_MS = 45000; // cadangan bila koneksi realtime terputus
 const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
 
 // Seperti GAS: antrean dikelompokkan per nama pengirim (Marketing/CS) agar tidak tercampur.
@@ -108,14 +107,31 @@ export default function AntreanCetakPage() {
     for (const key of simpananFoto.current.keys()) if (!dipakai.has(key)) simpananFoto.current.delete(key);
   }, [riwayat.rows, riwayat.isLoading, isAdmin, tab, ambilFoto]);
 
-  // Antrean baru/berubah muncul tanpa refresh manual (realtime), dengan cadangan penyegaran berkala
+  // Antrean baru/berubah muncul tanpa refresh manual (realtime). Tanpa timer berkala: perubahan yang
+  // mungkin terlewat saat realtime putus diambil ulang ketika layar dibuka lagi, internet tersambung lagi,
+  // atau saluran realtime tersambung kembali.
   useEffect(() => {
+    let pernahPutus = false;
     const saluran = supabase
       .channel('antrean-cetak-berubah')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'antrean_cetak' }, () => segarkan())
-      .subscribe();
-    const pewaktu = setInterval(() => { if (document.visibilityState === 'visible') segarkan(); }, POLLING_MS);
-    return () => { clearInterval(pewaktu); supabase.removeChannel(saluran); };
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          if (pernahPutus) segarkan();
+          pernahPutus = false;
+        } else {
+          pernahPutus = true; // CHANNEL_ERROR / TIMED_OUT / CLOSED
+        }
+      });
+    const saatTerlihat = () => { if (document.visibilityState === 'visible') segarkan(); };
+    const saatOnline = () => segarkan();
+    document.addEventListener('visibilitychange', saatTerlihat);
+    window.addEventListener('online', saatOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', saatTerlihat);
+      window.removeEventListener('online', saatOnline);
+      supabase.removeChannel(saluran);
+    };
   }, [segarkan]);
 
   const ubahStatus = async (baris, statusBaru, tambahan = {}) => {

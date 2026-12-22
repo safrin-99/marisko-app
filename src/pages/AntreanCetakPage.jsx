@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
 import { buatPdfCetak } from '../lib/cetakBerkas';
-import { cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
+import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import SuntingAntrean from '../components/SuntingAntrean';
 import { DAFTAR_POS } from '../lib/pos';
@@ -21,6 +21,7 @@ const TAB = [
 ];
 const BADGE = { ANTRI: 'ui-badge-warning', PROSES: 'ui-badge-neutral', SELESAI: 'ui-badge-success', BATAL: 'ui-badge-danger' };
 const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
+const SIMPANAN_FOTO_MAKS = 60; // foto yang diingat; berlaku lintas tab pos agar pindah tab tidak mengunduh ulang
 const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
 
 // Kunci & saringan satu tab. pos kosong = tanpa saringan pos (akun selain ADMIN sudah dibatasi database)
@@ -62,6 +63,8 @@ export default function AntreanCetakPage() {
   const tabAktif = TAB.find((t) => t.id === tab);
   const [modal, setModal] = useState(MODAL_TUTUP);
   const [sibuk, setSibuk] = useState(null); // id antrean yang sedang diproses (cetak/ubah/hapus)
+  const [mencetak, setMencetak] = useState(null); // baris yang sedang dicetak: layar terkunci sampai jendela cetak ditutup
+  const [baruSelesai, setBaruSelesai] = useState(null); // baris yang baru saja pindah ke Selesai (bisa dikembalikan)
   const [sunting, setSunting] = useState(null); // baris tab Selesai yang sedang diedit
   const tutupModal = () => setModal(MODAL_TUTUP);
 
@@ -142,11 +145,12 @@ export default function AntreanCetakPage() {
       dipakai.add(b.storage_path);
       ambilFoto(b.storage_path).catch(() => {});
     }));
-    // Foto antrean yang sudah tidak tampil dilepas dari memori
-    // (tidak saat mencari: daftar hanya menyempit sementara, fotonya masih akan dipakai)
-    if (riwayat.adaFilter) return;
-    for (const key of simpananFoto.current.keys()) if (!dipakai.has(key)) simpananFoto.current.delete(key);
-  }, [riwayat.rows, riwayat.isLoading, riwayat.adaFilter, bolehCetak, tab, ambilFoto]);
+    // Foto terlama yang sudah tidak tampil dilepas dari memori
+    for (const key of simpananFoto.current.keys()) {
+      if (simpananFoto.current.size <= SIMPANAN_FOTO_MAKS) break;
+      if (!dipakai.has(key)) simpananFoto.current.delete(key);
+    }
+  }, [riwayat.rows, riwayat.isLoading, bolehCetak, tab, ambilFoto]);
 
   // Antrean baru/berubah muncul tanpa refresh manual (realtime). Tanpa timer berkala: perubahan yang
   // mungkin terlewat saat realtime putus diambil ulang ketika layar dibuka lagi, internet tersambung lagi,
@@ -192,11 +196,15 @@ export default function AntreanCetakPage() {
     }
   };
 
-  // Buka & Cetak: foto (biasanya sudah di memori) → susun PDF sesuai tata letak kategorinya → jendela cetak
-  // browser LANGSUNG muncul (tanpa tab baru), seperti aplikasi GAS. Cadangan: buka di tab / unduh PDF.
-  const bukaDanCetak = async (baris) => {
-    setSibuk(baris.id);
-    try {
+  // PDF disusun & dimuat lebih dulu saat kursor menyentuh tombol Cetak; hanya satu yang disimpan
+  const persiapan = useRef(null); // { kunci, janji: Promise<hasil siapkanCetak> }
+  const sedangCetak = useRef(false);
+  const kunciCetak = (baris) => JSON.stringify([baris.id, baris.data_form, baris.jumlah_lembar]);
+  const siapkan = (baris) => {
+    const kunci = kunciCetak(baris);
+    if (persiapan.current?.kunci === kunci) return persiapan.current.janji;
+    buangPersiapan();
+    const janji = (async () => {
       const berkas = [...(baris.antrean_files || [])].sort((a, b) => a.urutan - b.urutan);
       if (berkas.length === 0) throw new Error('Antrean ini tidak memiliki foto.');
       // Kategori & foto diambil BERSAMAAN (biasanya keduanya sudah tersimpan di memori)
@@ -206,19 +214,64 @@ export default function AntreanCetakPage() {
       ]);
       const kategori = kat || { kode_layout: baris.kode_layout_snapshot, ukuran_kertas: 'F4', orientasi: 'portrait', skala_cetak: 1 };
       const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs, dataForm: baris.data_form || null });
-      const langsung = await cetakPdfLangsung(blob);
-      if (!langsung) bukaPdfCadangan(blob, `antrean-${baris.nomor_antrean}.pdf`);
-      // Sekali cetak = selesai: berkas langsung pindah ke tab Selesai (tidak perlu klik "Selesai" lagi).
-      // Cetak Ulang dari tab Selesai/Dibatalkan tidak mengubah status.
-      if (baris.status === 'ANTRI' || baris.status === 'PROSES') {
-        const { data: sesi } = await supabase.auth.getSession();
-        await gantiStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
+      return siapkanCetak(blob);
+    })();
+    persiapan.current = { kunci, janji };
+    janji.catch(() => { if (persiapan.current?.janji === janji) persiapan.current = null; }); // dicoba lagi saat diklik
+    return janji;
+  };
+  const buangPersiapan = () => {
+    persiapan.current?.janji.then((p) => p.lepas()).catch(() => {});
+    persiapan.current = null;
+  };
+  const siapkanSaatDisentuh = (baris) => { if (!sedangCetak.current) siapkan(baris).catch(() => {}); };
+
+  // Cetak: jendela cetak browser LANGSUNG muncul (tanpa tab baru), seperti aplikasi GAS. Satu cetakan pada satu waktu:
+  // layar terkunci sampai jendela cetak DITUTUP, baru barisnya pindah ke tab Selesai. (Dulu baris pindah begitu diklik,
+  // sehingga klik kedua mengenai berkas berikutnya dan membatalkan cetakan pertama.)
+  const bukaDanCetak = async (baris) => {
+    if (sedangCetak.current) return;
+    sedangCetak.current = true;
+    setMencetak(baris);
+    setBaruSelesai(null);
+    try {
+      const siap = await siapkan(baris);
+      persiapan.current = null; // bingkainya kini dipegang oleh cetakan ini
+      const hasil = await cetakPdfLangsung(siap);
+      if (hasil === 'gagal') bukaPdfCadangan(siap.blob, `antrean-${baris.nomor_antrean}.pdf`);
+      const perluSelesai = baris.status === 'ANTRI' || baris.status === 'PROSES';
+      if (hasil === 'ditutup') {
+        if (perluSelesai) await tandaiTercetak(baris);
+      } else {
+        // Jendela cetak tidak terdeteksi (atau PDF dibuka di tab): jangan menebak, tanyakan
+        setModal({ isOpen: true, type: 'tanya_cetak', title: `Antrean #${baris.nomor_antrean} Sudah Tercetak?`, message: hasil === 'gagal' ? 'PDF dibuka di tab lain atau diunduh. Cetak dari sana.' : 'Jendela cetak tidak terdeteksi oleh aplikasi.', actionData: { baris, perluSelesai } });
       }
     } catch (err) {
-      setModal({ isOpen: true, type: 'error', title: 'Gagal Membuka Berkas', message: err?.message || 'Berkas belum bisa dibuka. Periksa koneksi internet lalu coba lagi.', actionData: null });
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Mencetak', message: err?.message || 'Berkas belum bisa dibuka. Periksa koneksi internet lalu coba lagi.', actionData: null });
+    } finally {
+      sedangCetak.current = false;
+      setMencetak(null);
     }
-    setSibuk(null);
   };
+
+  const tandaiTercetak = async (baris) => {
+    const { data: sesi } = await supabase.auth.getSession();
+    await gantiStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
+    setBaruSelesai(baris);
+  };
+
+  // Jendela cetak ditutup tanpa mencetak (Cancel): kembalikan ke antrean. Database hanya mengizinkan ADMIN.
+  const kembalikan = async (baris) => {
+    setBaruSelesai(null);
+    try { await gantiStatus({ ...baris, status: 'SELESAI' }, baris.status, { waktu_selesai: null, dicetak_oleh: null }); }
+    catch (err) { setModal({ isOpen: true, type: 'error', title: 'Gagal', message: err.message, actionData: null }); }
+  };
+  useEffect(() => {
+    if (!baruSelesai) return;
+    const t = setTimeout(() => setBaruSelesai(null), 12000);
+    return () => clearTimeout(t);
+  }, [baruSelesai]);
+  useEffect(() => () => { persiapan.current?.janji.then((p) => p.lepas()).catch(() => {}); }, []);
 
   const tandaiSelesai = async (baris) => {
     setSibuk(baris.id);
@@ -284,6 +337,8 @@ export default function AntreanCetakPage() {
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Kembali</button><button onClick={() => batalkan(modal.actionData)} className="ui-btn-primary flex-1">Ya, Batalkan</button></>
               ) : modal.type === 'confirm_ulang' ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={mulaiUlangNomor} className="ui-btn-primary flex-1">Ya, Mulai dari #1</button></>
+              ) : modal.type === 'tanya_cetak' ? (
+                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Belum</button><button onClick={() => { const { baris, perluSelesai } = modal.actionData; tutupModal(); if (perluSelesai) tandaiTercetak(baris).catch((err) => setModal({ isOpen: true, type: 'error', title: 'Gagal', message: err.message, actionData: null })); }} className="ui-btn-primary flex-1">Sudah Tercetak</button></>
               ) : modal.type === 'edit_tersimpan' && modal.actionData ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { const b = modal.actionData; tutupModal(); bukaDanCetak(b); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak Ulang</button></>
               ) : modal.type === 'confirm_hapus' ? (
@@ -302,6 +357,26 @@ export default function AntreanCetakPage() {
   return (
     <>
       {renderModal()}
+      {mencetak && createPortal(
+        <div className="ui-overlay" role="status">
+          <div className="ui-modal max-w-xs text-center">
+            <Printer className="w-6 h-6 mx-auto mb-3 text-stone-500" />
+            <h3 className="ui-modal-title">Mencetak Antrean #{mencetak.nomor_antrean}</h3>
+            <p className="text-sm text-stone-600">{mencetak.nama_kategori_snapshot} · {mencetak.nama_pengirim_snapshot}<br />Jendela cetak akan muncul...</p>
+          </div>
+        </div>, document.body
+      )}
+      {baruSelesai && createPortal(
+        <div role="status" className="fixed inset-x-0 bottom-4 z-[9999] flex justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white px-4 py-3 shadow-xl text-sm text-stone-700">
+            <CheckCircle2 className="w-4 h-4 text-green-700" />
+            <span>Antrean <b className="text-stone-900">#{baruSelesai.nomor_antrean}</b> pindah ke Selesai.</span>
+            {isAdmin
+              ? <button type="button" onClick={() => kembalikan(baruSelesai)} className="ui-btn-sm"><RotateCcw className="w-3.5 h-3.5" /> Belum tercetak, kembalikan</button>
+              : <span className="text-stone-500">Belum tercetak? Pakai Cetak Ulang di tab Selesai.</span>}
+          </div>
+        </div>, document.body
+      )}
       {sunting && (
         <SuntingAntrean
           baris={sunting}
@@ -413,7 +488,7 @@ export default function AntreanCetakPage() {
                           <td className="ui-td">
                             <div className="flex items-center justify-end gap-1 flex-wrap">
                               {(row.status === 'ANTRI' || row.status === 'PROSES') && !tanpaFoto && (
-                                <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action">
+                                <button onClick={() => bukaDanCetak(row)} onPointerEnter={() => siapkanSaatDisentuh(row)} disabled={!bisaAksi} className="ui-action">
                                   {sibuk === row.id ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />} Cetak
                                 </button>
                               )}
@@ -425,7 +500,7 @@ export default function AntreanCetakPage() {
                               )}
                               {(row.status === 'SELESAI' || row.status === 'BATAL') && (
                                 <>
-                                  {!tanpaFoto && <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>}
+                                  {!tanpaFoto && <button onClick={() => bukaDanCetak(row)} onPointerEnter={() => siapkanSaatDisentuh(row)} disabled={!bisaAksi} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>}
                                   {isAdmin && row.status === 'SELESAI' && <button onClick={() => setSunting(row)} disabled={!bisaAksi} className="ui-action"><Edit className="w-3.5 h-3.5" /> Edit</button>}
                                   {isAdmin && <button onClick={() => setModal({ isOpen: true, type: 'confirm_hapus', title: 'Yakin Ingin Menghapus?', message: `Antrean #${row.nomor_antrean} beserta ${jumlahFoto} foto akan dihapus permanen.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>}
                                 </>

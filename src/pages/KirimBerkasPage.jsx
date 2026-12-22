@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle, Crop, ArrowUpDown } from 'lucide-react';
+import { Send, ImagePlus, RotateCcw, RotateCw, Trash2, RefreshCw, CheckCircle2, AlertCircle, Crop, ArrowUpDown, MapPin } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { ambilAkunAktif } from '../lib/auth';
+import { posAkun, labelPos } from '../lib/pos';
 import { kompresFoto } from '../lib/kompres';
 import { unggahBerkas } from '../lib/berkas';
 import { LAYOUT_KTP } from '../lib/tataLetak';
@@ -34,6 +36,9 @@ export default function KirimBerkasPage() {
   const inputFile = useRef(null);
   // Akun Marketing/CS dipakai bersama, jadi nama pengirim DIKETIK dan diingat di perangkat ini.
   // ADMIN: terisi otomatis dengan nama akunnya.
+  // Akun yang sedang login: menentukan antrean masuk tab Induk / POS Buol / POS Lakea (diputuskan database)
+  const [akun, setAkun] = useState(null);
+  useEffect(() => { ambilAkunAktif().then(setAkun); }, []);
   // MARKETING / CS: menentukan label MKT / CS di Antrean Cetak (seperti GAS). Diingat di perangkat ini.
   const [bagian, setBagian] = useState(() => {
     try { const b = localStorage.getItem('printBagianPengirim'); return b === 'MARKETING' || b === 'CS' ? b : ''; } catch { return ''; }
@@ -185,6 +190,10 @@ export default function KirimBerkasPage() {
       const { data: sesi } = await supabase.auth.getSession();
       const userId = sesi?.session?.user?.id;
       if (!userId) throw new Error('Sesi login berakhir. Silakan login kembali.');
+      if (akun && akun.id !== userId) {
+        setAkun(await ambilAkunAktif());
+        throw new Error('Akun yang login di browser ini sudah berganti. Periksa tulisan "Dikirim sebagai", lalu kirim lagi.');
+      }
 
       const { data: antrean, error: errAntrean } = await supabase.from('antrean_cetak').insert([{
         user_id: userId,
@@ -198,7 +207,7 @@ export default function KirimBerkasPage() {
         catatan: catatan.trim() || null,
         // Hanya dikirim untuk jenis berformulir — jenis lain tidak bergantung pada kolom ini
         ...(kolomForm.length > 0 ? { data_form: bersihkanForm(dipilih.kode_layout, dataForm) } : {}),
-      }]).select('id, nomor_antrean').single();
+      }]).select('id, nomor_antrean, pos').single();
       if (errAntrean) throw errAntrean;
       antreanId = antrean.id;
 
@@ -230,7 +239,7 @@ export default function KirimBerkasPage() {
       try { localStorage.setItem('printNamaPengirim', namaBersih); localStorage.setItem('printBagianPengirim', bagian); } catch { /* mode privat: tidak diingat */ }
       setNamaPengirim(namaBersih);
       reset();
-      setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean!', message: `Nomor antrean ${antrean.nomor_antrean}. Berkas akan dicetak sesuai urutan masuk.` });
+      setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean!', message: `Nomor antrean ${antrean.nomor_antrean}, masuk antrean ${labelPos(antrean.pos)}. Berkas akan dicetak sesuai urutan masuk.` });
     } catch (err) {
       if (antreanId && terunggah.length === 0) {
         await supabase.from('antrean_cetak').update({ status: 'BATAL' }).eq('id', antreanId);
@@ -287,6 +296,15 @@ export default function KirimBerkasPage() {
 
         <div className="ui-card overflow-hidden">
           <div className="p-5 md:p-7 space-y-6">
+            {akun && (
+              <div id="dikirim-sebagai" className="ui-panel flex items-start gap-3 px-4 py-3">
+                <MapPin className="w-5 h-5 mt-0.5 flex-shrink-0 text-stone-500" />
+                <div className="min-w-0">
+                  <p className="text-sm text-stone-600">Dikirim sebagai: <b className="text-base text-stone-900">{labelPos(posAkun(akun))}</b></p>
+                  <p className="text-xs text-stone-500 break-words">Akun {akun.email}.{posAkun(akun) === 'INDUK' && ' Dari POS Buol atau POS Lakea? Keluar, lalu login dengan akun pos Anda.'}</p>
+                </div>
+              </div>
+            )}
             <div>
               <span className="ui-label" id="label-bagian">Bagian *</span>
               <div className="grid grid-cols-2 gap-2 mb-4" role="radiogroup" aria-labelledby="label-bagian">

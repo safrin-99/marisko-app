@@ -64,8 +64,22 @@ export default function AntreanCetakPage() {
     urutNaik: tabAktif.terlamaDulu,
     saring: (q) => q.in('status', tabAktif.status),
     kunciSaring: tab,
+    // Tab lain dimuat di latar, jadi pindah tab tidak menampilkan "Memuat data..."
+    praMuat: TAB.filter((t) => t.id !== tab).map((t) => ({ kunciSaring: t.id, urutNaik: t.terlamaDulu, saring: (q) => q.in('status', t.status) })),
   });
-  const { segarkan } = riwayat;
+  const { segarkan, ubahSimpanan } = riwayat;
+
+  // Baris langsung pindah tab di layar (tanpa menunggu server), lalu server menyusul diam-diam.
+  // statusBaru = null: baris dihapus.
+  const pindahkanBaris = (baris, statusBaru, tambahan = {}) => ubahSimpanan((isi, { kunciSaring, cari, dari, sampai, halaman }) => {
+    const ada = isi.rows.some((r) => r.id === baris.id);
+    const rows = isi.rows.filter((r) => r.id !== baris.id);
+    const total = isi.total - (ada ? 1 : 0);
+    const tujuan = TAB.find((t) => t.id === kunciSaring);
+    if (!tujuan?.status.includes(statusBaru) || cari || dari || sampai || halaman > 0) return { rows, total };
+    const arah = tujuan.terlamaDulu ? 1 : -1;
+    return { rows: [...rows, { ...baris, ...tambahan, status: statusBaru }].sort((a, b) => arah * (a.nomor_antrean - b.nomor_antrean)), total: total + 1 };
+  });
 
   // Cepat seperti GAS: foto antrean aktif diunduh di LATAR begitu daftar tampil, dan data kategori disimpan sekali.
   // Saat "Cetak" diklik, foto biasanya sudah ada di memori sehingga PDF langsung disusun (±0,1 detik)
@@ -104,8 +118,10 @@ export default function AntreanCetakPage() {
       ambilFoto(b.storage_path).catch(() => {});
     }));
     // Foto antrean yang sudah tidak tampil dilepas dari memori
+    // (tidak saat mencari: daftar hanya menyempit sementara, fotonya masih akan dipakai)
+    if (riwayat.adaFilter) return;
     for (const key of simpananFoto.current.keys()) if (!dipakai.has(key)) simpananFoto.current.delete(key);
-  }, [riwayat.rows, riwayat.isLoading, isAdmin, tab, ambilFoto]);
+  }, [riwayat.rows, riwayat.isLoading, riwayat.adaFilter, isAdmin, tab, ambilFoto]);
 
   // Antrean baru/berubah muncul tanpa refresh manual (realtime). Tanpa timer berkala: perubahan yang
   // mungkin terlewat saat realtime putus diambil ulang ketika layar dibuka lagi, internet tersambung lagi,
@@ -138,6 +154,18 @@ export default function AntreanCetakPage() {
     const { data, error } = await supabase.from('antrean_cetak').update({ status: statusBaru, ...tambahan }).eq('id', baris.id).select('id');
     if (error || !data || data.length === 0) throw new Error('Status belum berhasil diubah. Periksa koneksi internet lalu coba lagi.');
   };
+  // Pindah tab di layar dulu, baru simpan ke server. Bila gagal, daftar asli dikembalikan.
+  const gantiStatus = async (baris, statusBaru, tambahan = {}) => {
+    pindahkanBaris(baris, statusBaru, tambahan);
+    try {
+      await ubahStatus(baris, statusBaru, tambahan);
+    } catch (err) {
+      pindahkanBaris(baris, baris.status);
+      throw err;
+    } finally {
+      segarkan();
+    }
+  };
 
   // Buka & Cetak: foto (biasanya sudah di memori) → susun PDF sesuai tata letak kategorinya → jendela cetak
   // browser LANGSUNG muncul (tanpa tab baru), seperti aplikasi GAS. Cadangan: buka di tab / unduh PDF.
@@ -159,9 +187,8 @@ export default function AntreanCetakPage() {
       // Cetak Ulang dari tab Selesai/Dibatalkan tidak mengubah status.
       if (baris.status === 'ANTRI' || baris.status === 'PROSES') {
         const { data: sesi } = await supabase.auth.getSession();
-        await ubahStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
+        await gantiStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
       }
-      segarkan();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Membuka Berkas', message: err?.message || 'Berkas belum bisa dibuka. Periksa koneksi internet lalu coba lagi.', actionData: null });
     }
@@ -170,7 +197,7 @@ export default function AntreanCetakPage() {
 
   const tandaiSelesai = async (baris) => {
     setSibuk(baris.id);
-    try { await ubahStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString() }); segarkan(); }
+    try { await gantiStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString() }); }
     catch (err) { setModal({ isOpen: true, type: 'error', title: 'Gagal', message: err.message, actionData: null }); }
     setSibuk(null);
   };
@@ -178,7 +205,7 @@ export default function AntreanCetakPage() {
   const batalkan = async (baris) => {
     tutupModal();
     setSibuk(baris.id);
-    try { await ubahStatus(baris, 'BATAL'); segarkan(); }
+    try { await gantiStatus(baris, 'BATAL'); }
     catch (err) { setModal({ isOpen: true, type: 'error', title: 'Gagal', message: err.message, actionData: null }); }
     setSibuk(null);
   };
@@ -206,10 +233,12 @@ export default function AntreanCetakPage() {
       await Promise.all((baris.antrean_files || []).map((b) => hapusBerkas(b.storage_path)));
       const { data, error } = await supabase.from('antrean_cetak').delete().eq('id', baris.id).select('id');
       if (error || !data || data.length === 0) throw new Error('Antrean belum terhapus. Periksa koneksi internet lalu coba lagi.');
-      riwayat.setelahHapus(true);
+      pindahkanBaris(baris, null);
+      if (riwayat.rows.length === 1 && riwayat.halaman > 0) riwayat.setHalaman((h) => h - 1);
+      else segarkan();
       setModal({ isOpen: true, type: 'success', title: 'Terhapus!', message: 'Antrean dan foto-fotonya telah dihapus.', actionData: null });
     } catch (err) {
-      riwayat.setelahHapus(false);
+      segarkan();
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: err.message || 'Belum terhapus.', actionData: null });
     }
     setSibuk(null);
@@ -287,8 +316,8 @@ export default function AntreanCetakPage() {
                   <RotateCcw className="w-3.5 h-3.5" /> Mulai Ulang Nomor
                 </button>
               )}
-              <button onClick={riwayat.segarkan} className={`ui-btn-sm w-full sm:w-auto ${isAdmin ? '' : 'sm:ml-auto'}`}>
-                <RefreshCw className={`w-3.5 h-3.5 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
+              <button onClick={riwayat.segarkanTombol} className={`ui-btn-sm w-full sm:w-auto ${isAdmin ? '' : 'sm:ml-auto'}`}>
+                <RefreshCw className={`w-3.5 h-3.5 ${riwayat.sedangSegarkan ? 'animate-spin' : ''}`} /> Refresh
               </button>
             </div>
           </div>
@@ -304,7 +333,7 @@ export default function AntreanCetakPage() {
                   {isAdmin && <th className="ui-th text-right">Aksi</th>}
                 </tr>
               </thead>
-              <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+              <tbody className="divide-y divide-stone-100">
                 {riwayat.isLoading && riwayat.rows.length === 0 ? (
                   <tr><td colSpan={isAdmin ? 5 : 4} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
                 ) : riwayat.gagal ? (

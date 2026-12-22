@@ -272,8 +272,8 @@ export default function BukuServisPage() {
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto">
-          <button onClick={riwayat.segarkan} className="ui-btn-sm flex-1 md:flex-none">
-            <RefreshCw className={`w-4 h-4 ${riwayat.isLoading ? 'animate-spin' : ''}`} /> Refresh
+          <button onClick={riwayat.segarkanTombol} className="ui-btn-sm flex-1 md:flex-none">
+            <RefreshCw className={`w-4 h-4 ${riwayat.sedangSegarkan ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 md:flex-none">
             {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor Excel
@@ -337,7 +337,7 @@ export default function BukuServisPage() {
               </tr>
             </thead>
             {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
-            <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+            <tbody className="divide-y divide-stone-100">
               {riwayat.isLoading && riwayat.rows.length === 0 ? (
                 <tr><td colSpan="4" className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
               ) : riwayat.gagal ? (

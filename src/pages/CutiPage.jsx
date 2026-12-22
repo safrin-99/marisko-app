@@ -586,7 +586,7 @@ export default function CutiPage() {
             <table className="ui-table whitespace-nowrap">
               <thead className="ui-thead"><tr><th className="ui-th">No. Registrasi</th><th className="ui-th">Nama & Jabatan</th><th className="ui-th">Jenis & Status</th><th className="ui-th">Tanggal Pelaksanaan</th><th className="ui-th text-right">Aksi</th></tr></thead>
               {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
-              <tbody className={`divide-y divide-stone-100 ${riwayat.isLoading && riwayat.rows.length > 0 ? 'opacity-60' : ''}`}>
+              <tbody className="divide-y divide-stone-100">
                 {riwayat.isLoading && riwayat.rows.length === 0 ? (<tr><td colSpan="5" className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>) : riwayat.gagal ? (
                   <tr><td colSpan="5" className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
                 ) : riwayat.rows.length === 0 ? (<tr><td colSpan="5" className="ui-empty">{riwayat.adaFilter ? 'Tidak ada data cuti/izin yang ditemukan.' : 'Belum ada data pengajuan cuti/izin.'}</td></tr>) : (

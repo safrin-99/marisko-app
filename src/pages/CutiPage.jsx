@@ -40,7 +40,7 @@ export default function CutiPage() {
   const permintaanRekap = useRef(0);
 
   // SAKTI: Riwayat per halaman (50 baris) dengan pencarian di server, lihat lib/riwayat.js
-  const riwayat = useRiwayatHalaman({ tabel: 'cuti_history', kolomCari: ['noCuti', 'namaPegawai', 'jabatan'], kolomUrut: 'noCuti' });
+  const riwayat = useRiwayatHalaman({ tabel: 'cuti_history', kolomCari: ['noCuti', 'namaPegawai', 'jabatan'], kolomUrut: 'noCuti', muatSemua: true });
 
   // SAKTI: Rekap & Sisa Cuti dihitung dari SEMUA permohonan DISETUJUI pada rentang tanggal, bukan hanya 100 baris terakhir
   const muatRekap = async () => {
@@ -226,7 +226,7 @@ export default function CutiPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya sebelum bilang "Terhapus"
     const { data: deleted, error } = await supabase.from('cuti_history').delete().eq('noCuti', id).select();
-    riwayat.setelahHapus(!error && deleted?.length > 0);
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
     muatRekap();
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Permohonan Cuti No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });

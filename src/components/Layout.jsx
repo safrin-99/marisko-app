@@ -31,7 +31,7 @@ export default function Layout({ children }) {
     }, 180);
   };
 
-  // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); peran lain tidak melihat menu itu
+  // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); ADMIN & POS melihatnya di samping menu lain
   const adalahStafCetak = ['MARKETING', 'CS'].includes(userRole);
 
   let menuSections = adalahStafCetak ? [
@@ -77,6 +77,13 @@ export default function Layout({ children }) {
           { path: '/penjualan/input-spa', icon: SquarePen, label: 'Input SPA' },
           { path: '/penjualan/data-spa', icon: FolderOpen, label: 'Data SPA' }
         ]
+      },
+      {
+        title: "Print Station",
+        items: [
+          { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
+          { path: '/print/antrean', icon: ListChecks, label: 'Antrean Cetak' }
+        ]
       }
     );
   }
@@ -84,13 +91,6 @@ export default function Layout({ children }) {
   // SAKTI: Logo & TTD hanya boleh diubah ADMIN (database juga menolak peran lain)
   if (userRole === 'ADMIN') {
     menuSections.push(
-      {
-        title: "Print Station",
-        items: [
-          { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
-          { path: '/print/antrean', icon: ListChecks, label: 'Antrean Cetak' }
-        ]
-      },
       {
         title: "Sistem",
         items: [

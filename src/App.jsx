@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import { supabase } from './lib/supabase';
@@ -48,6 +48,7 @@ const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
   const [status, setStatus] = useState('checking'); // checking | ok | denied
+  const idAkun = useRef(null); // akun yang menu & halamannya sedang ditampilkan di tab ini
 
   useEffect(() => {
     let active = true;
@@ -64,6 +65,7 @@ const ProtectedRoute = ({ children }) => {
       const profile = await loadProfile(session.user.id);
       if (!active) return;
       if (profile) {
+        idAkun.current = session.user.id;
         setStatus('ok');
         return;
       }
@@ -84,7 +86,11 @@ const ProtectedRoute = ({ children }) => {
       if (event === 'SIGNED_OUT' || !session) {
         clearLocalLogin();
         setStatus('denied');
+        return;
       }
+      // SAKTI: satu browser hanya menyimpan satu login. Bila akun lain login di tab lain, tab ini masih menampilkan
+      // menu akun lama padahal datanya sudah tersimpan atas nama akun baru: muat ulang agar keduanya sama.
+      if (idAkun.current && session.user.id !== idAkun.current) window.location.reload();
     });
 
     return () => {

@@ -5,6 +5,8 @@ export const DAFTAR_POS = [
   { id: 'POS LAKEA', label: 'POS Lakea' },
 ];
 
+export const labelPos = (id) => DAFTAR_POS.find((p) => p.id === id)?.label || 'Induk';
+
 // POS Buol & POS Lakea memakai role yang sama; dibedakan dari email/nama akun.
 // HARUS sama dengan fungsi private.app_pos() di supabase/15_print_station_pos.sql
 export const posAkun = ({ role, email = '', nama = '' }) => {

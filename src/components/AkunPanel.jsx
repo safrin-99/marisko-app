@@ -7,7 +7,7 @@ import { posAkun } from '../lib/pos';
 // Nilai role di database: ADMIN / POS BUOL / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
   { value: 'ADMIN', label: 'ADMIN (Induk)', ket: 'Semua menu, termasuk Pengaturan.' },
-  { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Pengaturan dan Cuti & Izin. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
+  { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Modul Penjualan, Cuti & Izin, dan Pengaturan. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
   { value: 'MARKETING', label: 'MARKETING', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
   { value: 'CS', label: 'CS', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
@@ -213,7 +213,7 @@ export default function AkunPanel() {
                   {form.id !== null && form.id === idSaya
                     ? 'Role akun sendiri tidak bisa diubah, agar selalu ada ADMIN.'
                     : form.role === 'POS BUOL'
-                      ? <>Semua menu kecuali Pengaturan dan Cuti &amp; Izin. Masuk sebagai <b className="text-stone-900">{posAkun(form)}</b> (POS Lakea bila nama/email memuat kata LAKEA).</>
+                      ? <>Semua menu kecuali Modul Penjualan, Cuti &amp; Izin, dan Pengaturan. Masuk sebagai <b className="text-stone-900">{posAkun(form)}</b> (POS Lakea bila nama/email memuat kata LAKEA).</>
                       : DAFTAR_PERAN.find((p) => p.value === form.role)?.ket}
                 </p>
               </div>

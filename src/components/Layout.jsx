@@ -71,13 +71,14 @@ export default function Layout({ children }) {
           { path: '/nota', icon: ScrollText, label: 'Nota & Laporan' }
         ]
       },
-      {
+      // SAKTI: Modul Penjualan hanya untuk ADMIN Induk (POS tidak; database juga menolak)
+      ...(userRole === 'ADMIN' ? [{
         title: "Modul Penjualan",
         items: [
           { path: '/penjualan/input-spa', icon: SquarePen, label: 'Input SPA' },
           { path: '/penjualan/data-spa', icon: FolderOpen, label: 'Data SPA' }
         ]
-      },
+      }] : []),
       {
         title: "Print Station",
         items: [

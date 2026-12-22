@@ -41,6 +41,8 @@ export function saringLokal(baris, { kolomCari = [], kunci = '', kolomTanggal = 
 }
 
 const TAMPILAN_KOSONG = { rows: [], total: 0, halaman: 0 };
+const SEMUA_MAKS = 5000; // tabel lebih besar dari ini tetap dicari di server
+const UMUR_SEMUA_MS = 60000; // data lebih lama dari ini diperbarui diam-diam saat mencari
 const SIMPANAN_MAKS = 40; // jumlah tampilan (tab / kata kunci / halaman) yang diingat
 const buatKunci = (kunciSaring, cari, dari, sampai, halaman) => JSON.stringify([kunciSaring, cari, dari, sampai, halaman]);
 const uraikanKunci = (kunci) => { const [kunciSaring, cari, dari, sampai, halaman] = JSON.parse(kunci); return { kunciSaring, cari, dari, sampai, halaman }; };
@@ -60,9 +62,12 @@ const simpanHasil = (lama, kunci, isi) => {
 //   nomor          : { kolom, saring?, pakai(rows) } untuk usulan nomor otomatis dari 10 data terakhir (bukan dari halaman yang tampil)
 //   pilih          : kolom yang diambil (bawaan '*'; boleh memuat tabel terkait, mis. '*, antrean_files(id)')
 //   kolomWaktu     : kolom pengurut utama (bawaan created_at); urutNaik = true untuk yang TERLAMA dulu (mis. antrean FIFO)
+//   muatSemua      : true = seluruh daftar dimuat sekali di latar; pencarian, filter tanggal, dan pindah halaman lalu
+//                    berjalan di browser tanpa menunggu internet (untuk tabel sampai SEMUA_MAKS baris)
 //   praMuat        : [{ kunciSaring, saring, urutNaik }] tab lain yang dimuat lebih dulu di latar agar tampil seketika saat dibuka
-export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUrut, saring = (q) => q, kunciSaring = '', nomor = null, pilih = '*', kolomWaktu = 'created_at', urutNaik = false, praMuat = [] }) {
+export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUrut, saring = (q) => q, kunciSaring = '', nomor = null, pilih = '*', kolomWaktu = 'created_at', urutNaik = false, praMuat = [], muatSemua = false }) {
   const [simpanan, setSimpanan] = useState({}); // kunci tampilan -> { rows, total }
+  const [semua, setSemua] = useState({}); // kunciSaring -> { rows, waktu } seluruh daftar (bila muatSemua)
   const [kunciTerakhir, setKunciTerakhir] = useState(''); // hasil server terakhir yang masuk
   const [halaman, setHalaman] = useState(0); // halaman yang diminta
   const [gagal, setGagal] = useState(false);
@@ -89,6 +94,11 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
   const cari = searchTerm.trim();
   const kunciTampil = buatKunci(kunciSaring, cari, startDate, endDate, halaman);
   const tampil = useMemo(() => {
+    if (semua[kunciSaring]) {
+      const cocok = saringLokal(semua[kunciSaring].rows, { kolomCari, kunci: cari, kolomTanggal, dari: startDate, sampai: endDate });
+      const hal = Math.min(halaman, Math.max(0, Math.ceil(cocok.length / PER_HALAMAN) - 1)); // data berkurang: halaman terakhir yang ada
+      return { rows: cocok.slice(hal * PER_HALAMAN, (hal + 1) * PER_HALAMAN), total: cocok.length, halaman: hal, pasti: true };
+    }
     const hasil = simpanan[kunciTampil];
     if (hasil) return { ...hasil, halaman, pasti: true };
     const sejenis = Object.entries(simpanan).map(([k, isi]) => ({ ...uraikanKunci(k), ...isi })).filter((s) => s.kunciSaring === kunciSaring);
@@ -108,18 +118,38 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     const lengkap = sejenis.some((s) => !s.cari && !s.dari && !s.sampai && s.halaman === 0 && s.total <= s.rows.length);
     return { rows: cocok.slice(0, PER_HALAMAN), total: cocok.length, halaman: 0, pasti: lengkap };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- kolomCari dkk. tetap selama halaman terbuka (literal baru tiap render)
-  }, [simpanan, kunciTampil, kunciTerakhir, urutNaik]);
+  }, [simpanan, semua, kunciTampil, kunciTerakhir, urutNaik]);
   const { rows, total, halaman: halamanTampil } = gagal ? TAMPILAN_KOSONG : tampil;
   // "Memuat data..." hanya bila benar-benar belum ada yang bisa ditampilkan
   const isLoading = !tampil.pasti && !gagal && rows.length === 0;
 
   // Simpan nilai terkini agar fungsi di bawah selalu memakai filter yang berlaku, juga saat dipanggil dari pemanggil lama (mis. langganan realtime)
   useEffect(() => {
-    terbaru.current = { tabel, kolomCari, kolomTanggal, kolomUrut, saring, kunciSaring, nomor, pilih, kolomWaktu, urutNaik, halaman, cariAktif, searchTerm, startDate, endDate, jumlahBaris: rows.length, praMuat, simpanan };
+    terbaru.current = { tabel, kolomCari, kolomTanggal, kolomUrut, saring, kunciSaring, nomor, pilih, kolomWaktu, urutNaik, halaman, cariAktif, searchTerm, startDate, endDate, jumlahBaris: rows.length, total, praMuat, simpanan, muatSemua, semua };
   });
+
+  // Seluruh daftar satu kunciSaring, dengan urutan yang sama seperti server
+  const permintaanSemua = useRef({});
+  const muatSeluruh = useCallback(async () => {
+    const p = terbaru.current;
+    const ke = (permintaanSemua.current[p.kunciSaring] || 0) + 1;
+    permintaanSemua.current[p.kunciSaring] = ke;
+    try {
+      const baris = await ambilSemuaBaris(() => p.saring(supabase.from(p.tabel).select(p.pilih))
+        .order(p.kolomWaktu, { ascending: p.urutNaik })
+        .order(p.kolomUrut, { ascending: p.urutNaik }));
+      if (permintaanSemua.current[p.kunciSaring] !== ke) return true;
+      setSemua((lama) => ({ ...lama, [p.kunciSaring]: { rows: baris, waktu: Date.now() } }));
+      setGagal(false);
+      return true;
+    } catch {
+      return false; // pencarian tetap berjalan lewat server / data yang sudah ada
+    }
+  }, []);
 
   const muat = useCallback(async () => {
     const p = terbaru.current;
+    if (p.semua[p.kunciSaring]) return muatSeluruh();
     const ke = ++permintaan.current;
     const kunci = buatKunci(p.kunciSaring, p.cariAktif, p.startDate, p.endDate, p.halaman);
     const query = terapkanFilter(
@@ -144,8 +174,9 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     setGagal(false);
     setSimpanan((lama) => simpanHasil(lama, kunci, { rows: data || [], total: count || 0 }));
     setKunciTerakhir(kunci);
+    if (p.muatSemua && (count || 0) <= SEMUA_MAKS && !terbaru.current.semua[p.kunciSaring]) muatSeluruh();
     return true;
-  }, []);
+  }, [muatSeluruh]);
 
   // Tab lain dimuat sekali di latar setelah tab ini tampil
   const sudahPraMuat = useRef(new Set());
@@ -179,6 +210,7 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     const p = terbaru.current;
     const kunci = buatKunci(p.kunciSaring, p.cariAktif, p.startDate, p.endDate, p.halaman);
     setSimpanan((lama) => (lama[kunci] ? { [kunci]: lama[kunci] } : {}));
+    setSemua((lama) => (lama[p.kunciSaring] ? { [p.kunciSaring]: lama[p.kunciSaring] } : {}));
   }, []);
 
   // Usulan nomor otomatis memakai 10 data terakhir, bukan baris pada halaman yang sedang dilihat
@@ -211,6 +243,14 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
   }, [searchTerm]);
 
   useEffect(() => {
+    // Seluruh daftar sudah ada di browser: tidak perlu bertanya ke server, kecuali datanya sudah lama atau tidak ada
+    // yang cocok (mungkin baru saja diinput dari komputer lain)
+    const p = terbaru.current;
+    const s = p.semua[p.kunciSaring];
+    if (s) {
+      const umur = Date.now() - s.waktu;
+      if (umur < UMUR_SEMUA_MS && !(p.total === 0 && umur > 3000)) return;
+    }
     muat();
   }, [muat, halaman, cariAktif, startDate, endDate, kunciSaring]);
 
@@ -222,16 +262,21 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
   const setelahSimpanBaru = useCallback(() => {
     lupakanLainnya();
     muatNomor();
-    if (terbaru.current.halaman > 0) setHalaman(0);
-    else muat();
+    const p = terbaru.current;
+    const pindah = p.halaman > 0;
+    if (pindah) setHalaman(0);
+    if (!pindah || p.semua[p.kunciSaring]) muat(); // tanpa daftar lengkap, pindah halaman sudah memuat ulang sendiri
   }, [muat, muatNomor, lupakanLainnya]);
 
-  // Setelah menghapus: bila yang terhapus satu-satunya baris di halaman ini, mundur satu halaman
-  const setelahHapus = useCallback((berhasil) => {
+  // Setelah menghapus `baris`: langsung hilang dari layar. Bila itu satu-satunya baris di halaman ini, mundur satu halaman
+  const setelahHapus = useCallback((berhasil, baris) => {
     lupakanLainnya();
     muatNomor();
     const p = terbaru.current;
-    if (berhasil && p.jumlahBaris === 1 && p.halaman > 0) setHalaman((h) => h - 1);
+    if (p.semua[p.kunciSaring]) {
+      if (berhasil && baris) setSemua((lama) => ({ ...lama, [p.kunciSaring]: { ...lama[p.kunciSaring], rows: lama[p.kunciSaring].rows.filter((r) => r[p.kolomUrut] !== baris[p.kolomUrut]) } }));
+      muat();
+    } else if (berhasil && p.jumlahBaris === 1 && p.halaman > 0) setHalaman((h) => h - 1);
     else muat();
   }, [muat, muatNomor, lupakanLainnya]);
 
@@ -253,7 +298,7 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
 
   const ubahPencarian = (nilai) => { setSearchTerm(nilai); setHalaman(0); };
   // Kata kunci yang masih menunggu jeda ketik langsung diberlakukan, supaya klik halaman tidak terbuang
-  const pindahHalaman = (nilai) => { setCariAktif(searchTerm.trim()); setHalaman(nilai); };
+  const pindahHalaman = (nilai) => { setCariAktif(searchTerm.trim()); setHalaman(typeof nilai === 'function' ? nilai(halamanTampil) : nilai); };
   const ubahTanggalMulai = (nilai) => { setStartDate(nilai); setHalaman(0); };
   const ubahTanggalSampai = (nilai) => { setEndDate(nilai); setHalaman(0); };
   const resetFilter = () => { setSearchTerm(''); setCariAktif(''); setStartDate(''); setEndDate(''); setHalaman(0); };
@@ -267,6 +312,6 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
     searchTerm, setSearchTerm: ubahPencarian, startDate, setStartDate: ubahTanggalMulai, endDate, setEndDate: ubahTanggalSampai,
     adaFilter: Boolean(searchTerm || startDate || endDate), resetFilter,
     segarkan, segarkanTombol, ubahSimpanan, setelahSimpanBaru, setelahHapus, unduhSemua, sedangUnduh, nomorTerakhir,
-    dari, sampai, adaSebelumnya: halaman > 0, adaBerikutnya: sampai < total,
+    dari, sampai, adaSebelumnya: halamanTampil > 0, adaBerikutnya: sampai < total,
   };
 }

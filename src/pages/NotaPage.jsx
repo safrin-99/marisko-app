@@ -21,9 +21,9 @@ export default function NotaPage() {
   const [noInvoice, setNoInvoice] = useState('');
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir di kategori yang sama (Pemasukan / Pengeluaran)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
-  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal di server, lihat lib/riwayat.js
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal seketika (seluruh daftar dimuat di latar), lihat lib/riwayat.js
   const riwayat = useRiwayatHalaman({
-    tabel: 'nota_history', kolomCari: ['no_invoice', 'penerima', 'kasir'], kolomTanggal: 'tanggal', kolomUrut: 'id',
+    tabel: 'nota_history', kolomCari: ['no_invoice', 'penerima', 'kasir'], kolomTanggal: 'tanggal', kolomUrut: 'id', muatSemua: true,
     saring: (q) => q.eq('kategori', kategoriNota), kunciSaring: kategoriNota,
     nomor: { kolom: 'no_invoice', saring: (q) => q.eq('kategori', kategoriNota), pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.no_invoice)) },
   });
@@ -175,7 +175,7 @@ export default function NotaPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya sebelum bilang "Terhapus"
     const { data: deleted, error } = await supabase.from('nota_history').delete().eq('id', id).select();
-    riwayat.setelahHapus(!error && deleted?.length > 0);
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: 'Nota belum terhapus. Periksa koneksi internet lalu coba lagi.', actionData: null });
       return;

@@ -1,50 +1,28 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { ChevronDown, X, RefreshCw } from 'lucide-react';
-import { supabase } from '../lib/supabase';
-import { bersihkanKunci } from '../lib/riwayat';
+import { bersihkanKunci, useRiwayatHalaman } from '../lib/riwayat';
 
-// SAKTI: Pencari BASTK untuk mengisi "Diterima Dari" & "No. BASTK" di Kwitansi. Mencari di server
-// (maks 20 hasil) agar tidak mengunduh seluruh tabel BASTK yang bisa ribuan baris.
+// SAKTI: Pencari BASTK untuk mengisi "Diterima Dari" & "No. BASTK" di Kwitansi. Daftar BASTK (hanya nomor & nama)
+// dimuat sekali di latar, jadi hasil muncul seketika saat mengetik.
 //   terpilih : { noSurat, namaKonsumen } | null  -> untuk label tombol
 //   onPilih(bastk | null)                         -> dipanggil saat memilih / mengosongkan
 const BATAS = 20;
 
 export default function HelperBastk({ terpilih, onPilih }) {
   const [buka, setBuka] = useState(false);
-  const [ketik, setKetik] = useState('');
-  const [hasil, setHasil] = useState([]);
-  const [mencari, setMencari] = useState(false);
-  const [gagal, setGagal] = useState(false);
-  const permintaan = useRef(0);
+  const bastk = useRiwayatHalaman({ tabel: 'bastk_history', pilih: 'id, created_at, noSurat, namaKonsumen', kolomCari: ['noSurat', 'namaKonsumen'], kolomUrut: 'id', muatSemua: true });
+  const { searchTerm: ketik, setSearchTerm: setKetik, isLoading: mencari, gagal } = bastk;
+  const hasil = bastk.rows.slice(0, BATAS);
 
-  // Cari di server sesaat setelah berhenti mengetik; saat kotak baru dibuka tampilkan 20 BASTK terbaru
-  useEffect(() => {
-    if (!buka) return;
-    const t = setTimeout(async () => {
-      const ke = ++permintaan.current;
-      setMencari(true);
-      setGagal(false);
-      let query = supabase.from('bastk_history').select('noSurat, namaKonsumen').order('created_at', { ascending: false }).limit(BATAS);
-      const kunci = bersihkanKunci(ketik);
-      if (kunci) query = query.or(`noSurat.ilike.%${kunci}%,namaKonsumen.ilike.%${kunci}%`);
-      const { data, error } = await query;
-      if (ke !== permintaan.current) return; // ada ketikan yang lebih baru
-      if (error) { setGagal(true); setHasil([]); }
-      else setHasil(data || []);
-      setMencari(false);
-    }, 300);
-    return () => clearTimeout(t);
-  }, [ketik, buka]);
-
-  const pilih = (bastk) => {
-    onPilih(bastk);
+  const pilih = (dipilih) => {
+    onPilih(dipilih);
     setBuka(false);
     setKetik('');
   };
 
   return (
     <div className="relative w-full">
-      <div onClick={() => setBuka(!buka)} className="ui-input flex items-center justify-between cursor-pointer hover:border-stone-400">
+      <div onClick={() => { if (!buka) bastk.segarkan(); setBuka(!buka); }} className="ui-input flex items-center justify-between cursor-pointer hover:border-stone-400">
         <span className="truncate">{terpilih ? `${terpilih.namaKonsumen || ''} - ${terpilih.noSurat}` : '-- Cari BASTK --'}</span>
         <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform ${buka ? 'rotate-180' : ''}`} />
       </div>

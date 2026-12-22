@@ -19,9 +19,9 @@ export default function KwitansiIndentPage() {
   const [noInvoice, setNoInvoice] = useState(''); 
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir (mis. KWI-0718 -> KWI-0719)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
-  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal di server, lihat lib/riwayat.js
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal seketika (seluruh daftar dimuat di latar), lihat lib/riwayat.js
   const riwayat = useRiwayatHalaman({
-    tabel: 'kwitansi_indent_history', kolomCari: ['noInvoice', 'diterimaDari', 'jenisIndent'], kolomTanggal: 'tanggal', kolomUrut: 'noInvoice',
+    tabel: 'kwitansi_indent_history', kolomCari: ['noInvoice', 'diterimaDari', 'jenisIndent'], kolomTanggal: 'tanggal', kolomUrut: 'noInvoice', muatSemua: true,
     nomor: { kolom: 'noInvoice', pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.noInvoice)) },
   });
   const [tanggal, setTanggal] = useState('');
@@ -150,7 +150,7 @@ export default function KwitansiIndentPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya; beri tahu bila gagal
     const { data: deleted, error } = await supabase.from('kwitansi_indent_history').delete().eq('noInvoice', id).select();
-    riwayat.setelahHapus(!error && deleted?.length > 0);
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Invoice No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;

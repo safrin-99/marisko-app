@@ -10,6 +10,7 @@ export default function BukuServisPage() {
     kolomCari: ['noSurat', 'namaKonsumen'],
     kolomTanggal: 'tglSerah',
     kolomUrut: 'id',
+    muatSemua: true,
   });
 
   const handlePrint = (data) => {

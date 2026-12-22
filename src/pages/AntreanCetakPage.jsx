@@ -277,6 +277,14 @@ export default function AntreanCetakPage() {
   const bukaDanCetak = async (baris) => {
     if (sedangCetak.current) return;
     sedangCetak.current = true;
+    let terkunci = true;
+    // Hanya membuka kunci miliknya sendiri: cetakan berikutnya boleh dimulai saat status cetakan ini masih disimpan
+    const bukaKunci = () => {
+      if (!terkunci) return;
+      terkunci = false;
+      sedangCetak.current = false;
+      setMencetak(null);
+    };
     setMencetak(baris);
     setBaruSelesai(null);
     try {
@@ -288,6 +296,7 @@ export default function AntreanCetakPage() {
       if (hasil === 'gagal') bukaPdfCadangan(siap.blob, `antrean-${baris.nomor_antrean}.pdf`);
       const perluSelesai = baris.status === 'ANTRI' || baris.status === 'PROSES';
       if (hasil === 'ditutup') {
+        bukaKunci(); // sekarang juga, jangan menunggu server menyimpan statusnya
         if (perluSelesai) await tandaiTercetak(baris, lamaTerbuka);
       } else {
         // Jendela cetak tidak terdeteksi (atau PDF dibuka di tab): jangan menebak, tanyakan
@@ -296,8 +305,7 @@ export default function AntreanCetakPage() {
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Mencetak', message: err?.message || 'Berkas belum bisa dibuka. Periksa koneksi internet lalu coba lagi.', actionData: null });
     } finally {
-      sedangCetak.current = false;
-      setMencetak(null);
+      bukaKunci();
     }
   };
 

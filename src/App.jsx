@@ -143,7 +143,7 @@ const TanpaPosRoute = ({ children }) => {
   return children;
 };
 
-// SAKTI: Pengaturan (logo & TTD Kepala Cabang) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
+// SAKTI: Pengaturan (logo & TTD Kepala Cabang) dan Modul Penjualan (SPA) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
 const AdminRoute = ({ children }) => {
   if (peranSaatIni() !== 'ADMIN') {
     return <Navigate to="/dashboard" replace />;
@@ -232,9 +232,9 @@ export default function App() {
                 <Route path="/kwitansi-indent" element={<NonKaryawanRoute><KwitansiIndentPage /></NonKaryawanRoute>} />
                 <Route path="/nota" element={<NonKaryawanRoute><NotaPage /></NonKaryawanRoute>} />
 
-                {/* Modul Penjualan (SPA): akses sama dengan BASTK */}
-                <Route path="/penjualan/input-spa" element={<NonKaryawanRoute><InputSpaPage /></NonKaryawanRoute>} />
-                <Route path="/penjualan/data-spa" element={<NonKaryawanRoute><DataSpaPage /></NonKaryawanRoute>} />
+                {/* Modul Penjualan (SPA): hanya ADMIN Induk (database juga menolak POS, lihat SQL 16) */}
+                <Route path="/penjualan/input-spa" element={<AdminRoute><InputSpaPage /></AdminRoute>} />
+                <Route path="/penjualan/data-spa" element={<AdminRoute><DataSpaPage /></AdminRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

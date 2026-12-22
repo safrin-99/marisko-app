@@ -8,9 +8,11 @@ import { buatPdfCetak } from '../lib/cetakBerkas';
 import { cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import SuntingAntrean from '../components/SuntingAntrean';
+import { DAFTAR_POS } from '../lib/pos';
 
 // SAKTI: Print Station — daftar antrean cetak. ADMIN: buka & cetak, tandai selesai/batal. Marketing/CS: hanya melihat
-// status pengajuan miliknya sendiri (dibatasi aturan akses database). Antrean aktif diurut FIFO (yang masuk lebih dulu di atas).
+// status pengajuan miliknya sendiri. POS (Buol/Lakea): mengirim & mencetak antrean pos-nya sendiri. ADMIN memilih pos lewat
+// tab Induk / POS Buol / POS Lakea. Semua batas ini dijaga aturan akses database (SQL 15). Antrean aktif diurut FIFO (yang masuk lebih dulu di atas).
 const MODAL_TUTUP = { isOpen: false, type: '', title: '', message: '', actionData: null };
 const TAB = [
   { id: 'AKTIF', label: 'Antrean Aktif', status: ['ANTRI', 'PROSES'], terlamaDulu: true },
@@ -20,6 +22,10 @@ const TAB = [
 const BADGE = { ANTRI: 'ui-badge-warning', PROSES: 'ui-badge-neutral', SELESAI: 'ui-badge-success', BATAL: 'ui-badge-danger' };
 const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
 const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
+
+// Kunci & saringan satu tab. pos kosong = tanpa saringan pos (akun selain ADMIN sudah dibatasi database)
+const kunciTab = (pos, idTab) => `${pos}|${idTab}`;
+const saringTab = (pos, t) => (q) => (pos ? q.eq('pos', pos) : q).in('status', t.status);
 
 // Seperti GAS: antrean dikelompokkan per nama pengirim (Marketing/CS) agar tidak tercampur.
 // Urutan kelompok mengikuti kemunculan pertamanya di daftar, jadi tab Aktif tetap mendahulukan yang masuk paling awal.
@@ -47,7 +53,11 @@ const formatWaktu = (iso) => {
 };
 
 export default function AntreanCetakPage() {
-  const isAdmin = (localStorage.getItem('adminRole') || '').toUpperCase() === 'ADMIN';
+  const peran = (localStorage.getItem('adminRole') || '').toUpperCase();
+  const isAdmin = peran === 'ADMIN';
+  const bolehCetak = isAdmin || peran === 'POS BUOL';
+  const [pos, setPos] = useState('INDUK'); // hanya ADMIN yang memilih pos; akun lain dibatasi database
+  const [jumlahAktif, setJumlahAktif] = useState({}); // pos -> jumlah antrean yang belum dicetak
   const [tab, setTab] = useState('AKTIF');
   const tabAktif = TAB.find((t) => t.id === tab);
   const [modal, setModal] = useState(MODAL_TUTUP);
@@ -62,12 +72,25 @@ export default function AntreanCetakPage() {
     kolomWaktu: 'waktu_masuk',
     kolomUrut: 'nomor_antrean', // urutan masuk yang pasti (bigserial); uuid tidak berurutan
     urutNaik: tabAktif.terlamaDulu,
-    saring: (q) => q.in('status', tabAktif.status),
-    kunciSaring: tab,
+    saring: saringTab(isAdmin ? pos : '', tabAktif),
+    kunciSaring: kunciTab(isAdmin ? pos : '', tab),
     // Tab lain dimuat di latar, jadi pindah tab tidak menampilkan "Memuat data..."
-    praMuat: TAB.filter((t) => t.id !== tab).map((t) => ({ kunciSaring: t.id, urutNaik: t.terlamaDulu, saring: (q) => q.in('status', t.status) })),
+    praMuat: [
+      ...TAB.map((t) => [isAdmin ? pos : '', t]),
+      ...(isAdmin ? DAFTAR_POS.map((p) => [p.id, TAB[0]]) : []),
+    ].map(([p, t]) => ({ kunciSaring: kunciTab(p, t.id), urutNaik: t.terlamaDulu, saring: saringTab(p, t) })),
   });
-  const { segarkan, ubahSimpanan } = riwayat;
+  const { segarkan: segarkanDaftar, ubahSimpanan } = riwayat;
+
+  // Angka di tab pos: supaya antrean baru di pos lain tetap ketahuan walau tab-nya tidak sedang dibuka
+  const hitungAktif = useCallback(() => {
+    if (!isAdmin) return;
+    supabase.from('antrean_cetak').select('pos').in('status', TAB[0].status).then(({ data }) => {
+      if (data) setJumlahAktif(data.reduce((j, r) => ({ ...j, [r.pos]: (j[r.pos] || 0) + 1 }), {}));
+    });
+  }, [isAdmin]);
+  useEffect(() => { hitungAktif(); }, [hitungAktif]);
+  const segarkan = useCallback(() => { hitungAktif(); return segarkanDaftar(); }, [hitungAktif, segarkanDaftar]);
 
   // Baris langsung pindah tab di layar (tanpa menunggu server), lalu server menyusul diam-diam.
   // statusBaru = null: baris dihapus.
@@ -75,7 +98,9 @@ export default function AntreanCetakPage() {
     const ada = isi.rows.some((r) => r.id === baris.id);
     const rows = isi.rows.filter((r) => r.id !== baris.id);
     const total = isi.total - (ada ? 1 : 0);
-    const tujuan = TAB.find((t) => t.id === kunciSaring);
+    const [posTab, idTab] = kunciSaring.split('|');
+    const tujuan = TAB.find((t) => t.id === idTab);
+    if (posTab && posTab !== baris.pos) return { rows, total };
     if (!tujuan?.status.includes(statusBaru) || cari || dari || sampai || halaman > 0) return { rows, total };
     const arah = tujuan.terlamaDulu ? 1 : -1;
     return { rows: [...rows, { ...baris, ...tambahan, status: statusBaru }].sort((a, b) => arah * (a.nomor_antrean - b.nomor_antrean)), total: total + 1 };
@@ -103,12 +128,12 @@ export default function AntreanCetakPage() {
   };
 
   useEffect(() => {
-    if (!isAdmin) return;
+    if (!bolehCetak) return;
     supabase.from('kategori_cetak').select('*').then(({ data }) => (data || []).forEach((k) => simpananKategori.current.set(k.id, k)));
-  }, [isAdmin]);
+  }, [bolehCetak]);
 
   useEffect(() => {
-    if (!isAdmin || tab !== 'AKTIF') return;
+    if (!bolehCetak || tab !== 'AKTIF') return;
     // Sesaat setelah pindah tab, daftar masih berisi baris tab sebelumnya: tunggu sampai benar-benar antrean aktif
     if (riwayat.isLoading || riwayat.rows.length === 0) return;
     if (!riwayat.rows.every((r) => r.status === 'ANTRI' || r.status === 'PROSES')) return;
@@ -121,7 +146,7 @@ export default function AntreanCetakPage() {
     // (tidak saat mencari: daftar hanya menyempit sementara, fotonya masih akan dipakai)
     if (riwayat.adaFilter) return;
     for (const key of simpananFoto.current.keys()) if (!dipakai.has(key)) simpananFoto.current.delete(key);
-  }, [riwayat.rows, riwayat.isLoading, riwayat.adaFilter, isAdmin, tab, ambilFoto]);
+  }, [riwayat.rows, riwayat.isLoading, riwayat.adaFilter, bolehCetak, tab, ambilFoto]);
 
   // Antrean baru/berubah muncul tanpa refresh manual (realtime). Tanpa timer berkala: perubahan yang
   // mungkin terlewat saat realtime putus diambil ulang ketika layar dibuka lagi, internet tersambung lagi,
@@ -292,12 +317,21 @@ export default function AntreanCetakPage() {
       )}
       <div className="max-w-6xl mx-auto pb-12 space-y-6">
         <div>
-          <h2 className="ui-page-title"><ListChecks className="w-6 h-6 text-stone-500" /> {isAdmin ? 'Antrean Cetak' : 'Status Antrean'}</h2>
-          <p className="ui-page-subtitle">{isAdmin ? 'Berkas yang dikirim Marketing/CS, diurutkan dari yang masuk lebih dulu.' : 'Pantau status berkas yang sudah kamu kirim.'}</p>
+          <h2 className="ui-page-title"><ListChecks className="w-6 h-6 text-stone-500" /> {bolehCetak ? 'Antrean Cetak' : 'Status Antrean'}</h2>
+          <p className="ui-page-subtitle">{isAdmin ? 'Berkas dari Induk dan setiap POS, diurutkan dari yang masuk lebih dulu.' : bolehCetak ? 'Berkas yang dikirim dari pos ini, diurutkan dari yang masuk lebih dulu.' : 'Pantau status berkas yang sudah kamu kirim.'}</p>
         </div>
 
         <div className="ui-card overflow-hidden">
           <div className="border-b border-stone-200 px-5 py-3.5 flex flex-col gap-3">
+            {isAdmin && (
+              <div className="grid grid-cols-3 gap-2 max-w-md" role="group" aria-label="Pilih pos">
+                {DAFTAR_POS.map((p) => (
+                  <button key={p.id} type="button" onClick={() => setPos(p.id)} aria-pressed={pos === p.id} className={pos === p.id ? 'ui-choice-active' : 'ui-choice'}>
+                    {p.label}{jumlahAktif[p.id] > 0 && <span className="ui-badge-warning ml-1.5" title="Belum dicetak">{jumlahAktif[p.id]}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="grid grid-cols-3 gap-2 max-w-md">
               {TAB.map((t) => (
                 <button key={t.id} type="button" onClick={() => setTab(t.id)} className={tab === t.id ? 'ui-choice-active' : 'ui-choice'}>{t.label}</button>
@@ -316,7 +350,7 @@ export default function AntreanCetakPage() {
                   <RotateCcw className="w-3.5 h-3.5" /> Mulai Ulang Nomor
                 </button>
               )}
-              <button onClick={riwayat.segarkanTombol} className={`ui-btn-sm w-full sm:w-auto ${isAdmin ? '' : 'sm:ml-auto'}`}>
+              <button onClick={() => { hitungAktif(); riwayat.segarkanTombol(); }} className={`ui-btn-sm w-full sm:w-auto ${isAdmin ? '' : 'sm:ml-auto'}`}>
                 <RefreshCw className={`w-3.5 h-3.5 ${riwayat.sedangSegarkan ? 'animate-spin' : ''}`} /> Refresh
               </button>
             </div>
@@ -330,21 +364,21 @@ export default function AntreanCetakPage() {
                   <th className="ui-th">Pengirim & Waktu</th>
                   <th className="ui-th">Jenis Susunan</th>
                   <th className="ui-th">Status</th>
-                  {isAdmin && <th className="ui-th text-right">Aksi</th>}
+                  {bolehCetak && <th className="ui-th text-right">Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
                 {riwayat.isLoading && riwayat.rows.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 5 : 4} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
+                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
                 ) : riwayat.gagal ? (
-                  <tr><td colSpan={isAdmin ? 5 : 4} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
+                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
                 ) : riwayat.rows.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif. 🎉' : 'Belum ada data.'}</td></tr>
+                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif. 🎉' : 'Belum ada data.'}</td></tr>
                 ) : (
                   kelompokPengirim(riwayat.rows).map((g) => (
                     <React.Fragment key={g.nama}>
                     <tr className="bg-stone-100/70">
-                      <td colSpan={isAdmin ? 5 : 4} className="px-4 py-2">
+                      <td colSpan={bolehCetak ? 5 : 4} className="px-4 py-2">
                         <div className="flex items-center gap-2 flex-wrap">
                           {g.bagian && <span className={g.bagian === 'CS' ? 'inline-flex items-center px-1.5 py-0.5 rounded bg-blue-700 text-white text-[11px] font-bold tracking-[0.04em]' : 'inline-flex items-center px-1.5 py-0.5 rounded bg-stone-900 text-white text-[11px] font-bold tracking-[0.04em]'} title={g.bagian === 'CS' ? 'CS' : 'Marketing'}>{g.bagian === 'CS' ? 'CS' : 'MKT'}</span>}
                           <span className="text-sm font-bold text-stone-900 uppercase">{g.nama}</span>
@@ -357,7 +391,7 @@ export default function AntreanCetakPage() {
                     const jumlahFoto = (row.antrean_files || []).length;
                     // Cetak Brosur tidak membawa foto: ADMIN mencetak manual dari Excel lalu menekan Selesai
                     const tanpaFoto = jumlahFoto === 0;
-                    const bisaAksi = isAdmin && sibuk !== row.id;
+                    const bisaAksi = bolehCetak && sibuk !== row.id;
                     return (
                       <tr key={row.id} className="ui-tr">
                         <td className="ui-td ui-docno">#{row.nomor_antrean}</td>
@@ -375,7 +409,7 @@ export default function AntreanCetakPage() {
                           {row.catatan && <div className="text-xs text-stone-500 mt-0.5">{row.catatan}</div>}
                         </td>
                         <td className="ui-td"><span className={BADGE[row.status]}>{LABEL[row.status] || row.status}</span></td>
-                        {isAdmin && (
+                        {bolehCetak && (
                           <td className="ui-td">
                             <div className="flex items-center justify-end gap-1 flex-wrap">
                               {(row.status === 'ANTRI' || row.status === 'PROSES') && !tanpaFoto && (
@@ -386,14 +420,14 @@ export default function AntreanCetakPage() {
                               {(row.status === 'PROSES' || (row.status === 'ANTRI' && tanpaFoto)) && (
                                 <button onClick={() => tandaiSelesai(row)} disabled={!bisaAksi} className="ui-action"><CheckCircle2 className="w-3.5 h-3.5" /> Selesai</button>
                               )}
-                              {(row.status === 'ANTRI' || row.status === 'PROSES') && (
+                              {isAdmin && (row.status === 'ANTRI' || row.status === 'PROSES') && (
                                 <button onClick={() => setModal({ isOpen: true, type: 'confirm_batal', title: 'Batalkan Antrean?', message: `Antrean #${row.nomor_antrean} (${row.nama_pengirim_snapshot}) akan ditandai dibatalkan.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Ban className="w-3.5 h-3.5" /> Batal</button>
                               )}
                               {(row.status === 'SELESAI' || row.status === 'BATAL') && (
                                 <>
                                   {!tanpaFoto && <button onClick={() => bukaDanCetak(row)} disabled={!bisaAksi} className="ui-action"><Printer className="w-3.5 h-3.5" /> Cetak Ulang</button>}
-                                  {row.status === 'SELESAI' && <button onClick={() => setSunting(row)} disabled={!bisaAksi} className="ui-action"><Edit className="w-3.5 h-3.5" /> Edit</button>}
-                                  <button onClick={() => setModal({ isOpen: true, type: 'confirm_hapus', title: 'Yakin Ingin Menghapus?', message: `Antrean #${row.nomor_antrean} beserta ${jumlahFoto} foto akan dihapus permanen.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>
+                                  {isAdmin && row.status === 'SELESAI' && <button onClick={() => setSunting(row)} disabled={!bisaAksi} className="ui-action"><Edit className="w-3.5 h-3.5" /> Edit</button>}
+                                  {isAdmin && <button onClick={() => setModal({ isOpen: true, type: 'confirm_hapus', title: 'Yakin Ingin Menghapus?', message: `Antrean #${row.nomor_antrean} beserta ${jumlahFoto} foto akan dihapus permanen.`, actionData: row })} disabled={!bisaAksi} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>}
                                 </>
                               )}
                             </div>

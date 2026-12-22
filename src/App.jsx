@@ -125,9 +125,9 @@ const NonKaryawanRoute = ({ children }) => {
   return children;
 };
 
-// Print Station: ADMIN, MARKETING, CS
+// Print Station: ADMIN, POS (Buol/Lakea), MARKETING, CS
 const PrintStationRoute = ({ children }) => {
-  if (!['ADMIN', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
+  if (!['ADMIN', 'POS BUOL', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 

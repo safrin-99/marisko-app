@@ -1,54 +1,62 @@
 // SAKTI: Tampilkan jendela cetak browser LANGSUNG untuk sebuah PDF (tanpa tab baru), seperti aplikasi GAS.
-// PDF dimuat di bingkai (iframe) tersembunyi, lalu print() dipanggil. Bila penampil PDF browser tidak tersedia
-// (bingkai tidak selesai dimuat dalam batas waktu), hasilnya false agar pemanggil memakai cara cadangan.
-// Catatan: browser tidak memberi tahu apakah pengguna menekan "Print" atau "Cancel".
+// PDF dimuat di bingkai (iframe) tersembunyi, lalu print() dipanggil.
+//
+// print() pada PDF langsung kembali SEBELUM jendela cetak muncul, dan browser tidak memberi tahu apakah pengguna
+// menekan "Print" atau "Cancel". Yang bisa diketahui: halaman kehilangan fokus tepat saat jendela cetak terbuka dan
+// mendapatkannya lagi saat jendela ditutup. Bingkai TIDAK boleh dilepas sebelum itu: jendela cetaknya ikut batal.
 
-let bingkaiSebelumnya = null;
+const JEDA_PENAMPIL_MS = 150; // penampil PDF butuh sesaat setelah onload sebelum bisa mencetak
+const UMUR_SETELAH_CETAK_MS = 60000;
+const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const lepasBingkai = (bingkai) => {
-  if (!bingkai) return;
-  URL.revokeObjectURL(bingkai.src);
-  bingkai.remove();
-};
-
-export function cetakPdfLangsung(blob, batasMs = 8000) {
-  return new Promise((selesai) => {
-    // Bingkai cetakan sebelumnya baru dilepas sekarang (melepasnya lebih awal bisa menutup jendela cetak yang masih terbuka)
-    lepasBingkai(bingkaiSebelumnya);
-    bingkaiSebelumnya = null;
-
-    const bingkai = document.createElement('iframe');
-    bingkai.setAttribute('aria-hidden', 'true');
-    bingkai.tabIndex = -1;
-    bingkai.title = 'Cetak berkas';
-    bingkai.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-
-    let beres = false;
-    const akhiri = (berhasil) => {
-      if (beres) return;
-      beres = true;
-      clearTimeout(pewaktu);
-      if (berhasil) bingkaiSebelumnya = bingkai;
-      else lepasBingkai(bingkai);
-      selesai(berhasil);
-    };
-    const pewaktu = setTimeout(() => akhiri(false), batasMs);
-
-    bingkai.onload = () => {
-      // Beri jeda singkat agar penampil PDF siap sebelum jendela cetak dibuka
-      setTimeout(() => {
-        try {
-          bingkai.contentWindow.focus();
-          bingkai.contentWindow.print();
-          akhiri(true);
-        } catch {
-          akhiri(false);
-        }
-      }, 150);
-    };
-    bingkai.src = URL.createObjectURL(blob);
-    document.body.appendChild(bingkai);
+// Muat PDF ke bingkai tersembunyi. Dipanggil lebih dulu (saat kursor menyentuh tombol Cetak) agar jendela cetak cepat muncul.
+export function siapkanCetak(blob, batasMs = 8000) {
+  const bingkai = document.createElement('iframe');
+  bingkai.setAttribute('aria-hidden', 'true');
+  bingkai.tabIndex = -1;
+  bingkai.title = 'Cetak berkas';
+  bingkai.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  const alamat = URL.createObjectURL(blob);
+  const siap = new Promise((selesai) => {
+    bingkai.onload = () => setTimeout(() => selesai(true), JEDA_PENAMPIL_MS);
+    setTimeout(() => selesai(false), batasMs); // penampil PDF tidak tersedia
   });
+  bingkai.src = alamat;
+  document.body.appendChild(bingkai);
+  const lepas = () => { bingkai.remove(); URL.revokeObjectURL(alamat); };
+  return { blob, bingkai, siap, lepas };
+}
+
+// Tunggu sampai halaman (tidak) berfokus, stabil selama `stabilMs`; false bila lewat batas waktu
+async function tungguFokus(berfokus, { batasMs = Infinity, stabilMs = 0 } = {}) {
+  const mulai = Date.now();
+  let sejak = null;
+  while (Date.now() - mulai < batasMs) {
+    if (document.hasFocus() === berfokus) {
+      sejak ??= Date.now();
+      if (Date.now() - sejak >= stabilMs) return true;
+    } else sejak = null;
+    await jeda(40);
+  }
+  return false;
+}
+
+// Buka jendela cetak lalu tunggu sampai DITUTUP. Hasil:
+//   'ditutup'     jendela cetak sempat terbuka dan sudah ditutup (Print atau Cancel)
+//   'tidak_pasti' print() dipanggil tetapi jendela cetak tidak terdeteksi
+//   'gagal'       penampil PDF tidak tersedia; pakai bukaPdfCadangan
+export async function cetakPdfLangsung(persiapan, batasTerbukaMs = 12000) {
+  if (!(await persiapan.siap)) { persiapan.lepas(); return 'gagal'; }
+  try {
+    persiapan.bingkai.contentWindow.print();
+  } catch {
+    persiapan.lepas();
+    return 'gagal';
+  }
+  const terbuka = await tungguFokus(false, { batasMs: batasTerbukaMs });
+  if (terbuka) await tungguFokus(true, { stabilMs: 200 });
+  setTimeout(persiapan.lepas, UMUR_SETELAH_CETAK_MS); // printer mungkin masih membaca datanya
+  return terbuka ? 'ditutup' : 'tidak_pasti';
 }
 
 // Cadangan bila jendela cetak langsung tidak bisa: buka PDF di tab baru; bila diblokir, unduh berkasnya.

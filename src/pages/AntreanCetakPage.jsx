@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
 import { buatPdfCetak } from '../lib/cetakBerkas';
-import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan } from '../lib/cetakLangsung';
+import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan, panaskanPenampilPdf, hitungDetik } from '../lib/cetakLangsung';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import SuntingAntrean from '../components/SuntingAntrean';
 import { DAFTAR_POS } from '../lib/pos';
@@ -22,6 +22,8 @@ const TAB = [
 const BADGE = { ANTRI: 'ui-badge-warning', PROSES: 'ui-badge-neutral', SELESAI: 'ui-badge-success', BATAL: 'ui-badge-danger' };
 const LABEL = { ANTRI: 'Antri', PROSES: 'Diproses', SELESAI: 'Selesai', BATAL: 'Batal' };
 const SIMPANAN_FOTO_MAKS = 60; // foto yang diingat; berlaku lintas tab pos agar pindah tab tidak mengunduh ulang
+const PRA_SIAP_MAKS = 3; // antrean aktif teratas yang PDF-nya disiapkan di latar
+const PERSIAPAN_MAKS = 5; // PDF siap cetak yang disimpan sekaligus
 const PRA_UNDUH_MAKS = 15; // jumlah antrean aktif teratas yang fotonya diunduh lebih dulu
 
 // Kunci & saringan satu tab. pos kosong = tanpa saringan pos (akun selain ADMIN sudah dibatasi database)
@@ -52,6 +54,28 @@ const formatWaktu = (iso) => {
     jam: d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
   };
 };
+
+// Mengunci layar selama satu cetakan berjalan. Keterangannya baru tampil bila jendela cetak belum muncul setelah 0,7 detik,
+// supaya cetakan yang cepat tidak menampilkan kotak sekejap.
+function KunciCetak({ baris }) {
+  const [lama, setLama] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setLama(true), 700);
+    return () => clearTimeout(t);
+  }, []);
+  return createPortal(
+    lama ? (
+      <div className="ui-overlay" role="status">
+        <div className="ui-modal max-w-xs text-center">
+          <Printer className="w-6 h-6 mx-auto mb-3 text-stone-500" />
+          <h3 className="ui-modal-title">Mencetak Antrean #{baris.nomor_antrean}</h3>
+          <p className="text-sm text-stone-600">{baris.nama_kategori_snapshot} · {baris.nama_pengirim_snapshot}<br />Jendela cetak akan muncul...</p>
+        </div>
+      </div>
+    ) : <div className="fixed inset-0 z-[99999] cursor-wait" />,
+    document.body
+  );
+}
 
 export default function AntreanCetakPage() {
   const peran = (localStorage.getItem('adminRole') || '').toUpperCase();
@@ -196,14 +220,18 @@ export default function AntreanCetakPage() {
     }
   };
 
-  // PDF disusun & dimuat lebih dulu saat kursor menyentuh tombol Cetak; hanya satu yang disimpan
-  const persiapan = useRef(null); // { kunci, janji: Promise<hasil siapkanCetak> }
+  // PDF disusun & dimuat SEBELUM diklik: antrean teratas di latar, lainnya saat kursor menyentuh tombol Cetak
+  const persiapan = useRef(new Map()); // kunci -> Promise<hasil siapkanCetak>, urut dari yang terlama dipakai
   const sedangCetak = useRef(false);
   const kunciCetak = (baris) => JSON.stringify([baris.id, baris.data_form, baris.jumlah_lembar]);
   const siapkan = (baris) => {
     const kunci = kunciCetak(baris);
-    if (persiapan.current?.kunci === kunci) return persiapan.current.janji;
-    buangPersiapan();
+    const ada = persiapan.current.get(kunci);
+    if (ada) {
+      persiapan.current.delete(kunci); // pindah ke urutan terbaru
+      persiapan.current.set(kunci, ada);
+      return ada;
+    }
     const janji = (async () => {
       const berkas = [...(baris.antrean_files || [])].sort((a, b) => a.urutan - b.urutan);
       if (berkas.length === 0) throw new Error('Antrean ini tidak memiliki foto.');
@@ -216,15 +244,32 @@ export default function AntreanCetakPage() {
       const { blob } = await buatPdfCetak({ kategori: { ...kategori, kode_layout: kategori.kode_layout || baris.kode_layout_snapshot }, blobs, dataForm: baris.data_form || null });
       return siapkanCetak(blob);
     })();
-    persiapan.current = { kunci, janji };
-    janji.catch(() => { if (persiapan.current?.janji === janji) persiapan.current = null; }); // dicoba lagi saat diklik
+    persiapan.current.set(kunci, janji);
+    janji.catch(() => { if (persiapan.current.get(kunci) === janji) persiapan.current.delete(kunci); }); // dicoba lagi saat diklik
+    while (persiapan.current.size > PERSIAPAN_MAKS) {
+      const [kunciLama, lama] = persiapan.current.entries().next().value;
+      persiapan.current.delete(kunciLama);
+      lama.then((p) => p.lepas()).catch(() => {});
+    }
     return janji;
   };
-  const buangPersiapan = () => {
-    persiapan.current?.janji.then((p) => p.lepas()).catch(() => {});
-    persiapan.current = null;
-  };
   const siapkanSaatDisentuh = (baris) => { if (!sedangCetak.current) siapkan(baris).catch(() => {}); };
+
+  const siapkanTerbaru = useRef(null);
+  useEffect(() => { siapkanTerbaru.current = siapkan; });
+  useEffect(() => {
+    if (!bolehCetak || tab !== 'AKTIF' || mencetak) return;
+    let batal = false;
+    (async () => {
+      // Satu per satu agar komputer lambat tidak terbebani
+      for (const baris of riwayat.rows.filter((r) => (r.antrean_files || []).length > 0).slice(0, PRA_SIAP_MAKS)) {
+        if (batal || sedangCetak.current) return;
+        await siapkanTerbaru.current(baris).then((p) => p.siap).catch(() => {});
+      }
+    })();
+    return () => { batal = true; };
+  }, [riwayat.rows, bolehCetak, tab, mencetak]);
+  useEffect(() => (bolehCetak ? panaskanPenampilPdf() : undefined), [bolehCetak]);
 
   // Cetak: jendela cetak browser LANGSUNG muncul (tanpa tab baru), seperti aplikasi GAS. Satu cetakan pada satu waktu:
   // layar terkunci sampai jendela cetak DITUTUP, baru barisnya pindah ke tab Selesai. (Dulu baris pindah begitu diklik,
@@ -235,13 +280,15 @@ export default function AntreanCetakPage() {
     setMencetak(baris);
     setBaruSelesai(null);
     try {
+      const detik = hitungDetik();
+      let lamaTerbuka = null;
       const siap = await siapkan(baris);
-      persiapan.current = null; // bingkainya kini dipegang oleh cetakan ini
-      const hasil = await cetakPdfLangsung(siap);
+      persiapan.current.delete(kunciCetak(baris)); // bingkainya kini dipegang oleh cetakan ini
+      const hasil = await cetakPdfLangsung(siap, { saatTerbuka: () => { lamaTerbuka = detik(); } });
       if (hasil === 'gagal') bukaPdfCadangan(siap.blob, `antrean-${baris.nomor_antrean}.pdf`);
       const perluSelesai = baris.status === 'ANTRI' || baris.status === 'PROSES';
       if (hasil === 'ditutup') {
-        if (perluSelesai) await tandaiTercetak(baris);
+        if (perluSelesai) await tandaiTercetak(baris, lamaTerbuka);
       } else {
         // Jendela cetak tidak terdeteksi (atau PDF dibuka di tab): jangan menebak, tanyakan
         setModal({ isOpen: true, type: 'tanya_cetak', title: `Antrean #${baris.nomor_antrean} Sudah Tercetak?`, message: hasil === 'gagal' ? 'PDF dibuka di tab lain atau diunduh. Cetak dari sana.' : 'Jendela cetak tidak terdeteksi oleh aplikasi.', actionData: { baris, perluSelesai } });
@@ -254,10 +301,10 @@ export default function AntreanCetakPage() {
     }
   };
 
-  const tandaiTercetak = async (baris) => {
+  const tandaiTercetak = async (baris, lamaTerbuka = null) => {
     const { data: sesi } = await supabase.auth.getSession();
     await gantiStatus(baris, 'SELESAI', { waktu_selesai: new Date().toISOString(), dicetak_oleh: sesi?.session?.user?.id || null });
-    setBaruSelesai(baris);
+    setBaruSelesai({ ...baris, lamaTerbuka });
   };
 
   // Jendela cetak ditutup tanpa mencetak (Cancel): kembalikan ke antrean. Database hanya mengizinkan ADMIN.
@@ -271,7 +318,10 @@ export default function AntreanCetakPage() {
     const t = setTimeout(() => setBaruSelesai(null), 12000);
     return () => clearTimeout(t);
   }, [baruSelesai]);
-  useEffect(() => () => { persiapan.current?.janji.then((p) => p.lepas()).catch(() => {}); }, []);
+  useEffect(() => {
+    const semua = persiapan.current;
+    return () => { semua.forEach((janji) => janji.then((p) => p.lepas()).catch(() => {})); semua.clear(); };
+  }, []);
 
   const tandaiSelesai = async (baris) => {
     setSibuk(baris.id);
@@ -357,20 +407,12 @@ export default function AntreanCetakPage() {
   return (
     <>
       {renderModal()}
-      {mencetak && createPortal(
-        <div className="ui-overlay" role="status">
-          <div className="ui-modal max-w-xs text-center">
-            <Printer className="w-6 h-6 mx-auto mb-3 text-stone-500" />
-            <h3 className="ui-modal-title">Mencetak Antrean #{mencetak.nomor_antrean}</h3>
-            <p className="text-sm text-stone-600">{mencetak.nama_kategori_snapshot} · {mencetak.nama_pengirim_snapshot}<br />Jendela cetak akan muncul...</p>
-          </div>
-        </div>, document.body
-      )}
+      {mencetak && <KunciCetak baris={mencetak} />}
       {baruSelesai && createPortal(
         <div role="status" className="fixed inset-x-0 bottom-4 z-[9999] flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-lg border border-stone-200 bg-white px-4 py-3 shadow-xl text-sm text-stone-700">
             <CheckCircle2 className="w-4 h-4 text-green-700" />
-            <span>Antrean <b className="text-stone-900">#{baruSelesai.nomor_antrean}</b> pindah ke Selesai.</span>
+            <span>Antrean <b className="text-stone-900">#{baruSelesai.nomor_antrean}</b> pindah ke Selesai.{baruSelesai.lamaTerbuka !== null && <span className="text-xs text-stone-500"> Jendela cetak terbuka dalam {baruSelesai.lamaTerbuka.toFixed(1).replace('.', ',')} dtk.</span>}</span>
             {isAdmin
               ? <button type="button" onClick={() => kembalikan(baruSelesai)} className="ui-btn-sm"><RotateCcw className="w-3.5 h-3.5" /> Belum tercetak, kembalikan</button>
               : <span className="text-stone-500">Belum tercetak? Pakai Cetak Ulang di tab Selesai.</span>}

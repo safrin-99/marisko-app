@@ -41,6 +41,9 @@ const NotaPage = muatHalaman(() => import('./pages/NotaPage'));
 const SettingsPage = muatHalaman(() => import('./pages/SettingsPage'));
 const InputSpaPage = muatHalaman(() => import('./pages/InputSpaPage'));
 const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
+const MasterGajiPage = muatHalaman(() => import('./pages/MasterGajiPage'));
+const AbsensiPage = muatHalaman(() => import('./pages/AbsensiPage'));
+const RekapAbsenPage = muatHalaman(() => import('./pages/RekapAbsenPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
@@ -243,6 +246,11 @@ export default function App() {
                 {/* Modul Penjualan (SPA): hanya ADMIN Induk (database juga menolak POS, lihat SQL 16) */}
                 <Route path="/penjualan/input-spa" element={<AdminRoute><InputSpaPage /></AdminRoute>} />
                 <Route path="/penjualan/data-spa" element={<AdminRoute><DataSpaPage /></AdminRoute>} />
+
+                {/* Modul Payroll: hanya ADMIN (database juga menolak peran lain, lihat SQL 18) */}
+                <Route path="/payroll/master" element={<AdminRoute><MasterGajiPage /></AdminRoute>} />
+                <Route path="/payroll/absensi" element={<AdminRoute><AbsensiPage /></AdminRoute>} />
+                <Route path="/payroll/rekap" element={<AdminRoute><RekapAbsenPage /></AdminRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

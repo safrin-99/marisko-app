@@ -498,7 +498,7 @@ export default function AntreanCetakPage() {
                 ) : riwayat.gagal ? (
                   <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
                 ) : riwayat.rows.length === 0 ? (
-                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif. 🎉' : 'Belum ada data.'}</td></tr>
+                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif.' : 'Belum ada data.'}</td></tr>
                 ) : (
                   kelompokPengirim(riwayat.rows).map((g) => (
                     <React.Fragment key={g.nama}>

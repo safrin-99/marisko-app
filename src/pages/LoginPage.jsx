@@ -94,8 +94,8 @@ export default function LoginPage() {
               <div className="flex justify-center mb-6 md:hidden">
                 <div className="w-11 h-11 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-semibold text-lg">M</div>
               </div>
-              <h2 className="text-2xl lg:text-[28px] font-semibold text-stone-900 tracking-tight">Selamat Datang</h2>
-              <p className="text-stone-600 mt-1 text-[15px]">Masuk ke akun MARISKO.APP Anda</p>
+              <h2 className="text-2xl lg:text-[28px] font-semibold text-stone-900 tracking-tight">Masuk ke MARISKO.APP</h2>
+              <p className="text-stone-600 mt-1 text-[15px]">Gunakan email dan kata sandi akun Anda</p>
             </div>
 
             {errorMsg && (

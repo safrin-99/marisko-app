@@ -372,7 +372,7 @@ export default function AntreanCetakPage() {
       pindahkanBaris(baris, null);
       if (riwayat.rows.length === 1 && riwayat.halaman > 0) riwayat.setHalaman((h) => h - 1);
       else segarkan();
-      setModal({ isOpen: true, type: 'success', title: 'Terhapus!', message: 'Antrean dan foto-fotonya telah dihapus.', actionData: null });
+      setModal({ isOpen: true, type: 'success', title: 'Terhapus', message: 'Antrean dan foto-fotonya telah dihapus.', actionData: null });
     } catch (err) {
       segarkan();
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: err.message || 'Belum terhapus.', actionData: null });
@@ -400,7 +400,7 @@ export default function AntreanCetakPage() {
               ) : modal.type === 'edit_tersimpan' && modal.actionData ? (
                 <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { const b = modal.actionData; tutupModal(); bukaDanCetak(b); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak Ulang</button></>
               ) : modal.type === 'confirm_hapus' ? (
-                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => hapus(modal.actionData)} className="ui-btn-primary flex-1">Ya, Hapus!</button></>
+                <><button onClick={tutupModal} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => hapus(modal.actionData)} className="ui-btn-primary flex-1">Ya, Hapus</button></>
               ) : (
                 <button onClick={tutupModal} className="ui-btn-primary w-full">{modal.type === 'success' ? 'Tutup' : 'Mengerti'}</button>
               )}
@@ -498,7 +498,7 @@ export default function AntreanCetakPage() {
                 ) : riwayat.gagal ? (
                   <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
                 ) : riwayat.rows.length === 0 ? (
-                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif. 🎉' : 'Belum ada data.'}</td></tr>
+                  <tr><td colSpan={bolehCetak ? 5 : 4} className="ui-empty">{riwayat.adaFilter ? 'Tidak ada antrean yang ditemukan.' : tab === 'AKTIF' ? 'Tidak ada antrean aktif.' : 'Belum ada data.'}</td></tr>
                 ) : (
                   kelompokPengirim(riwayat.rows).map((g) => (
                     <React.Fragment key={g.nama}>

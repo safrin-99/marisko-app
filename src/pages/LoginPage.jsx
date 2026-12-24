@@ -21,7 +21,7 @@ export default function LoginPage() {
     setLupaSandiMsg('');
 
     if (!navigator.onLine) {
-        setErrorMsg('Tidak ada koneksi internet. Cek WiFi Anda!');
+        setErrorMsg('Tidak ada koneksi internet. Cek WiFi Anda.');
         setIsLoading(false);
         return;
     }
@@ -36,14 +36,14 @@ export default function LoginPage() {
       if (isAuthRetryableFetchError(error)) {
         setErrorMsg('Gagal terhubung ke server database.');
       } else if (error || !data?.user) {
-        setErrorMsg('Email atau Kata Sandi salah!');
+        setErrorMsg('Email atau Kata Sandi salah.');
       } else {
         const profile = await loadProfile(data.user.id);
 
         if (!profile) {
           // Akun Auth tanpa profil (mis. daftar sendiri) tidak boleh masuk
           await signOutLocal();
-          setErrorMsg('Email atau Kata Sandi salah!');
+          setErrorMsg('Email atau Kata Sandi salah.');
         } else {
           localStorage.setItem('isLoggedIn', 'true');
 
@@ -75,7 +75,7 @@ export default function LoginPage() {
           <div className="w-full md:w-1/2 bg-stone-900 p-10 lg:p-12 flex-col justify-center relative overflow-hidden hidden md:flex">
 
             <div className="relative z-10">
-              <div className="w-12 h-12 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-bold text-xl mb-8">M</div>
+              <div className="w-12 h-12 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-semibold text-xl mb-8">M</div>
 
               <h1 className="text-3xl lg:text-[34px] font-semibold text-white tracking-tight leading-tight">
                   Sistem HRIS & <br/><span className="inline-block mt-1 px-2 rounded-lg bg-brand text-brand-fg">Keuangan</span>
@@ -92,10 +92,10 @@ export default function LoginPage() {
 
             <div className="text-center md:text-left mb-8">
               <div className="flex justify-center mb-6 md:hidden">
-                <div className="w-11 h-11 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-bold text-lg">M</div>
+                <div className="w-11 h-11 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-semibold text-lg">M</div>
               </div>
-              <h2 className="text-2xl lg:text-[28px] font-semibold text-stone-900 tracking-tight">Selamat Datang</h2>
-              <p className="text-stone-600 mt-1 text-[15px]">Masuk ke akun MARISKO.APP Anda</p>
+              <h2 className="text-2xl lg:text-[28px] font-semibold text-stone-900 tracking-tight">Masuk ke MARISKO.APP</h2>
+              <p className="text-stone-600 mt-1 text-[15px]">Gunakan email dan kata sandi akun Anda</p>
             </div>
 
             {errorMsg && (

@@ -1,10 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen, Send, ListChecks } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
-import { useNotifikasiAdmin } from '../lib/notifikasiAdmin';
-import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './LoncengAdmin';
+import { useNotifikasi } from '../lib/notifikasi';
+import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './Lonceng';
 
 export default function Layout({ children }) {
   const location = useLocation();
@@ -17,15 +17,14 @@ export default function Layout({ children }) {
 
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
 
-  // SAKTI: Lonceng notifikasi hanya untuk ADMIN (berkas Induk yang antri & permohonan cuti yang belum diputuskan)
-  const isAdmin = userRole === 'ADMIN';
-  const notif = useNotifikasiAdmin(isAdmin);
+  // SAKTI: ADMIN melihat pekerjaan yang menunggu; akun lain hanya kabar berkas & cutinya sendiri
+  const notif = useNotifikasi(userRole);
   const [panelNotif, setPanelNotif] = useState(false);
   const { tandaiDilihat } = notif;
   // Tanda "Baru" tetap terlihat selama panel terbuka, dan dianggap sudah dilihat saat panel ditutup
   const tutupPanel = useCallback(() => { setPanelNotif(false); tandaiDilihat(); }, [tandaiDilihat]);
   const bukaPanel = () => { setIsMobileMenuOpen(false); notif.tutupMasuk(); notif.periksa(); setPanelNotif(true); };
-  const lonceng = (className) => isAdmin && (
+  const lonceng = (className) => userRole && (
     <TombolLonceng jumlah={panelNotif ? 0 : notif.jumlahBaru} terbuka={panelNotif} onClick={bukaPanel} className={className} />
   );
 
@@ -69,7 +68,8 @@ export default function Layout({ children }) {
         ...(userRole !== 'KARYAWAN' ? [{ path: '/bastk', icon: FileText, label: 'Dokumen BASTK' }] : []),
         ...(userRole !== 'KARYAWAN' ? [{ path: '/buku-servis', icon: BookOpen, label: 'Buku Servis' }] : []),
         // SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN (POS tidak)
-        ...(userRole !== 'POS BUOL' ? [{ path: '/cuti', icon: CalendarDays, label: 'Cuti & Izin' }] : [])
+        ...(userRole !== 'POS BUOL' ? [{ path: '/cuti', icon: CalendarDays, label: 'Cuti & Izin' }] : []),
+        ...(userRole === 'ADMIN' ? [{ path: '/karyawan', icon: Users, label: 'Data Karyawan' }] : [])
       ]
     }
   ];
@@ -140,8 +140,8 @@ export default function Layout({ children }) {
         </div>, document.body
       )}
 
-      {panelNotif && <PanelNotifikasi notif={notif} onTutup={tutupPanel} />}
-      {isAdmin && !panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
+      {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
+      {!panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
 
       {isMobileMenuOpen && (
         <div

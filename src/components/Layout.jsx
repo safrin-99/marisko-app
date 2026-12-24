@@ -1,9 +1,11 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 import { useNotifikasi } from '../lib/notifikasi';
+import { LAMA_KELUAR } from '../lib/animasiKeluar';
+import { usePasangAplikasi, pasangAplikasi } from '../lib/pasangAplikasi';
 import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './Lonceng';
 
 export default function Layout({ children }) {
@@ -19,6 +21,7 @@ export default function Layout({ children }) {
 
   // SAKTI: ADMIN melihat pekerjaan yang menunggu; akun lain hanya kabar berkas & cutinya sendiri
   const notif = useNotifikasi(userRole);
+  const { bisa: bisaDipasang } = usePasangAplikasi();
   const [panelNotif, setPanelNotif] = useState(false);
   const { tandaiDilihat } = notif;
   // Tanda "Baru" tetap terlihat selama panel terbuka, dan dianggap sudah dilihat saat panel ditutup
@@ -41,7 +44,7 @@ export default function Layout({ children }) {
       setShowLogoutModal(false);
       setIsLogoutClosing(false);
       if (afterClose) afterClose();
-    }, 180);
+    }, LAMA_KELUAR);
   };
 
   // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); ADMIN & POS melihatnya di samping menu lain
@@ -129,7 +132,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="flex h-dvh bg-stone-50 text-stone-900 overflow-hidden relative">
+    <div className="flex h-dvh bg-stone-50 text-stone-900 overflow-hidden supports-[overflow:clip]:overflow-clip relative">
 
       {showLogoutModal && createPortal(
         <div className={`ui-overlay ${isLogoutClosing ? 'ui-overlay-closing' : ''}`}>
@@ -156,14 +159,14 @@ export default function Layout({ children }) {
       {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
       {!panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
 
-      {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 bg-stone-950/40 z-[90] lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
-      )}
+      {/* Selalu terpasang supaya memudar bersamaan dengan menu yang bergeser, bukan hilang mendadak */}
+      <div
+        data-latar-menu
+        className={`fixed inset-0 bg-stone-950/40 z-[90] lg:hidden transition-opacity duration-300 ease-out motion-reduce:transition-none ${isMobileMenuOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+        onClick={() => setIsMobileMenuOpen(false)}
+      />
 
-      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-dvh bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
+      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-dvh bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-out motion-reduce:transition-none lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
 
         <div className="h-16 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
@@ -215,6 +218,12 @@ export default function Layout({ children }) {
         </div>
 
         <div className="flex-shrink-0 p-3 border-t border-stone-800 flex flex-col gap-2.5">
+          {bisaDipasang && (
+            <button onClick={() => { setIsMobileMenuOpen(false); pasangAplikasi(); }} className="ui-nav-btn w-full h-10">
+              <Download className="w-4 h-4" />
+              <span>Pasang Aplikasi</span>
+            </button>
+          )}
           <button onClick={() => setShowLogoutModal(true)} className="ui-nav-btn w-full h-10">
             <LogOut className="w-4 h-4" />
             <span>Keluar Aplikasi</span>
@@ -226,7 +235,10 @@ export default function Layout({ children }) {
         </div>
       </div>
 
-      <main className="flex-1 h-dvh overflow-hidden relative flex flex-col bg-white">
+      {/* SAKTI: Hanya area isi yang boleh bergulir. Ia harus "relative": isian tersembunyi (sr-only) menempel ke
+          leluhur terdekat yang relative, dan bila itu <main>, browser HP menggeser seluruh halaman saat foto dipilih
+          (bilah atas hilang, bawah jadi putih). overflow-clip mencegah <main> digeser oleh apa pun. */}
+      <main className="flex-1 min-w-0 h-dvh overflow-hidden supports-[overflow:clip]:overflow-clip relative flex flex-col bg-white">
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">
@@ -247,7 +259,7 @@ export default function Layout({ children }) {
           </div>
         </div>
 
-        <div className="flex-1 w-full h-full overflow-y-auto ui-scroll-thin p-4 md:px-8 md:py-6 bg-white">
+        <div className="relative flex-1 min-h-0 w-full overflow-y-auto ui-scroll-thin p-4 md:px-8 md:py-6 bg-white">
           {children}
         </div>
       </main>

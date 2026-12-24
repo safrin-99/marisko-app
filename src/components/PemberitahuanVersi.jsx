@@ -38,7 +38,7 @@ export default function PemberitahuanVersi() {
 
   if (!adaBaru) return null;
   return (
-    <div role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[99998] w-[calc(100%-2rem)] max-w-md flex items-center gap-3 px-4 py-3 rounded-xl border border-stone-200 bg-white shadow-xl">
+    <div role="status" className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border border-stone-200 bg-white shadow-xl">
       <RefreshCw className="w-5 h-5 text-stone-500 flex-shrink-0" />
       <p className="text-sm text-stone-700 flex-1">Versi baru aplikasi tersedia. Muat ulang agar perbaikan terbaru aktif.</p>
       <button type="button" onClick={() => window.location.reload()} className="ui-btn-primary !h-9 !px-4 flex-shrink-0">Muat ulang</button>

@@ -7,6 +7,7 @@ import { loadProfile, clearLocalLogin, signOutLocal } from './lib/auth';
 // Import Komponen Layout (Ini yang berisi Sidebar)
 import Layout from './components/Layout';
 import PemberitahuanVersi from './components/PemberitahuanVersi';
+import TawaranPasang from './components/TawaranPasang';
 
 // Import Halaman (Pages): Login & Dashboard langsung dimuat (halaman pertama yang dilihat)
 import LoginPage from './pages/LoginPage';
@@ -213,7 +214,11 @@ const AreaHalaman = ({ children }) => {
 export default function App() {
   return (
     <Router>
-      <PemberitahuanVersi />
+      {/* Pemberitahuan di bawah layar ditumpuk di satu tempat supaya tidak saling menutupi */}
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[99998] w-[calc(100%-2rem)] max-w-md flex flex-col gap-3 pointer-events-none">
+        <TawaranPasang />
+        <PemberitahuanVersi />
+      </div>
       <Routes>
         {/* =======================================================
             HALAMAN LOGIN (TIDAK ADA SIDEBAR, BEBAS AKSES)

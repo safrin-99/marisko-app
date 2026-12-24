@@ -7,7 +7,7 @@ export default function TawaranPasang() {
   if (!banner) return null;
   return (
     <div role="region" aria-label="Pasang aplikasi" data-keluar className="pointer-events-auto flex items-center gap-3 p-3 rounded-xl border border-stone-200 bg-white shadow-xl animate-page-in motion-reduce:animate-none">
-      <img src="/ikon-192.png" alt="" width="44" height="44" className="w-11 h-11 rounded-lg flex-shrink-0" />
+      <img src="/logo-192.png" alt="" width="44" height="44" className="w-11 h-11 flex-shrink-0" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-stone-900">Pasang Marisko</p>
         <p className="text-xs text-stone-600">{iphone ? 'Di Safari, ketuk Bagikan, lalu Tambah ke Layar Utama.' : 'Buka langsung dari layar utama.'}</p>

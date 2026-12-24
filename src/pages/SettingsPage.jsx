@@ -83,10 +83,10 @@ export default function SettingsPage() {
       const previewUrl = (await getLogosSignedUrl(publicUrl)) || publicUrl;
       if (type === 'logo') {
         setLogoUrl(previewUrl);
-        setModal({ isOpen: true, type: 'success', title: 'Logo Tersimpan!', message: 'Logo Dealer berhasil diunggah.' });
+        setModal({ isOpen: true, type: 'success', title: 'Logo Tersimpan', message: 'Logo Dealer berhasil diunggah.' });
       } else {
         setTtdUrl(previewUrl);
-        setModal({ isOpen: true, type: 'success', title: 'TTD Tersimpan!', message: 'Tanda Tangan Kepala Cabang berhasil diunggah.' });
+        setModal({ isOpen: true, type: 'success', title: 'TTD Tersimpan', message: 'Tanda Tangan Kepala Cabang berhasil diunggah.' });
       }
     } catch (error) {
       const message = navigator.onLine
@@ -160,7 +160,7 @@ export default function SettingsPage() {
               {modal.type === 'confirm_delete' ? (
                 <div className="flex w-full gap-3">
                   <button onClick={closeModal} className="ui-btn-secondary flex-1">Batal</button>
-                  <button onClick={() => handleDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button>
+                  <button onClick={() => handleDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button>
                 </div>
               ) : (
                 <button onClick={closeModal} className="ui-btn-primary w-full">
@@ -175,7 +175,7 @@ export default function SettingsPage() {
       <div className="max-w-5xl mx-auto pb-12 space-y-6">
         <div>
           <h2 className="ui-page-title"><Settings className="w-6 h-6 text-stone-500" /> Pengaturan Sistem</h2>
-          <p className="ui-page-subtitle max-w-2xl">Kelola Logo Dealer dan Tanda Tangan Kepala Cabang untuk dokumen cetak PDF.</p>
+          <p className="ui-page-subtitle max-w-2xl">Kelola Logo Dealer dan Tanda Tangan Kepala Cabang untuk dokumen cetak PDF</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

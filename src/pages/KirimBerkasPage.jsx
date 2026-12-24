@@ -239,7 +239,7 @@ export default function KirimBerkasPage() {
       try { localStorage.setItem('printNamaPengirim', namaBersih); localStorage.setItem('printBagianPengirim', bagian); } catch { /* mode privat: tidak diingat */ }
       setNamaPengirim(namaBersih);
       reset();
-      setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean!', message: `Nomor antrean ${antrean.nomor_antrean}, masuk antrean ${labelPos(antrean.pos)}. Berkas akan dicetak sesuai urutan masuk.` });
+      setModal({ isOpen: true, type: 'success', title: 'Terkirim ke Antrean', message: `Nomor antrean ${antrean.nomor_antrean}, masuk antrean ${labelPos(antrean.pos)}. Berkas akan dicetak sesuai urutan masuk.` });
     } catch (err) {
       if (antreanId && terunggah.length === 0) {
         await supabase.from('antrean_cetak').update({ status: 'BATAL' }).eq('id', antreanId);
@@ -291,7 +291,7 @@ export default function KirimBerkasPage() {
       <div className="max-w-4xl mx-auto pb-12 space-y-6">
         <div>
           <h2 className="ui-page-title"><Send className="w-6 h-6 text-stone-500" /> Kirim Berkas Baru</h2>
-          <p className="ui-page-subtitle">Pilih susunan cetak, tambahkan foto dokumen, lalu kirim ke antrean cetak.</p>
+          <p className="ui-page-subtitle">Pilih susunan cetak, tambahkan foto dokumen, lalu kirim ke antrean cetak</p>
         </div>
 
         <div className="ui-card overflow-hidden">
@@ -394,7 +394,7 @@ export default function KirimBerkasPage() {
                     <li key={f.id} className="ui-panel p-2.5 flex flex-col gap-2.5">
                       {/* Peran foto (mis. KTP Pemohon / KTP STNK/BPKB) sebagai judul kartu agar tidak tertukar */}
                       {susunan && (
-                        <div className="px-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-stone-700">
+                        <div className="px-0.5 text-xs font-semibold text-stone-700">
                           {i < maksFoto ? susunan.foto[i] : 'Tidak dipakai'}
                         </div>
                       )}

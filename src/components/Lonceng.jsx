@@ -44,7 +44,7 @@ export function PanelNotifikasi({ notif, kosong, onTutup }) {
   return createPortal(
     <>
       <div className="fixed inset-0 z-[110]" onClick={onTutup}></div>
-      <div role="dialog" aria-label="Notifikasi" className="ui-card fixed z-[111] top-16 inset-x-3 lg:inset-x-auto lg:left-3 lg:w-72 max-h-[min(24rem,calc(100dvh-5rem))] flex flex-col overflow-hidden shadow-xl font-sans animate-page-in motion-reduce:animate-none">
+      <div role="dialog" aria-label="Notifikasi" data-keluar className="ui-card fixed z-[111] top-16 inset-x-3 lg:inset-x-auto lg:left-3 lg:w-72 max-h-[min(24rem,calc(100dvh-5rem))] flex flex-col overflow-hidden shadow-xl font-sans animate-page-in motion-reduce:animate-none">
         <div className="flex items-center justify-between gap-3 pl-3.5 pr-1.5 py-1 border-b border-stone-200">
           <h3 className="text-[13px] font-semibold text-stone-900">Notifikasi</h3>
           <button type="button" onClick={onTutup} aria-label="Tutup notifikasi" className={TOMBOL_TUTUP}><X className="w-4 h-4" /></button>
@@ -94,7 +94,7 @@ export function NotifikasiMasuk({ masuk, onTutup }) {
   const { item, lainnya } = masuk;
   const Ikon = IKON[item.jenis];
   return createPortal(
-    <div role="status" className="fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-72 z-[99997] flex items-start p-1 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-page-in motion-reduce:animate-none">
+    <div role="status" data-keluar className="fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-72 z-[99997] flex items-start p-1 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-page-in motion-reduce:animate-none">
       <Baris tujuan={item.tujuan} onClick={onTutup} className="flex-1 min-w-0 flex items-start gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-stone-50">
         <span className="w-7 h-7 bg-brand rounded-md flex items-center justify-center flex-shrink-0 text-brand-fg"><Ikon className="w-4 h-4" /></span>
         <span className="min-w-0">

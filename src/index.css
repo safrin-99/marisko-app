@@ -31,15 +31,17 @@
 
   /* Animasi popup & halaman (dipakai lewat kelas animate-*) */
   --animate-overlay-in: overlay-in 200ms ease-out both;
-  --animate-overlay-out: overlay-out 180ms ease-in both;
+  --animate-overlay-out: overlay-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both; /* lama keluar = LAMA_KELUAR di lib/animasiKeluar.js */
   --animate-modal-in: modal-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  --animate-modal-out: modal-out 180ms ease-in both;
+  --animate-modal-out: modal-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  --animate-menu-in: menu-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-page-in: page-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
 
   @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
   @keyframes overlay-out { from { opacity: 1; } to { opacity: 0; } }
   @keyframes modal-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
   @keyframes modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(4px) scale(0.97); } }
+  @keyframes menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
   @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
 
@@ -72,9 +74,11 @@
   .ui-filter-label { @apply text-xs font-medium text-stone-600 whitespace-nowrap; }
 
   /* ---------- Dropdown kustom ---------- */
-  .ui-menu { @apply absolute z-20 w-full mt-1.5 py-1 bg-white border border-stone-200 rounded-lg shadow-lg overflow-hidden; }
-  .ui-menu-item { @apply px-3.5 py-2.5 text-sm text-stone-700 cursor-pointer transition-colors hover:bg-stone-100 hover:text-stone-900; }
-  .ui-menu-item-active { @apply px-3.5 py-2.5 text-sm font-semibold text-stone-900 bg-stone-100 cursor-pointer; }
+  .ui-menu { @apply absolute z-20 w-full mt-1.5 p-1 space-y-0.5 bg-white border border-stone-200 rounded-lg shadow-lg overflow-hidden animate-menu-in motion-reduce:animate-none; }
+  .ui-menu-item { @apply px-2.5 py-2 rounded-md text-sm text-stone-700 cursor-pointer hover:bg-stone-100 hover:text-stone-900; }
+  /* Pilihan saat ini ditandai tebal + centang tanpa latar, supaya tidak menyatu dengan baris yang sedang disorot */
+  .ui-menu-item-active { @apply flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-sm font-semibold text-stone-900 cursor-pointer hover:bg-stone-100; }
+  .ui-menu-item-active::after { content: ""; @apply w-4 h-4 flex-shrink-0 bg-current; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 
   /* ---------- Tombol ---------- */
   .ui-btn-primary { @apply inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-brand text-brand-fg text-sm font-semibold transition-colors hover:bg-brand-hover active:translate-y-px disabled:bg-stone-400 disabled:cursor-not-allowed; }
@@ -88,7 +92,7 @@
   .ui-action-danger { @apply inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-semibold text-red-700 whitespace-nowrap transition-colors hover:bg-red-50 hover:text-red-800; }
 
   /* ---------- Pilihan kategori (tombol besar dalam kotak) ---------- */
-  .ui-choice { @apply w-full h-12 px-2 rounded-lg border border-stone-300 bg-white text-xs sm:text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-900 active:translate-y-px; }
+  .ui-choice { @apply w-full h-12 px-2 rounded-lg border border-stone-300 bg-white text-xs sm:text-sm font-semibold text-stone-700 hover:transition-colors hover:bg-stone-100 hover:text-stone-900 active:translate-y-px; }
   .ui-choice-active { @apply w-full h-12 px-2 rounded-lg border border-brand bg-brand text-xs sm:text-sm font-semibold text-brand-fg shadow-sm; }
 
   /* ---------- Tabel ---------- */
@@ -109,10 +113,12 @@
   .ui-badge-neutral { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-stone-100 text-[11px] font-semibold uppercase tracking-[0.04em] text-stone-700; }
 
   /* ---------- Modal & notifikasi ---------- */
-  .ui-overlay { @apply fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-950/40 backdrop-blur-[2px] animate-overlay-in motion-reduce:animate-none; }
+  /* Tanpa backdrop-blur: blur satu layar dihitung ulang tiap frame dan membuat animasi tersendat, terutama di HP */
+  .ui-overlay { @apply fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-950/50 animate-overlay-in motion-reduce:animate-none; }
   .ui-modal { @apply relative z-10 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-modal-in motion-reduce:animate-none; }
   .ui-overlay-closing { @apply animate-overlay-out motion-reduce:animate-none; }
   .ui-modal-closing { @apply animate-modal-out motion-reduce:animate-none; }
+  .ui-keluar { animation: var(--animate-modal-out) !important; }
   .ui-modal-icon-success { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-green-50 text-green-700; }
   .ui-modal-icon-danger { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-red-50 text-red-700; }
   .ui-modal-icon-neutral { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-stone-100 text-stone-700; }
@@ -138,7 +144,8 @@
 
   /* ---------- Navigasi samping (latar Gray gelap) ---------- */
   .ui-nav-caption { @apply text-xs font-medium text-stone-400; }
-  .ui-nav-link { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-transparent text-sm font-medium text-stone-300 transition-colors hover:bg-white/8 hover:text-white; }
+  /* Transisi hanya saat disorot: menu yang baru ditinggalkan langsung lepas dari kuning, tidak sempat ada dua yang kuning */
+  .ui-nav-link { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-transparent text-sm font-medium text-stone-300 hover:transition-colors hover:bg-white/8 hover:text-white; }
   .ui-nav-link-active { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-brand bg-brand text-sm font-semibold text-brand-fg shadow-xs; }
   .ui-nav-btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-stone-700 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/8 hover:text-white; }
   .ui-nav-icon { @apply inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-lg text-stone-300 transition-colors hover:bg-white/10 hover:text-white; }

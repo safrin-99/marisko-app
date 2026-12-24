@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Users, UserPlus, KeyRound, Edit, Trash2, RefreshCw, AlertCircle, CheckCircle2, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { posAkun } from '../lib/pos';
+import { LAMA_KELUAR } from '../lib/animasiKeluar';
 
 // Nilai role di database: ADMIN / POS BUOL / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
@@ -16,9 +17,6 @@ const labelPeran = (role) => DAFTAR_PERAN.find((p) => p.value === role)?.label |
 
 // Sama dengan batas di database (fungsi private.cek_password)
 const SANDI_MIN = 8;
-
-// Sama dengan durasi animasi .ui-modal-closing / .ui-overlay-closing
-const DURASI_TUTUP_MS = 180;
 
 const FORM_KOSONG = { id: null, email: '', nama: '', role: 'POS BUOL', sandi: '', ulangiSandi: '' };
 
@@ -86,7 +84,7 @@ export default function AkunPanel() {
       setDialog(null);
       setSedangMenutup(false);
       if (setelahTutup) setelahTutup();
-    }, DURASI_TUTUP_MS);
+    }, LAMA_KELUAR);
   };
 
   const tutupDialog = () => {

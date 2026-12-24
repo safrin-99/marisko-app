@@ -17,7 +17,7 @@ karyawan yang ikut masuk ke repositori.
 
 ## Tahap
 - **Tahap 1 (SQL 18):** Master Gaji, Absensi, Rekap Absen.
-- **Tahap 2:** Lembur, Rekap Cuti, Gaji Bulanan (dikunci setelah dibayar), Slip Gaji PDF.
+- **Tahap 2 (SQL 19):** Lembur, Rekap Cuti, Gaji Bulanan (dikunci setelah final), Slip Gaji PDF.
 
 ## Aturan absen (cocok 98% dengan rekap manual Januari 2026)
 | Sesi | Jam yang dipakai | Telat (L) | Potongan |
@@ -36,6 +36,21 @@ karyawan yang ikut masuk ke repositori.
 - Cuti disetujui jenis TAHUNAN → C, MELAHIRKAN → CML. Jenis lain hanya ditampilkan sebagai petunjuk.
 - Satu nomor ID bisa milik orang berbeda di mesin Pos dan Induk, jadi pasangannya per mesin.
 
+## Aturan gaji (tahap 2)
+- Lembur = lama x tarif per jam (bawaan 20.000, bisa diubah per lembur). Punya dua waktu: tanggal kerjanya
+  dan bulan gaji tempat dibayarnya, karena lembur 31 Desember dibayar di gaji Januari.
+  Satu lembur per orang per tanggal, supaya tidak terbayar dua kali.
+- Gaji Bulanan: gaji pokok & BPJS dari master, lembur dari menu Lembur, izin/alpa/telat dari Rekap Absen.
+  Kolom kosong = angka otomatis; isian admin (termasuk 0) menimpanya. Perlu untuk marketing dan CS yang
+  kena potongan telat tetapi tidak ada di mesin.
+- Kunci menyimpan salinan angka. Setelah itu lembur dan isian bulan itu ditolak database, dan slip dicetak
+  dari salinan. Membuka kunci tidak menghapus salinan lama.
+- Cuti: C di rekap + cuti TAHUNAN yang disetujui, tanpa Minggu dan libur. Jatah bawaan 12 hari untuk karyawan
+  tetap dan 0 untuk kontrak (di rekap Excel hanya karyawan tetap yang punya jatah); bisa diubah per orang per tahun.
+- Nilai sisa cuti = gaji pokok / 30 x sisa. Hanya ditampilkan, tidak masuk gaji otomatis.
+
 ## Belum pasti
+- Cashbon di slip contoh semuanya kelipatan 110.000 (mungkin ada tambahan 10%). Aplikasi tidak menghitungnya;
+  angkanya diisi manual.
 Format file yang langsung diunduh dari mesin belum pernah dilihat (contoh yang ada sudah disalin
 ke satu buku kerja). Pembaca mencari label "ID:" dan "Nama:", tidak bergantung pada nomor kolom.

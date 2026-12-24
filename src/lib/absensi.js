@@ -152,3 +152,44 @@ export function hitungRekap(daftarHari, dasar, hariSebulan) {
   const potTelat = SESI.reduce((t, { kunci }) => t + n[kunci] * ATURAN[kunci].potongan, 0);
   return { ...n, potIzin, potAlpa, potTelat, total: potIzin + potAlpa + potTelat };
 }
+
+// ---------- Satu bulan untuk semua orang (dipakai Rekap Absen dan Gaji Bulanan) ----------
+export const kunciHari = (id, tanggal) => `${id}|${tanggal}`;
+
+// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin }]
+export function hitungBulan(data, bulan, orang) {
+  const tanggal = daftarTanggal(bulan);
+  const adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
+  const hari = Object.fromEntries(tanggal.map((t) => {
+    const h = data.hari[t] || {};
+    return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || !adaAbsen.has(t)) }];
+  }));
+  const baris = orang.map((o) => {
+    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: hari[t], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin }); });
+    const khusus = data.dasar[o.id];
+    const dasar = khusus ? khusus.dasar : o.gaji;
+    return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length) };
+  });
+  return { hari, baris };
+}
+
+// Hari cuti (C) per bulan selama setahun: { id: [jan, ..., des] }.
+// Cuti yang sudah disetujui ikut dihitung walau absen bulan itu belum diunggah.
+export function hitungCutiSetahun(data, tahun, orang) {
+  const terakhir = {}, adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
+  for (const t of adaAbsen) { const b = t.slice(0, 7); if (t > (terakhir[b] || '')) terakhir[b] = t; }
+  const hasil = Object.fromEntries(orang.map((o) => [o.id, Array(12).fill(0)]));
+  for (let b = 0; b < 12; b++) {
+    const bulan = `${tahun}-${dua(b + 1)}`;
+    for (const t of daftarTanggal(bulan)) {
+      const h = data.hari[t] || {};
+      const kosong = !adaAbsen.has(t) && t < (terakhir[bulan] || ''); // hari kerja lain ada absennya = hari ini libur
+      if (h.libur ?? (hariMinggu(t) || kosong)) continue;
+      for (const o of orang) {
+        const k = kunciHari(o.id, t);
+        if (kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin }).pagi === 'C') hasil[o.id][b] += 1;
+      }
+    }
+  }
+  return hasil;
+}

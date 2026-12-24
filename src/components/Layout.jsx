@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 import { useNotifikasi } from '../lib/notifikasi';
@@ -99,7 +99,11 @@ export default function Layout({ children }) {
         items: [
           { path: '/payroll/master', icon: Wallet, label: 'Master Gaji' },
           { path: '/payroll/absensi', icon: Fingerprint, label: 'Absensi' },
-          { path: '/payroll/rekap', icon: CalendarCheck, label: 'Rekap Absen' }
+          { path: '/payroll/rekap', icon: CalendarCheck, label: 'Rekap Absen' },
+          { path: '/payroll/lembur', icon: Clock, label: 'Lembur' },
+          { path: '/payroll/cuti', icon: CalendarRange, label: 'Rekap Cuti' },
+          { path: '/payroll/gaji', icon: HandCoins, label: 'Gaji Bulanan' },
+          { path: '/payroll/slip', icon: FileCheck, label: 'Slip Gaji' }
         ]
       }] : []),
       {

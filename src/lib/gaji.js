@@ -1,0 +1,46 @@
+// Perhitungan gaji bulanan. Semua fungsi di sini murni (tanpa database) supaya bisa diuji: npm test
+export const TARIF_LEMBUR = 20000; // rupiah per jam
+export const JATAH_CUTI = 12; // hari per tahun
+const HARI_CUTI_DIBAYAR = 30; // sisa cuti dibayar gaji / 30 per hari
+
+// Urutan dan nama kolom sama dengan slip gaji. `sumber`: angkanya otomatis; isian admin menimpanya.
+export const PENERIMAAN = [
+  { kunci: 'gaji_pokok', label: 'Gaji Pokok', sumber: 'Master Gaji' },
+  { kunci: 'lembur', label: 'Lembur', sumber: 'Lembur', terkunci: true },
+  { kunci: 'insentif_stnk', label: 'Insentif Pendaftaran STNK' },
+  { kunci: 'insentif_penjualan', label: 'Insentif Penjualan' },
+  { kunci: 'uang_canvasing', label: 'Uang Canvasing Pengganti Mkt' },
+  { kunci: 'bonus_makeup', label: 'Bonus Make Up / Sepatu CS & Mkt' },
+  { kunci: 'reward_kehadiran', label: 'Reward Kehadiran Mkt' },
+  { kunci: 'bonus_bbm', label: 'Bonus BBM utk Mkt (Training)' },
+  { kunci: 'terima_lain', label: 'Penerimaan Lain-lain' },
+];
+export const POTONGAN = [
+  { kunci: 'cashbon', label: 'Cashbon Opa' },
+  { kunci: 'pot_bpjs', label: 'Potongan BPJS', sumber: 'Master Gaji' },
+  { kunci: 'pot_pph21', label: 'Potongan PPh 21' },
+  { kunci: 'pot_lain', label: 'Potongan Lain-lain' },
+  { kunci: 'pot_izin', label: 'Potongan Izin', sumber: 'Rekap Absen' },
+  { kunci: 'pot_alpa', label: 'Potongan Alpa', sumber: 'Rekap Absen' },
+  { kunci: 'pot_telat', label: 'Potongan Terlambat', sumber: 'Rekap Absen' },
+];
+export const KOLOM_ISIAN = [...PENERIMAAN, ...POTONGAN].filter((k) => !k.terkunci);
+
+const menit = (jam) => { const [j, m] = jam.split(':').map(Number); return j * 60 + m; };
+// Selesai lebih awal dari mulai = lewat tengah malam
+export const menitLembur = (mulai, selesai) => (menit(selesai) - menit(mulai) + 1440) % 1440;
+export const upahLembur = ({ mulai, selesai, tarif }) => Math.round((menitLembur(mulai, selesai) * tarif) / 60);
+export const labelDurasi = (m) => [m >= 60 && `${Math.floor(m / 60)} jam`, m % 60 && `${m % 60} menit`].filter(Boolean).join(' ') || '0 jam';
+
+// otomatis & isian: { kunci kolom: angka }. Isian kosong (null) = pakai angka otomatis; isian 0 = benar-benar nol.
+export function hitungGaji(otomatis, isian = {}) {
+  const angka = Object.fromEntries([...PENERIMAAN, ...POTONGAN].map(({ kunci, terkunci }) => [kunci, (terkunci ? null : isian[kunci]) ?? otomatis[kunci] ?? 0]));
+  const jumlah = (kolom) => kolom.reduce((t, { kunci }) => t + angka[kunci], 0);
+  const terima = jumlah(PENERIMAAN), potong = jumlah(POTONGAN);
+  return { ...angka, terima, potong, bersih: terima - potong };
+}
+
+export const sisaCuti = ({ jatah, dipakai, gaji }) => {
+  const sisa = jatah - dipakai;
+  return { sisa, dibayar: Math.round((gaji / HARI_CUTI_DIBAYAR) * Math.max(sisa, 0)) };
+};

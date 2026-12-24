@@ -44,6 +44,10 @@ const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
 const MasterGajiPage = muatHalaman(() => import('./pages/MasterGajiPage'));
 const AbsensiPage = muatHalaman(() => import('./pages/AbsensiPage'));
 const RekapAbsenPage = muatHalaman(() => import('./pages/RekapAbsenPage'));
+const LemburPage = muatHalaman(() => import('./pages/LemburPage'));
+const RekapCutiPage = muatHalaman(() => import('./pages/RekapCutiPage'));
+const GajiBulananPage = muatHalaman(() => import('./pages/GajiBulananPage'));
+const SlipGajiPage = muatHalaman(() => import('./pages/SlipGajiPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
@@ -247,10 +251,14 @@ export default function App() {
                 <Route path="/penjualan/input-spa" element={<AdminRoute><InputSpaPage /></AdminRoute>} />
                 <Route path="/penjualan/data-spa" element={<AdminRoute><DataSpaPage /></AdminRoute>} />
 
-                {/* Modul Payroll: hanya ADMIN (database juga menolak peran lain, lihat SQL 18) */}
+                {/* Modul Payroll: hanya ADMIN (database juga menolak peran lain, lihat SQL 18 & 19) */}
                 <Route path="/payroll/master" element={<AdminRoute><MasterGajiPage /></AdminRoute>} />
                 <Route path="/payroll/absensi" element={<AdminRoute><AbsensiPage /></AdminRoute>} />
                 <Route path="/payroll/rekap" element={<AdminRoute><RekapAbsenPage /></AdminRoute>} />
+                <Route path="/payroll/lembur" element={<AdminRoute><LemburPage /></AdminRoute>} />
+                <Route path="/payroll/cuti" element={<AdminRoute><RekapCutiPage /></AdminRoute>} />
+                <Route path="/payroll/gaji" element={<AdminRoute><GajiBulananPage /></AdminRoute>} />
+                <Route path="/payroll/slip" element={<AdminRoute><SlipGajiPage /></AdminRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

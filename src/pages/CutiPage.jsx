@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download, BellRing } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -10,6 +11,7 @@ import { jsPDF } from "jspdf";
 
 export default function CutiPage() {
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
+  const { key: kunciAlamat } = useLocation(); // berubah tiap kali tautan persetujuan diklik, juga saat halaman ini sudah terbuka
   
   const isRestrictedRole = userRole === 'KARYAWAN' || userRole === 'POS BUOL';
 
@@ -120,7 +122,7 @@ export default function CutiPage() {
     };
     
     checkMagicLink();
-  }, [userRole]);
+  }, [userRole, kunciAlamat]);
 
   useEffect(() => {
     const cutiSubscription = supabase

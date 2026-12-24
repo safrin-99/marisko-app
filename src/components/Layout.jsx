@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen, Send, ListChecks } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
+import { useNotifikasiAdmin } from '../lib/notifikasiAdmin';
+import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './LoncengAdmin';
 
 export default function Layout({ children }) {
   const location = useLocation();
@@ -14,6 +16,18 @@ export default function Layout({ children }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
+
+  // SAKTI: Lonceng notifikasi hanya untuk ADMIN (berkas Induk yang antri & permohonan cuti yang belum diputuskan)
+  const isAdmin = userRole === 'ADMIN';
+  const notif = useNotifikasiAdmin(isAdmin);
+  const [panelNotif, setPanelNotif] = useState(false);
+  const { tandaiDilihat } = notif;
+  // Tanda "Baru" tetap terlihat selama panel terbuka, dan dianggap sudah dilihat saat panel ditutup
+  const tutupPanel = useCallback(() => { setPanelNotif(false); tandaiDilihat(); }, [tandaiDilihat]);
+  const bukaPanel = () => { setIsMobileMenuOpen(false); notif.tutupMasuk(); notif.periksa(); setPanelNotif(true); };
+  const lonceng = (className) => isAdmin && (
+    <TombolLonceng jumlah={panelNotif ? 0 : notif.jumlahBaru} terbuka={panelNotif} onClick={bukaPanel} className={className} />
+  );
 
   const handleConfirmLogout = async () => {
     await signOutLocal();
@@ -126,6 +140,9 @@ export default function Layout({ children }) {
         </div>, document.body
       )}
 
+      {panelNotif && <PanelNotifikasi notif={notif} onTutup={tutupPanel} />}
+      {isAdmin && !panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
+
       {isMobileMenuOpen && (
         <div
           className="fixed inset-0 bg-stone-950/40 z-[90] lg:hidden"
@@ -150,6 +167,7 @@ export default function Layout({ children }) {
           >
             <X className="w-5 h-5" />
           </button>
+          {lonceng('hidden lg:inline-flex -mr-2')}
         </div>
 
         <div className="flex-1 overflow-y-auto ui-scroll-thin px-3 py-3">
@@ -204,13 +222,16 @@ export default function Layout({ children }) {
               <h1 className="text-sm font-semibold text-white tracking-tight leading-none">MARISKO.APP</h1>
             </div>
           </div>
-          <button
-            onClick={() => setIsMobileMenuOpen(true)}
-            aria-label="Buka menu"
-            className="ui-nav-icon -mr-2"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1 -mr-2">
+            {lonceng('')}
+            <button
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Buka menu"
+              className="ui-nav-icon"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 w-full h-full overflow-y-auto ui-scroll-thin p-4 md:px-8 md:py-6 bg-white">

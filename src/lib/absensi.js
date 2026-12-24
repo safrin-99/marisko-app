@@ -1,0 +1,154 @@
+// Aturan absensi & potongan payroll. Semua fungsi di sini murni (tanpa database) supaya bisa diuji: npm test
+export const MESIN = [{ value: 'INDUK', label: 'Mesin Induk' }, { value: 'POS', label: 'Mesin Pos' }];
+export const SESI = [{ kunci: 'pagi', label: 'Pagi' }, { kunci: 'siang', label: 'Siang' }, { kunci: 'sore', label: 'Sore' }];
+
+export const ATURAN = {
+  pagi: { batas: '08:15', potongan: 10000 },
+  siang: { batas: '13:30', potongan: 5000 },
+  sore: { batas: '17:00', potongan: 10000 },
+  persenAlpa: 10, // setengah hari = separuhnya
+};
+
+export const KODE_HARI = [
+  { value: 'C', label: 'Cuti' },
+  { value: 'S', label: 'Sakit' },
+  { value: 'I', label: 'Izin' },
+  { value: 'A', label: 'Alpa' },
+  { value: 'PD', label: 'Perjalanan dinas' },
+  { value: 'CML', label: 'Cuti melahirkan' },
+];
+export const KODE_SESI = [
+  { value: '.', label: 'Hadir' },
+  { value: 'L', label: 'Telat / pulang cepat' },
+  { value: 'IJK', label: 'Izin jam kerja' },
+  { value: 'IS', label: 'Izin setengah hari' },
+  { value: 'AS', label: 'Alpa setengah hari' },
+];
+const KODE_CUTI = { TAHUNAN: 'C', MELAHIRKAN: 'CML' };
+
+// ---------- Tanggal (teks YYYY-MM-DD, tanpa zona waktu) ----------
+const dua = (n) => String(n).padStart(2, '0');
+export const jumlahHari = (bulan) => { const [t, b] = bulan.split('-').map(Number); return new Date(Date.UTC(t, b, 0)).getUTCDate(); };
+export const daftarTanggal = (bulan) => Array.from({ length: jumlahHari(bulan) }, (_, i) => `${bulan}-${dua(i + 1)}`);
+export const hariMinggu = (tanggal) => new Date(`${tanggal}T00:00:00Z`).getUTCDay() === 0;
+const hariBerikut = (tanggal) => { const d = new Date(`${tanggal}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+
+// ---------- Membaca laporan mesin ("Lap. Detail Absensi") ----------
+const isi = (sel) => String(sel ?? '').trim();
+const ambilJam = (teks) => [...isi(teks).matchAll(/(\d{1,2}):(\d{2})(?::\d{2})?/g)]
+  .filter((m) => Number(m[1]) < 24 && Number(m[2]) < 60).map((m) => `${dua(Number(m[1]))}:${m[2]}`);
+const setelahLabel = (baris, pola) => {
+  for (let i = 0; i < baris.length; i++) {
+    const m = isi(baris[i]).match(pola);
+    if (!m) continue;
+    if (m[1]) return m[1].trim(); // "ID: 12" dalam satu sel
+    for (let j = i + 1; j < baris.length; j++) {
+      const v = isi(baris[j]);
+      if (v) return /:$/.test(v) ? '' : v; // sel berikutnya sudah label lain = kosong
+    }
+    return '';
+  }
+  return null;
+};
+const POLA_ID = /^(?:ID|No\.? ?ID|User ID)\s*[:：]\s*(\d*)$/i;
+const POLA_NAMA = /^(?:Nama|Name)\s*[:：]\s*(.*)$/i;
+
+// Hasil: { mulai, selesai, orang: [{ id, nama, hari: { 'YYYY-MM-DD': ['08:03', ...] } }] } atau null bila bukan laporan absen
+export function bacaLaporanMesin(baris) {
+  let mulai = null, selesai = null, kolom = null, orang = null;
+  const daftar = [];
+  for (const b of baris) {
+    const teks = b.map(isi).join(' ');
+    const rentang = !mulai && teks.match(/(\d{4})[-/](\d{2})[-/](\d{2})\s*(?:~|s\/d|-|–)\s*(\d{4})[-/](\d{2})[-/](\d{2})/);
+    if (rentang) { mulai = rentang.slice(1, 4).join('-'); selesai = rentang.slice(4, 7).join('-'); continue; }
+
+    const id = setelahLabel(b, POLA_ID);
+    if (id !== null) {
+      // Orang yang sama bisa muncul lagi di halaman laporan berikutnya: digabung, bukan jadi dua
+      orang = daftar.find((o) => /^\d+$/.test(id) && o.id === Number(id)) || null;
+      if (!orang && /^\d+$/.test(id)) {
+        orang = { id: Number(id), nama: setelahLabel(b, POLA_NAMA) || '', hari: {} };
+        daftar.push(orang);
+      }
+      continue;
+    }
+
+    // Baris nomor tanggal: dicocokkan berurutan ke tanggal periode (juga untuk periode 26–25)
+    const angka = b.map((v, i) => [i, isi(v)]).filter(([, v]) => v);
+    if (mulai && angka.length >= 1 && angka.every(([, v]) => /^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 31)) {
+      const baru = {};
+      let tgl = mulai;
+      for (const [i, v] of angka) {
+        while (tgl <= selesai && Number(tgl.slice(8)) !== Number(v)) tgl = hariBerikut(tgl);
+        if (tgl > selesai) break;
+        baru[i] = tgl;
+        tgl = hariBerikut(tgl);
+      }
+      if (Object.keys(baru).length >= Object.keys(kolom || {}).length) kolom = baru; // bukan nomor halaman
+      continue;
+    }
+
+    if (orang && kolom) {
+      b.forEach((v, i) => {
+        const jam = ambilJam(v);
+        if (jam.length && kolom[i]) orang.hari[kolom[i]] = [...(orang.hari[kolom[i]] || []), ...jam];
+      });
+    }
+  }
+  return mulai && kolom && daftar.length ? { mulai, selesai, orang: daftar } : null;
+}
+
+// ---------- Kode per hari ----------
+export function jamPerSesi(jam = []) {
+  const urut = [...jam].sort();
+  return {
+    pagi: urut.find((j) => j < '12:00') || null,
+    siang: urut.find((j) => j >= '12:30' && j < '15:30') || null,
+    sore: urut.filter((j) => j >= '15:30').at(-1) || null,
+  };
+}
+
+const KOSONG = { pagi: '', siang: '', sore: '' };
+
+// hari: { libur, toleransi_pagi, toleransi_siang, toleransi_sore }; cuti: jenisCuti yang disetujui pada tanggal itu
+export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false }) {
+  if (hari.libur) return { ...KOSONG, libur: true, periksa: false };
+  if (koreksi.kode_hari) return { ...KOSONG, pagi: koreksi.kode_hari, penuh: true, periksa: false, dikoreksi: true };
+
+  const ada = jam.length > 0;
+  const adaKoreksi = SESI.some(({ kunci }) => koreksi[kunci]);
+  if (!ada && !adaKoreksi && KODE_CUTI[cuti]) return { ...KOSONG, pagi: KODE_CUTI[cuti], penuh: true, periksa: false, dariCuti: true };
+  if (!ada && !adaKoreksi && !tanpaMesin) return { pagi: '?', siang: '?', sore: '?', kosong: true, periksa: true };
+
+  const waktu = jamPerSesi(jam);
+  const setengah = SESI.some(({ kunci }) => ['AS', 'IS'].includes(koreksi[kunci]));
+  const hasil = {};
+  for (const { kunci } of SESI) {
+    const t = waktu[kunci];
+    if (koreksi[kunci]) hasil[kunci] = koreksi[kunci];
+    else if (tanpaMesin && !ada) hasil[kunci] = '.';
+    else if (hari[`toleransi_${kunci}`]) hasil[kunci] = '.';
+    else if (!t) hasil[kunci] = setengah ? '' : '?'; // bagian hari yang sudah dijelaskan AS/IS tidak ditanyakan lagi
+    else hasil[kunci] = (kunci === 'sore' ? t < ATURAN.sore.batas : t > ATURAN[kunci].batas) ? 'L' : '.';
+  }
+  return { ...hasil, dikoreksi: adaKoreksi, periksa: SESI.some(({ kunci }) => hasil[kunci] === '?') };
+}
+
+// ---------- Rekap sebulan ----------
+export function hitungRekap(daftarHari, dasar, hariSebulan) {
+  const n = { C: 0, S: 0, I: 0, IS: 0, A: 0, AS: 0, pagi: 0, siang: 0, sore: 0, periksa: 0 };
+  for (const h of daftarHari) {
+    if (h.libur) continue;
+    if (h.kosong) { n.periksa += 1; continue; }
+    if (h.penuh) { if (h.pagi in n) n[h.pagi] += 1; continue; }
+    for (const { kunci } of SESI) {
+      if (h[kunci] === 'L') n[kunci] += 1;
+      if (h[kunci] === 'IS' || h[kunci] === 'AS') n[h[kunci]] += 1;
+      if (h[kunci] === '?') n.periksa += 1;
+    }
+  }
+  const potIzin = Math.round((dasar / hariSebulan) * (n.I + n.IS / 2));
+  const potAlpa = Math.round((dasar * ATURAN.persenAlpa * (n.A + n.AS / 2)) / 100);
+  const potTelat = SESI.reduce((t, { kunci }) => t + n[kunci] * ATURAN[kunci].potongan, 0);
+  return { ...n, potIzin, potAlpa, potTelat, total: potIzin + potAlpa + potTelat };
+}

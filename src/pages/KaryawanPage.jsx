@@ -86,7 +86,7 @@ export default function KaryawanPage() {
     tutupModal();
     const { data: deleted, error } = await supabase.from('karyawan').delete().eq('id', row.id).select('id');
     if (error || !deleted?.length) {
-      setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `${row.nama} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: error?.code === '23503' ? `${row.nama} punya data gaji atau absen. Bila sudah berhenti, nonaktifkan di Master Gaji supaya riwayatnya tetap ada.` : `${row.nama} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
     if (form.id === row.id) setForm(FORM_KOSONG);

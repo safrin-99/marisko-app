@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/absensi.test.js"
+    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",

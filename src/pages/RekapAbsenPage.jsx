@@ -1,61 +1,19 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, RefreshCw, AlertCircle, ListChecks, Banknote, Edit } from 'lucide-react';
+import { CalendarCheck, RefreshCw, AlertCircle, ListChecks, Banknote, Edit, Lock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
-import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, pesanGagal } from '../lib/payroll';
-import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, hariMinggu, hitungRekap, kodeHari } from '../lib/absensi';
+import { bulanTersimpan, labelBulan, labelTanggal, muatAbsen, pesanGagal } from '../lib/payroll';
+import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, hitungBulan, kunciHari } from '../lib/absensi';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import PilihanDropdown from '../components/PilihanDropdown';
 
 // SAKTI: Kode dihitung dari jam mentah setiap kali dibuka; yang disimpan hanya koreksi admin (SQL 18).
 // Jam yang kosong tidak ditebak: ditandai "?" dan belum dipotong sampai admin memutuskan.
-const DATA_KOSONG = { orang: [], jam: {}, mesinAda: [], mesinTerpasang: [], koreksi: {}, hari: {}, cuti: {}, dasar: {} };
+const DATA_KOSONG = { orang: [], jam: {}, mesinAda: [], mesinTerpasang: [], koreksi: {}, hari: {}, cuti: {}, dasar: {}, terkunci: false };
 const LABEL_CUTI = { TAHUNAN: 'cuti tahunan', MENIKAH: 'cuti menikah', MELAHIRKAN: 'cuti melahirkan', DUKA: 'cuti duka', SETENGAH_HARI_AWAL: 'setengah hari awal', SETENGAH_HARI_AKHIR: 'setengah hari akhir', LAINNYA: 'cuti lainnya' };
 const WARNA = { '.': 'text-stone-400', L: 'text-amber-800 font-semibold', A: 'text-red-700 font-semibold', AS: 'text-red-700 font-semibold', '?': 'bg-brand text-brand-fg font-semibold rounded-sm' };
-const kunciHari = (id, tanggal) => `${id}|${tanggal}`;
-
-async function muatRekap(bulan) {
-  const tgl = daftarTanggal(bulan), awal = tgl[0], akhir = tgl.at(-1);
-  const [karyawan, master, mesin, jam, koreksi, hari, cuti, dasar] = await Promise.all([
-    muatKaryawan(),
-    ambilSemua(() => supabase.from('payroll_master').select('karyawan_id, gaji_pokok, aktif').order('karyawan_id')),
-    ambilSemua(() => supabase.from('absensi_mesin').select('mesin, id_mesin, karyawan_id').order('mesin').order('id_mesin')),
-    ambilSemua(() => supabase.from('absensi_jam').select('mesin, id_mesin, tanggal, jam').gte('tanggal', awal).lte('tanggal', akhir).order('tanggal').order('mesin').order('id_mesin')),
-    ambilSemua(() => supabase.from('absensi_koreksi').select('karyawan_id, tanggal, kode_hari, pagi, siang, sore, catatan').gte('tanggal', awal).lte('tanggal', akhir).order('tanggal').order('karyawan_id')),
-    ambilSemua(() => supabase.from('absensi_hari').select('tanggal, libur, toleransi_pagi, toleransi_siang, toleransi_sore, keterangan').gte('tanggal', awal).lte('tanggal', akhir).order('tanggal')),
-    ambilSemua(() => supabase.from('cuti_history').select('noCuti, namaPegawai, jenisCuti, tglMulai, tglSelesai').eq('status', 'DISETUJUI').lte('tglMulai', akhir).gte('tglSelesai', awal).order('noCuti')),
-    ambilSemua(() => supabase.from('payroll_bulan').select('karyawan_id, dasar, keterangan').eq('bulan', awal).order('karyawan_id')),
-  ]);
-
-  const gaji = Object.fromEntries(master.map((m) => [m.karyawan_id, m]));
-  const pemilik = Object.fromEntries(mesin.map((m) => [`${m.mesin}-${m.id_mesin}`, m.karyawan_id]));
-  const punyaMesin = new Set(mesin.map((m) => m.karyawan_id).filter(Boolean));
-  const jamOrang = {};
-  for (const j of jam) {
-    const id = pemilik[`${j.mesin}-${j.id_mesin}`];
-    if (id) jamOrang[kunciHari(id, j.tanggal)] = [...(jamOrang[kunciHari(id, j.tanggal)] || []), ...j.jam].sort();
-  }
-  const idNama = Object.fromEntries(karyawan.map((k) => [k.nama.trim().toUpperCase(), k.id]));
-  const cutiOrang = {};
-  for (const c of cuti) {
-    const id = idNama[(c.namaPegawai || '').trim().toUpperCase()];
-    if (id) tgl.filter((t) => t >= c.tglMulai && t <= c.tglSelesai).forEach((t) => { cutiOrang[kunciHari(id, t)] = c.jenisCuti; });
-  }
-  return {
-    // Yang tampil: karyawan aktif di Master Gaji, atau yang punya nomor ID mesin tetapi gajinya belum diisi
-    orang: karyawan.filter((k) => (gaji[k.id] ? gaji[k.id].aktif : punyaMesin.has(k.id)))
-      .map((k) => ({ ...k, gaji: gaji[k.id]?.gaji_pokok || 0, tanpaMesin: !punyaMesin.has(k.id) })),
-    jam: jamOrang,
-    mesinAda: [...new Set(jam.map((j) => j.mesin))],
-    mesinTerpasang: [...new Set(mesin.filter((m) => m.karyawan_id).map((m) => m.mesin))],
-    koreksi: Object.fromEntries(koreksi.map((k) => [kunciHari(k.karyawan_id, k.tanggal), k])),
-    hari: Object.fromEntries(hari.map((h) => [h.tanggal, h])),
-    cuti: cutiOrang,
-    dasar: Object.fromEntries(dasar.map((d) => [d.karyawan_id, d])),
-  };
-}
 
 export default function RekapAbsenPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
@@ -66,15 +24,17 @@ export default function RekapAbsenPage() {
   const [form, setForm] = useState(null); // { jenis: 'orang' | 'hari' | 'dasar', ... }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const tanggal = useMemo(() => daftarTanggal(bulan), [bulan]);
+
   const muatData = useCallback(async (masihDipakai = () => true) => {
     setIsLoading(true);
     try {
-      const hasil = await muatRekap(bulan);
+      const hasil = await muatAbsen(tanggal[0], tanggal.at(-1));
       if (!masihDipakai()) return; // bulan sudah diganti sebelum jawaban datang
       setData(hasil); setGagal(false);
     } catch { if (!masihDipakai()) return; setGagal(true); }
     setIsLoading(false);
-  }, [bulan]);
+  }, [tanggal]);
 
   useEffect(() => {
     let aktif = true;
@@ -83,24 +43,14 @@ export default function RekapAbsenPage() {
     return () => { aktif = false; };
   }, [muatData]);
 
-  const tanggal = useMemo(() => daftarTanggal(bulan), [bulan]);
   const hitung = useMemo(() => {
-    const adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
-    const hari = Object.fromEntries(tanggal.map((t) => {
-      const h = data.hari[t] || {};
-      return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || !adaAbsen.has(t)) }];
-    }));
-    const baris = data.orang.map((o) => {
-      const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: hari[t], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin }); });
-      const khusus = data.dasar[o.id];
-      const dasar = khusus ? khusus.dasar : o.gaji;
-      return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length) };
-    });
+    // Yang tampil: karyawan aktif di Master Gaji, atau yang punya nomor ID mesin tetapi gajinya belum diisi
+    const { hari, baris } = hitungBulan(data, bulan, data.orang.filter((o) => (o.punyaGaji ? o.aktif : !o.tanpaMesin)));
     const periksa = baris.flatMap(({ o, kode }) => kode.map((h, i) => ({ o, h, tanggal: tanggal[i] })).filter((x) => x.h.periksa));
     // Satu sesi kosong pada 4 orang atau lebih biasanya satu kejadian (mesin mati, hujan, rapat): ditawarkan sekali untuk semua
     const massal = tanggal.flatMap((t) => SESI.map(({ kunci, label }) => ({ tanggal: t, kunci, label, jumlah: periksa.filter((x) => x.tanggal === t && !x.h.kosong && x.h[kunci] === '?').length }))).filter((m) => m.jumlah >= 4);
     return { hari, baris, periksa, massal, total: baris.reduce((t, b) => t + b.n.total, 0) };
-  }, [data, tanggal]);
+  }, [data, bulan, tanggal]);
 
   const adaData = Object.keys(data.jam).length > 0;
   const mesinKurang = MESIN.filter((m) => data.mesinTerpasang.includes(m.value) && !data.mesinAda.includes(m.value));
@@ -211,6 +161,7 @@ export default function RekapAbsenPage() {
             <div className="flex flex-wrap items-center gap-2"><PilihBulan bulan={bulan} onChange={setBulan} /><button onClick={() => muatData()} disabled={isLoading} className="ui-btn-sm"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button></div>
           </div>
           {pesan && <div role="alert" className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {pesan}</div>}
+          {!isLoading && data.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Koreksi di sini tidak mengubah gajinya sampai kuncinya dibuka di <Link to="/payroll/gaji" className="font-semibold underline underline-offset-2">Gaji Bulanan</Link>.</span></div>}
           {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya terlihat tidak masuk. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
         </div>
 

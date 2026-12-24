@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download, BellRing } from 'lucide-react';
+import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
 import { tempelGambarPas } from '../lib/gambarPdf';
@@ -19,7 +19,6 @@ export default function CutiPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [modal, setModal] = useState({ isOpen: false, type: '', title: '', message: '', actionData: null });
-  const [liveNotif, setLiveNotif] = useState(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [originalNoCuti, setOriginalNoCuti] = useState('');
@@ -33,6 +32,18 @@ export default function CutiPage() {
   const [alasan, setAlasan] = useState('');
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  // SAKTI: Nama dari Data Karyawan (ADMIN: semua, KARYAWAN: dirinya sendiri). Nama yang persis sama membuat
+  // notifikasi keputusan cuti sampai ke akun yang tepat; nama di luar daftar tetap boleh diketik.
+  const [daftarKaryawan, setDaftarKaryawan] = useState([]);
+  useEffect(() => {
+    supabase.from('karyawan').select('nama, jabatan').order('nama').then(({ data }) => setDaftarKaryawan(data || []));
+  }, []);
+  const ubahNamaPegawai = (nama) => {
+    setNamaPegawai(nama);
+    const cocok = daftarKaryawan.find((k) => k.nama === nama.trim().toUpperCase());
+    if (cocok) setJabatan(cocok.jabatan);
+  };
 
   const [rekapSearchTerm, setRekapSearchTerm] = useState('');
   const [rekapStartDate, setRekapStartDate] = useState('');
@@ -131,12 +142,6 @@ export default function CutiPage() {
         const newData = payload.new;
         
         if (newData && newData.status) {
-          if (isRestrictedRole) {
-            setLiveNotif(newData);
-            setTimeout(() => {
-              setLiveNotif(null);
-            }, 15000); 
-          }
           segarkanSemua();
         }
       })
@@ -447,33 +452,6 @@ export default function CutiPage() {
     document.body.removeChild(link);
   };
 
-  const renderLiveNotif = () => {
-    if (!liveNotif) return null;
-    const isSetuju = liveNotif.status === 'DISETUJUI';
-    const isTolak = liveNotif.status === 'DITOLAK';
-    const bgColor = isSetuju ? 'bg-emerald-50' : isTolak ? 'bg-rose-50' : 'bg-amber-50';
-    const iconColor = isSetuju ? 'text-emerald-600' : isTolak ? 'text-rose-600' : 'text-amber-600';
-    const textColor = isSetuju ? 'text-emerald-700' : isTolak ? 'text-rose-700' : 'text-amber-700';
-    const IconComponent = isSetuju ? CheckCircle2 : isTolak ? XCircle : Clock;
-
-    return createPortal(
-      <div className="fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 z-[999999] w-[92%] sm:w-full max-w-sm">
-        <div className="bg-white border border-stone-200 shadow-lg rounded-xl p-4 flex items-start gap-3 font-sans">
-          <div className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${bgColor} ${iconColor}`}>
-             <IconComponent className="w-5 h-5" />
-          </div>
-          <div className="flex-1 pt-0.5">
-             <h4 className="text-sm font-semibold text-stone-900 leading-tight mb-1">Status Diperbarui</h4>
-             <p className="text-[13px] text-stone-600 leading-relaxed">
-               Permohonan <b className="font-semibold text-stone-900">{liveNotif.namaPegawai}</b> kini <span className={`font-semibold ${textColor}`}>{liveNotif.status}</span>.
-             </p>
-          </div>
-          <button onClick={() => setLiveNotif(null)} aria-label="Tutup notifikasi" className="shrink-0 p-1.5 text-stone-400 hover:bg-stone-100 hover:text-stone-700 rounded-md transition-colors"><X className="w-4 h-4" /></button>
-        </div>
-      </div>, document.body
-    );
-  };
-
   const renderModal = () => {
     if (!modal.isOpen) return null;
     return createPortal(
@@ -521,7 +499,6 @@ export default function CutiPage() {
   return (
     <>
       {renderModal()}
-      {renderLiveNotif()}
 
       <div className="max-w-5xl mx-auto pb-12 space-y-6 relative">
         <div className="ui-card overflow-hidden">
@@ -552,7 +529,7 @@ export default function CutiPage() {
                       </div></>
                     )}
                   </div>
-                  <div><label className={labelClass}>Nama Pegawai</label><input type="text" value={namaPegawai} onChange={(e)=>setNamaPegawai(e.target.value)} required placeholder="Contoh: AUFAR" className={inputClass} /></div>
+                  <div><label className={labelClass}>Nama Pegawai</label><input type="text" list="daftar-karyawan" value={namaPegawai} onChange={(e)=>ubahNamaPegawai(e.target.value)} required placeholder="Contoh: AUFAR" className={inputClass} /><datalist id="daftar-karyawan">{daftarKaryawan.map((k) => <option key={k.nama} value={k.nama}>{k.jabatan}</option>)}</datalist></div>
                   <div><label className={labelClass}>Posisi / Jabatan</label><input type="text" value={jabatan} onChange={(e)=>setJabatan(e.target.value)} required placeholder="Contoh: STAFF ADMIN" className={inputClass} /></div>
                 </div>
               </section>

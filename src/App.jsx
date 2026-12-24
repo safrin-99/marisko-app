@@ -33,6 +33,7 @@ const muatHalaman = (impor) => lazy(async () => {
 const BastkPage = muatHalaman(() => import('./pages/BastkPage'));
 const BukuServisPage = muatHalaman(() => import('./pages/BukuServisPage')); // SAKTI: Halaman Buku Servis Ditambahkan
 const CutiPage = muatHalaman(() => import('./pages/CutiPage'));
+const KaryawanPage = muatHalaman(() => import('./pages/KaryawanPage'));
 const KwitansiPage = muatHalaman(() => import('./pages/KwitansiPage'));
 const KwitansiCashPage = muatHalaman(() => import('./pages/KwitansiCashPage'));
 const KwitansiIndentPage = muatHalaman(() => import('./pages/KwitansiIndentPage'));
@@ -149,7 +150,7 @@ const TanpaPosRoute = ({ children }) => {
   return children;
 };
 
-// SAKTI: Pengaturan (logo & TTD Kepala Cabang) dan Modul Penjualan (SPA) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
+// SAKTI: Pengaturan (logo & TTD Kepala Cabang) dan Modul Penjualan (SPA), dan Data Karyawan hanya untuk ADMIN, termasuk bila dibuka lewat URL.
 const AdminRoute = ({ children }) => {
   if (peranSaatIni() !== 'ADMIN') {
     return <Navigate to="/dashboard" replace />;
@@ -231,6 +232,7 @@ export default function App() {
                 <Route path="/bastk" element={<NonKaryawanRoute><BastkPage /></NonKaryawanRoute>} />
                 <Route path="/buku-servis" element={<NonKaryawanRoute><BukuServisPage /></NonKaryawanRoute>} /> {/* SAKTI: Rute Buku Servis Aktif */}
                 <Route path="/cuti" element={<TanpaPosRoute><CutiPage /></TanpaPosRoute>} />
+                <Route path="/karyawan" element={<AdminRoute><KaryawanPage /></AdminRoute>} />
 
                 {/* ROUTING MODUL KEUANGAN */}
                 <Route path="/kwitansi-kredit" element={<NonKaryawanRoute><KwitansiPage /></NonKaryawanRoute>} />

@@ -1,8 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download, BellRing } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
+import { tempelGambarPas } from '../lib/gambarPdf';
+import { useRiwayatHalaman, ambilSemuaBaris, terapkanFilter } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { jsPDF } from "jspdf";
 
 export default function CutiPage() {
@@ -10,7 +13,6 @@ export default function CutiPage() {
   
   const isRestrictedRole = userRole === 'KARYAWAN' || userRole === 'POS BUOL';
 
-  const [historyData, setHistoryData] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -29,11 +31,43 @@ export default function CutiPage() {
   const [alasan, setAlasan] = useState('');
 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
 
   const [rekapSearchTerm, setRekapSearchTerm] = useState('');
   const [rekapStartDate, setRekapStartDate] = useState('');
   const [rekapEndDate, setRekapEndDate] = useState('');
+  const [rekapRows, setRekapRows] = useState([]);
+  const rekapParam = useRef({ dari: '', sampai: '' });
+  const permintaanRekap = useRef(0);
+
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian di server, lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({ tabel: 'cuti_history', kolomCari: ['noCuti', 'namaPegawai', 'jabatan'], kolomUrut: 'noCuti', muatSemua: true });
+
+  // SAKTI: Rekap & Sisa Cuti dihitung dari SEMUA permohonan DISETUJUI pada rentang tanggal, bukan hanya 100 baris terakhir
+  const muatRekap = async () => {
+    if (isRestrictedRole) return;
+    const ke = ++permintaanRekap.current;
+    const { dari, sampai } = rekapParam.current;
+    try {
+      const data = await ambilSemuaBaris(() => terapkanFilter(
+        supabase.from('cuti_history').select('namaPegawai, jabatan, jenisCuti, tglMulai, tglSelesai, status')
+          .eq('status', 'DISETUJUI')
+          .order('created_at', { ascending: false })
+          .order('noCuti', { ascending: false }),
+        { kolomTanggal: 'tglMulai', dari, sampai },
+      ));
+      if (ke === permintaanRekap.current) setRekapRows(data);
+    } catch (err) {
+      console.error('Gagal memuat rekap cuti:', err);
+    }
+  };
+
+  // Dipanggil juga oleh langganan realtime (versi lama fungsi ini): memakai riwayat.segarkan yang stabil dan rekapParam (ref)
+  const segarkanSemua = () => { riwayat.segarkan(); muatRekap(); };
+
+  useEffect(() => {
+    rekapParam.current = { dari: rekapStartDate, sampai: rekapEndDate };
+    muatRekap();
+  }, [rekapStartDate, rekapEndDate]);
 
   const [ttdBase64, setTtdBase64] = useState('');
 
@@ -86,7 +120,6 @@ export default function CutiPage() {
     };
     
     checkMagicLink();
-    fetchHistory();
   }, [userRole]);
 
   useEffect(() => {
@@ -102,7 +135,7 @@ export default function CutiPage() {
               setLiveNotif(null);
             }, 15000); 
           }
-          fetchHistory();
+          segarkanSemua();
         }
       })
       .subscribe();
@@ -119,30 +152,18 @@ export default function CutiPage() {
       const { data: updated, error } = await supabase.from('cuti_history').update({ status: newStatus }).eq('noCuti', id).select();
       if (error) throw error;
       if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-      setModal({ isOpen: true, type: 'success', title: `Berhasil ${newStatus}`, message: `Status permohonan ${id} telah diperbarui menjadi ${newStatus}.`, actionData: 'MAGIC_LINK' });
-      fetchHistory();
+      setModal({ isOpen: true, type: 'success', title: `Berhasil ${newStatus}!`, message: `Status permohonan ${id} telah diperbarui menjadi ${newStatus}.`, actionData: 'MAGIC_LINK' });
+      segarkanSemua();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal', message: 'Gagal mengubah status di database.' });
     }
     setIsLoading(false);
   };
 
-  const fetchHistory = async () => {
-    setIsLoading(true);
-    const { data, error } = await supabase
-      .from('cuti_history')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(100);
-    
-    if (!error && data) setHistoryData(data);
-    setIsLoading(false);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noCuti || !namaPegawai || !jabatan || !jenisCuti || !tglMulai || !tglSelesai) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom yang diwajibkan.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom yang diwajibkan.' });
       return;
     }
 
@@ -164,22 +185,24 @@ export default function CutiPage() {
         const { data: updated, error } = await supabase.from('cuti_history').update(formData).eq('noCuti', originalNoCuti).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate', message: 'Data Permohonan Cuti telah diperbarui.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Diupdate!', message: 'Data Permohonan Cuti telah diperbarui.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('cuti_history').select('noCuti').ilike('noCuti', cleanNoCuti);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi', message: `Nomor Registrasi "${cleanNoCuti}" sudah digunakan. Data tidak boleh kembar.` });
+          setModal({ isOpen: true, type: 'error', title: 'Peringatan Duplikasi!', message: `Nomor Registrasi "${cleanNoCuti}" sudah digunakan. Data tidak boleh kembar!` });
           return;
         }
         
         const { error } = await supabase.from('cuti_history').insert([{ ...formData, status: 'DIPROSES' }]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan', message: 'Surat Permohonan Cuti berhasil dibuat dan siap dicetak.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Berhasil Disimpan!', message: 'Surat Permohonan Cuti berhasil dibuat dan siap dicetak.', actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      // Permohonan baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (isEditing) segarkanSemua();
+      else { riwayat.setelahSimpanBaru(); muatRekap(); }
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Kesalahan Sistem', message: 'Gagal menghubungi database.' });
     }
@@ -203,12 +226,13 @@ export default function CutiPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya sebelum bilang "Terhapus"
     const { data: deleted, error } = await supabase.from('cuti_history').delete().eq('noCuti', id).select();
-    fetchHistory();
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
+    muatRekap();
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Permohonan Cuti No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data Cuti telah berhasil dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data Cuti telah berhasil dihapus.', actionData: null });
   };
 
   const resetForm = () => {
@@ -320,11 +344,8 @@ export default function CutiPage() {
     
     if (ttdBase64) {
       try {
-        let imgFormat = 'PNG';
-        if (ttdBase64.toLowerCase().includes('jpeg') || ttdBase64.toLowerCase().includes('jpg')) imgFormat = 'JPEG';
-        
-        // SAKTI: Ukuran 40x26, posisi Y persis di -28 (Pas di tengah, tidak gepeng, tidak mepet nama)
-        doc.addImage(ttdBase64, imgFormat, centerKiri - 20, currentY - 28, 40, 26);
+        // SAKTI: Rasio asli TTD dipertahankan (tidak gepeng): muat di kotak maks 45 × 26 mm, tengah di atas nama
+        tempelGambarPas(doc, ttdBase64, { tengahX: centerKiri, bawahY: currentY - 2, maksLebar: 45, maksTinggi: 26 });
       } catch (e) {}
     }
 
@@ -349,7 +370,7 @@ export default function CutiPage() {
   const inputClass = "ui-input";
   const labelClass = "ui-label";
 
-  const rekapCutiData = Object.values(historyData.reduce((acc, row) => {
+  const rekapCutiData = Object.values(rekapRows.reduce((acc, row) => {
     if (row.status !== 'DISETUJUI') return acc; 
     
     if (rekapStartDate && row.tglMulai < rekapStartDate) return acc;
@@ -440,7 +461,7 @@ export default function CutiPage() {
              <IconComponent className="w-5 h-5" />
           </div>
           <div className="flex-1 pt-0.5">
-             <h4 className="text-sm font-semibold text-stone-900 leading-tight mb-1">Status Diperbarui</h4>
+             <h4 className="text-sm font-semibold text-stone-900 leading-tight mb-1">Status Diperbarui!</h4>
              <p className="text-[13px] text-stone-600 leading-relaxed">
                Permohonan <b className="font-semibold text-stone-900">{liveNotif.namaPegawai}</b> kini <span className={`font-semibold ${textColor}`}>{liveNotif.status}</span>.
              </p>
@@ -482,7 +503,7 @@ export default function CutiPage() {
                   <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary w-full mt-2">Batal / Tutup</button>
                 </div>
               ) : modal.type === 'confirm_delete' ? (
-                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></>
+                <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></>
               ) : modal.actionData === 'MAGIC_LINK' ? (
                 <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Tutup & Lanjutkan</button>
               ) : modal.type === 'success' ? (
@@ -506,7 +527,7 @@ export default function CutiPage() {
             <div className="mb-7 flex justify-between items-start gap-4">
               <div>
                 <h2 className="ui-page-title">{isEditing ? 'Edit Permohonan Cuti' : 'Form Pengajuan Cuti & Izin'}</h2>
-                <p className="ui-page-subtitle">Ajukan permohonan cuti atau izin absen kerja melalui formulir di bawah ini</p>
+                <p className="ui-page-subtitle">Ajukan permohonan cuti atau izin absen kerja melalui formulir di bawah ini.</p>
               </div>
               {isEditing && <span className="ui-badge-warning px-2 py-1 shrink-0"><Edit className="w-3.5 h-3.5" /> Mengedit Data</span>}
             </div>
@@ -557,19 +578,19 @@ export default function CutiPage() {
               <h3 className="ui-card-title"><CalendarDays className="w-4 h-4 text-stone-500" /> Riwayat Permohonan</h3>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" placeholder="Cari Nama / No. Registrasi..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="ui-search" /></div>
-              <button onClick={fetchHistory} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
+              <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" placeholder="Cari Nama / No. Registrasi..." value={riwayat.searchTerm} onChange={(e) => riwayat.setSearchTerm(e.target.value)} className="ui-search" /></div>
+              <button onClick={segarkanSemua} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading || riwayat.isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
             </div>
           </div>
           <div className="ui-table-wrap ui-scroll-thin">
             <table className="ui-table whitespace-nowrap">
               <thead className="ui-thead"><tr><th className="ui-th">No. Registrasi</th><th className="ui-th">Nama & Jabatan</th><th className="ui-th">Jenis & Status</th><th className="ui-th">Tanggal Pelaksanaan</th><th className="ui-th text-right">Aksi</th></tr></thead>
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
               <tbody className="divide-y divide-stone-100">
-                {historyData.length === 0 ? (<tr><td colSpan="5" className="ui-empty">Belum ada data pengajuan cuti/izin.</td></tr>) : (
-                  historyData.filter((row) => {
-                    if (!searchTerm) return true;
-                    return `${row?.noCuti || ''} ${row?.namaPegawai || ''} ${row?.jabatan || ''}`.toLowerCase().includes(searchTerm.toLowerCase());
-                  }).map((row, index) => {
+                {riwayat.isLoading && riwayat.rows.length === 0 ? (<tr><td colSpan="5" className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>) : riwayat.gagal ? (
+                  <tr><td colSpan="5" className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
+                ) : riwayat.rows.length === 0 ? (<tr><td colSpan="5" className="ui-empty">{riwayat.adaFilter ? 'Tidak ada data cuti/izin yang ditemukan.' : 'Belum ada data pengajuan cuti/izin.'}</td></tr>) : (
+                  riwayat.rows.map((row) => {
                     const statusCuti = row.status || 'DIPROSES';
                     let statusText = statusCuti === 'DISETUJUI' ? <div className="mt-1 ui-badge-success"><CheckCircle className="w-3 h-3" /> DISETUJUI</div> : statusCuti === 'DITOLAK' ? <div className="mt-1 ui-badge-danger"><XCircle className="w-3 h-3" /> DITOLAK</div> : <div className="mt-1 ui-badge-warning"><Clock className="w-3 h-3" /> DIPROSES</div>;
 
@@ -577,7 +598,7 @@ export default function CutiPage() {
                     const selesai = row.tglSelesai ? row.tglSelesai.split('-').reverse().join('/') : '-';
 
                     return (
-                      <tr key={index} className="ui-tr">
+                      <tr key={row.noCuti} className="ui-tr">
                         <td className="ui-td whitespace-nowrap"><div className="ui-docno">{row.noCuti}</div><div className="ui-meta"><Clock className="w-3 h-3" /> Jam: {formatTimeOnly(row.created_at)}</div></td>
                         <td className="ui-td whitespace-nowrap"><div className="font-semibold text-stone-900 uppercase">{row.namaPegawai}</div><div className="text-xs text-stone-500 mt-0.5">{row.jabatan}</div></td>
                         <td className="ui-td whitespace-normal min-w-[180px] max-w-[260px]"><div className="font-medium text-stone-900">{opsiCuti.find(o => o.value === row.jenisCuti)?.label || row.jenisCuti}</div>{statusText}</td>
@@ -603,6 +624,8 @@ export default function CutiPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginasiRiwayat riwayat={riwayat} />
         </div>
 
         {!isRestrictedRole && (

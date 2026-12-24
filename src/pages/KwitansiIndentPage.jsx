@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom';
 import { ClipboardSignature, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, FileText, ChevronDown, Search, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNomorOtomatis } from '../lib/nomorOtomatis';
+import { useRiwayatHalaman } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 
 export default function KwitansiIndentPage() {
-  const [historyData, setHistoryData] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoBase64, setLogoBase64] = useState('');
 
@@ -19,6 +19,11 @@ export default function KwitansiIndentPage() {
   const [noInvoice, setNoInvoice] = useState(''); 
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir (mis. KWI-0718 -> KWI-0719)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal seketika (seluruh daftar dimuat di latar), lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({
+    tabel: 'kwitansi_indent_history', kolomCari: ['noInvoice', 'diterimaDari', 'jenisIndent'], kolomTanggal: 'tanggal', kolomUrut: 'noInvoice', muatSemua: true,
+    nomor: { kolom: 'noInvoice', pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.noInvoice)) },
+  });
   const [tanggal, setTanggal] = useState('');
   const [diterimaDari, setDiterimaDari] = useState('');
   const [tipeMotor, setTipeMotor] = useState('');
@@ -28,14 +33,9 @@ export default function KwitansiIndentPage() {
   
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   
-  const [searchTerm, setSearchTerm] = useState('');
   
-  // SAKTI: State baru untuk Filter Tanggal
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
-    fetchHistory();
     fetchLogo();
   }, []);
 
@@ -51,18 +51,6 @@ export default function KwitansiIndentPage() {
         reader.readAsDataURL(blob);
       }
     } catch (err) { }
-  };
-
-  const fetchHistory = async () => {
-    setIsLoading(true);
-    try {
-      const { data } = await supabase.from('kwitansi_indent_history').select('*').order('created_at', { ascending: false }).limit(100);
-      if (data) {
-        setHistoryData(data);
-        isiNoInvoiceOtomatis(data.map((r) => r.noInvoice));
-      }
-    } catch (err) {}
-    setIsLoading(false);
   };
 
   const formatRupiah = (number) => new Intl.NumberFormat('id-ID').format(number || 0);
@@ -96,7 +84,7 @@ export default function KwitansiIndentPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noInvoice || !tanggal || !diterimaDari || !tipeMotor || !kasir || !jenisIndent || !nominal) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom teks dan pilih Jenis Indent.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom teks dan pilih Jenis Indent.' });
       return;
     }
     setIsSubmitting(true);
@@ -118,21 +106,23 @@ export default function KwitansiIndentPage() {
         const { data: updated, error } = await supabase.from('kwitansi_indent_history').update(formData).eq('noInvoice', originalNo).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Diperbarui', message: 'Data Berhasil diupdate.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Diperbarui!', message: 'Data Berhasil diupdate.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('kwitansi_indent_history').select('noInvoice').ilike('noInvoice', cleanNo);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Duplikasi', message: `Nomor Invoice "${cleanNo}" sudah ada.` });
+          setModal({ isOpen: true, type: 'error', title: 'Duplikasi!', message: `Nomor Invoice "${cleanNo}" sudah ada!` });
           return;
         }
         const { error } = await supabase.from('kwitansi_indent_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Tersimpan', message: 'Kwitansi INDENT Berhasil dibuat.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Tersimpan!', message: 'Kwitansi INDENT Berhasil dibuat.', actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      // Dokumen baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (isEditing) riwayat.segarkan();
+      else riwayat.setelahSimpanBaru();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Simpan', message: err.message });
     }
@@ -160,19 +150,19 @@ export default function KwitansiIndentPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya; beri tahu bila gagal
     const { data: deleted, error } = await supabase.from('kwitansi_indent_history').delete().eq('noInvoice', id).select();
-    fetchHistory();
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Invoice No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
       return;
     }
-    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus', message: 'Data Kwitansi dihapus.', actionData: null });
+    setModal({ isOpen: true, type: 'success_delete', title: 'Terhapus!', message: 'Data Kwitansi dihapus.', actionData: null });
   };
 
   const resetForm = () => {
     setNoInvoice(''); setTanggal(''); setDiterimaDari(''); setTipeMotor(''); setKasir('');
     setJenisIndent(''); setNominal(''); 
     setIsEditing(false); setOriginalNo('');
-    isiNoInvoiceOtomatis(historyData.map((r) => r.noInvoice));
+    isiNoInvoiceOtomatis(riwayat.nomorTerakhir.current.map((r) => r.noInvoice));
   };
 
   const generatePDF = (data) => {
@@ -316,7 +306,7 @@ export default function KwitansiIndentPage() {
               {modal.type === 'confirm_delete' ? (
                 <>
                   <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary w-full sm:flex-1">Batal</button>
-                  <button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger w-full sm:flex-1">Ya, Hapus</button>
+                  <button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger w-full sm:flex-1">Ya, Hapus!</button>
                 </>
               ) : modal.type === 'success' ? (
                 <>
@@ -338,34 +328,24 @@ export default function KwitansiIndentPage() {
   const labelClass = "ui-label";
 
   // =========================================================================
-  // SAKTI: FUNGSI FILTER DATA BERDASARKAN TANGGAL & PENCARIAN
-  // =========================================================================
-  const getFilteredData = () => {
-    return historyData.filter((row) => {
-      if (startDate && row.tanggal < startDate) return false;
-      if (endDate && row.tanggal > endDate) return false;
-      
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.noInvoice || ''} ${row?.diterimaDari || ''} ${row?.jenisIndent || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredHistoryData = getFilteredData();
-
-  // =========================================================================
   // SAKTI: FUNGSI EKSPOR KE EXCEL BERDASARKAN FILTER SAAT INI
   // =========================================================================
-  const exportToExcel = () => {
-    if (filteredHistoryData.length === 0) {
+  const exportToExcel = async () => {
+    let semuaData;
+    try {
+      semuaData = await riwayat.unduhSemua();
+    } catch (err) {
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Mengunduh', message: 'Data belum bisa diambil dari database. Periksa koneksi internet lalu coba lagi.' });
+      return;
+    }
+    if (semuaData.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Data Kosong', message: 'Tidak ada data untuk diekspor ke Excel.' });
       return;
     }
 
     let csvContent = `No. Invoice,Tanggal,Diterima Dari,Tipe Motor,Jenis Indent,Nominal (Rp),Kasir\n`;
 
-    filteredHistoryData.forEach((row) => {
+    semuaData.forEach((row) => {
         const rowData = [
             `"${row.noInvoice}"`,
             `"${row.tanggal}"`,
@@ -482,11 +462,11 @@ export default function KwitansiIndentPage() {
               </h3>
               
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button onClick={fetchHistory} className="ui-btn-sm flex-1 sm:flex-none">
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+                <button onClick={riwayat.segarkanTombol} className="ui-btn-sm flex-1 sm:flex-none">
+                  <RefreshCw className={`w-3.5 h-3.5 ${riwayat.sedangSegarkan ? 'animate-spin' : ''}`} /> Refresh
                 </button>
-                <button onClick={exportToExcel} className="ui-btn-sm flex-1 sm:flex-none">
-                  <Download className="w-4 h-4" /> Ekspor ke Excel
+                <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 sm:flex-none">
+                  {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor ke Excel
                 </button>
               </div>
             </div>
@@ -497,8 +477,8 @@ export default function KwitansiIndentPage() {
                 <input
                   type="text"
                   placeholder="Cari Nama / No. Invoice..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  value={riwayat.searchTerm}
+                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
                   className="ui-search"
                 />
               </div>
@@ -507,8 +487,8 @@ export default function KwitansiIndentPage() {
                 <span className="ui-filter-label">Dari:</span>
                 <input 
                   type="date" 
-                  value={startDate} 
-                  onChange={(e) => setStartDate(e.target.value)} 
+                  value={riwayat.startDate}
+                  onChange={(e) => riwayat.setStartDate(e.target.value)} 
                   className="ui-filter-date" 
                 />
               </div>
@@ -517,15 +497,15 @@ export default function KwitansiIndentPage() {
                 <span className="ui-filter-label">Sampai:</span>
                 <input 
                   type="date" 
-                  value={endDate} 
-                  onChange={(e) => setEndDate(e.target.value)} 
+                  value={riwayat.endDate}
+                  onChange={(e) => riwayat.setEndDate(e.target.value)} 
                   className="ui-filter-date" 
                 />
               </div>
 
-              {(searchTerm || startDate || endDate) && (
+              {riwayat.adaFilter && (
                 <button 
-                  onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }} 
+                  onClick={riwayat.resetFilter} 
                   className="ui-btn-icon" 
                   title="Reset Filter"
                 >
@@ -547,15 +527,28 @@ export default function KwitansiIndentPage() {
                   <th className="ui-th text-right">Aksi</th>
                 </tr>
               </thead>
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
               <tbody className="divide-y divide-stone-100">
-                {filteredHistoryData.length === 0 ? (
+                {riwayat.isLoading && riwayat.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...
+                    </td>
+                  </tr>
+                ) : riwayat.gagal ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.
+                    </td>
+                  </tr>
+                ) : riwayat.rows.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="ui-empty">
                       Tidak ada data Kwitansi Indent yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredHistoryData.map((row, idx) => {
+                  riwayat.rows.map((row, idx) => {
                     const { date, time } = formatDateTime(row.created_at, row.tanggal);
                     return (
                       <tr key={`${row?.noInvoice || idx}-${idx}`} className="ui-tr">
@@ -591,6 +584,8 @@ export default function KwitansiIndentPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginasiRiwayat riwayat={riwayat} />
         </div>
       </div>
     </>

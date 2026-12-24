@@ -1,0 +1,20 @@
+# Konfigurasi Cloudflare Worker "Penjaga Berkas R2" untuk Print Station Marisko.
+# Dua cara deploy: lewat dashboard Cloudflare (lihat README.md, tanpa CLI) atau
+# lewat CLI dengan `npx wrangler deploy` dari folder ini.
+
+name = "marisko-berkas-gateway"
+main = "berkas-gateway.js"
+compatibility_date = "2026-12-01"
+
+# Bucket R2 privat yang sudah dibuat. Di dalam Worker diakses lewat env.BERKAS.
+[[r2_buckets]]
+binding = "BERKAS"
+bucket_name = "marisko-berkas"
+
+# Variabel non-rahasia. SUPABASE_ANON_KEY bersifat publik (sama dengan yang ada
+# di src/lib/supabase.js); isi nilainya saat deploy, jangan taruh di sini bila
+# repo ini publik. ALLOWED_ORIGINS = origin aplikasi Marisko (produksi + lokal).
+[vars]
+SUPABASE_URL = "https://ygqdpsmifqnmjfhircry.supabase.co"
+# SUPABASE_ANON_KEY = "..."   # isi lewat dashboard atau `wrangler secret`/var
+# ALLOWED_ORIGINS = "https://marisko-app.vercel.app,http://localhost:5173"

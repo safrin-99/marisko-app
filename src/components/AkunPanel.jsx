@@ -2,12 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Users, UserPlus, KeyRound, Edit, Trash2, RefreshCw, AlertCircle, CheckCircle2, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { posAkun } from '../lib/pos';
 
-// Nilai role di database tetap ADMIN / POS BUOL / KARYAWAN; role POS dipakai juga untuk cabang Lakea
+// Nilai role di database: ADMIN / POS BUOL / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
   { value: 'ADMIN', label: 'ADMIN (Induk)', ket: 'Semua menu, termasuk Pengaturan.' },
-  { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Pengaturan dan Cuti & Izin.' },
+  { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Modul Penjualan, Cuti & Izin, dan Pengaturan. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
+  { value: 'MARKETING', label: 'MARKETING', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
+  { value: 'CS', label: 'CS', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
 ];
 const labelPeran = (role) => DAFTAR_PERAN.find((p) => p.value === role)?.label || 'Belum ada role';
 
@@ -209,7 +212,9 @@ export default function AkunPanel() {
                 <p className="mt-2 min-h-[3.5rem] px-3 py-2.5 rounded-lg border border-stone-200 bg-stone-50 text-xs leading-relaxed text-stone-600">
                   {form.id !== null && form.id === idSaya
                     ? 'Role akun sendiri tidak bisa diubah, agar selalu ada ADMIN.'
-                    : DAFTAR_PERAN.find((p) => p.value === form.role)?.ket}
+                    : form.role === 'POS BUOL'
+                      ? <>Semua menu kecuali Modul Penjualan, Cuti &amp; Izin, dan Pengaturan. Masuk sebagai <b className="text-stone-900">{posAkun(form)}</b> (POS Lakea bila nama/email memuat kata LAKEA).</>
+                      : DAFTAR_PERAN.find((p) => p.value === form.role)?.ket}
                 </p>
               </div>
             </>
@@ -234,7 +239,7 @@ export default function AkunPanel() {
         <div className="flex w-full gap-3 mt-6">
           <button type="button" onClick={tutupDialog} disabled={isSaving} className="ui-btn-secondary flex-1">Batal</button>
           <button type="submit" disabled={isSaving} className={`${dialog === 'hapus' ? 'ui-btn-danger' : 'ui-btn-primary'} flex-1`}>
-            {isSaving ? <><RefreshCw className="w-4 h-4 animate-spin" /> Memproses...</> : { tambah: 'Buat Akun', ubah: 'Simpan', sandi: 'Ganti Sandi', hapus: 'Ya, Hapus' }[dialog]}
+            {isSaving ? <><RefreshCw className="w-4 h-4 animate-spin" /> Memproses...</> : { tambah: 'Buat Akun', ubah: 'Simpan', sandi: 'Ganti Sandi', hapus: 'Ya, Hapus!' }[dialog]}
           </button>
         </div>
       </form>
@@ -279,7 +284,7 @@ export default function AkunPanel() {
                   </td>
                   <td className="ui-td">
                     {a.role
-                      ? <span className={a.role === 'ADMIN' ? 'ui-badge-success' : 'ui-badge-neutral'}>{labelPeran(a.role)}</span>
+                      ? <span className={a.role === 'ADMIN' ? 'ui-badge-success' : 'ui-badge-neutral'}>{a.role === 'POS BUOL' ? posAkun(a) : labelPeran(a.role)}</span>
                       : <span className="ui-badge-warning">Belum ada role</span>}
                   </td>
                   <td className="ui-td text-stone-700">{formatWaktu(a.login_terakhir)}</td>

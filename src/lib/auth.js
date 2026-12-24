@@ -11,6 +11,16 @@ export async function loadProfile(userId) {
   return data;
 }
 
+// Akun yang SEBENARNYA login di browser ini (dari sesi + tabel profiles, bukan localStorage yang bisa ditimpa tab lain)
+export async function ambilAkunAktif() {
+  const { data } = await supabase.auth.getSession();
+  const user = data?.session?.user;
+  if (!user) return null;
+  const { data: profil, error } = await supabase.from('profiles').select('nama, role').eq('id', user.id).single();
+  if (error || !profil) return null;
+  return { id: user.id, email: user.email || '', nama: profil.nama || '', role: profil.role || '' };
+}
+
 export function clearLocalLogin() {
   localStorage.removeItem('isLoggedIn');
   localStorage.removeItem('adminName');

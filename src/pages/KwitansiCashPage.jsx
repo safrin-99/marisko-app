@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Receipt, Edit, Trash2, RefreshCw, X, CheckCircle2, AlertCircle, Printer, Search, ChevronDown, Banknote, FileText, Clock, Download } from 'lucide-react';
+import { Receipt, Edit, Trash2, RefreshCw, X, CheckCircle2, AlertCircle, Printer, Search, Banknote, FileText, Clock, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useNomorOtomatis } from '../lib/nomorOtomatis';
+import { useRiwayatHalaman } from '../lib/riwayat';
+import PaginasiRiwayat from '../components/PaginasiRiwayat';
+import HelperBastk from '../components/HelperBastk';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 
 export default function KwitansiCashPage() {
-  const [historyData, setHistoryData] = useState([]);
-  const [bastkList, setBastkList] = useState([]); 
-  const [isLoading, setIsLoading] = useState(false);
+  const [bastkTerpilih, setBastkTerpilih] = useState(null); // BASTK yang dipilih di Helper (untuk isi Diterima Dari & No. BASTK)
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [modal, setModal] = useState({ isOpen: false, type: '', title: '', message: '', actionData: null });
@@ -19,12 +20,16 @@ export default function KwitansiCashPage() {
   const [noInvoice, setNoInvoice] = useState(''); 
   // SAKTI: No. Invoice terisi otomatis meniru nomor terakhir (mis. KWI-0718 -> KWI-0719)
   const isiNoInvoiceOtomatis = useNomorOtomatis(setNoInvoice);
+  // SAKTI: Riwayat per halaman (50 baris) dengan pencarian & filter tanggal seketika (seluruh daftar dimuat di latar), lihat lib/riwayat.js
+  const riwayat = useRiwayatHalaman({
+    tabel: 'kwitansi_cash_history', kolomCari: ['noInvoice', 'diterimaDari', 'tipeMotor', 'kasir'], kolomTanggal: 'tanggal', kolomUrut: 'noInvoice', muatSemua: true,
+    nomor: { kolom: 'noInvoice', pakai: (rows) => isiNoInvoiceOtomatis(rows.map((r) => r.noInvoice)) },
+  });
   const [noBastk, setNoBastk] = useState(''); 
   const [tanggal, setTanggal] = useState('');
   const [diterimaDari, setDiterimaDari] = useState('');
   const [tipeMotor, setTipeMotor] = useState('');
   const [kasir, setKasir] = useState('');
-  const [pilihBastk, setPilihBastk] = useState(''); 
 
   const [offTheRoad, setOffTheRoad] = useState(0);
   const [bbn, setBbn] = useState(0);
@@ -37,14 +42,9 @@ export default function KwitansiCashPage() {
   const [potonganLecet, setPotonganLecet] = useState(0);
   const [sisaUangMuka, setSisaUangMuka] = useState(0);
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [dropdownSearch, setDropdownSearch] = useState('');
   
-  const [searchTerm, setSearchTerm] = useState('');
   const [logoBase64, setLogoBase64] = useState('');
 
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
 
   useEffect(() => {
     if (!isEditing) {
@@ -61,8 +61,6 @@ export default function KwitansiCashPage() {
   }, [otr, bbn]);
 
   useEffect(() => {
-    fetchHistory();
-    fetchBastk();
     fetchLogo();
   }, []);
 
@@ -80,43 +78,17 @@ export default function KwitansiCashPage() {
     } catch (err) { }
   };
 
-  const fetchHistory = async () => {
-    setIsLoading(true);
-    try {
-      const { data } = await supabase.from('kwitansi_cash_history').select('*').order('created_at', { ascending: false }).limit(100);
-      if (data) {
-        setHistoryData(data);
-        isiNoInvoiceOtomatis(data.map((r) => r.noInvoice));
-      }
-    } catch (err) {}
-    setIsLoading(false);
-  };
-
-  const fetchBastk = async () => {
-    try {
-      const { data } = await supabase.from('bastk_history').select('*').order('created_at', { ascending: false });
-      if (data) setBastkList(data);
-    } catch (err) {}
-  };
-
-  const handleSelectBastk = (val) => {
-    setPilihBastk(val);
-    setIsDropdownOpen(false);
-    setDropdownSearch('');
-    const foundBastk = bastkList.find(b => b?.noSurat === val);
-    if (foundBastk && !isEditing) {
-      setDiterimaDari(foundBastk?.namaKonsumen || '');
-      setNoBastk(foundBastk?.noSurat || '');
-    } else if (!val) {
+  // Memilih BASTK dari Helper (dicari di server): isi otomatis "Diterima Dari" & "No. BASTK"
+  const handlePilihBastk = (bastk) => {
+    setBastkTerpilih(bastk);
+    if (bastk && !isEditing) {
+      setDiterimaDari(bastk.namaKonsumen || '');
+      setNoBastk(bastk.noSurat || '');
+    } else if (!bastk) {
       setDiterimaDari('');
       setNoBastk('');
     }
   };
-
-  const filteredBastk = bastkList.filter(b => 
-    (b?.namaKonsumen || '').toLowerCase().includes(dropdownSearch.toLowerCase()) || 
-    (b?.noSurat || '').toLowerCase().includes(dropdownSearch.toLowerCase())
-  );
 
   const formatRupiah = (number) => new Intl.NumberFormat('id-ID').format(number);
   const parseNumber = (val) => {
@@ -140,7 +112,7 @@ export default function KwitansiCashPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!noInvoice || !tanggal || !diterimaDari || !tipeMotor || !kasir) {
-      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap', message: 'Mohon isi semua kolom teks.' });
+      setModal({ isOpen: true, type: 'error', title: 'Data Belum Lengkap!', message: 'Mohon isi semua kolom teks.' });
       return;
     }
     setIsSubmitting(true);
@@ -156,21 +128,23 @@ export default function KwitansiCashPage() {
         const { data: updated, error } = await supabase.from('kwitansi_cash_history').update(formData).eq('noInvoice', originalNo).select();
         if (error) throw error;
         if (!updated || updated.length === 0) throw new Error('Data tidak ditemukan di database. Muat ulang halaman lalu coba lagi.');
-        setModal({ isOpen: true, type: 'success', title: 'Diperbarui', message: 'Data Berhasil diupdate.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Diperbarui!', message: 'Data Berhasil diupdate.', actionData: formData });
         setIsEditing(false);
       } else {
         const { data: existing } = await supabase.from('kwitansi_cash_history').select('noInvoice').ilike('noInvoice', cleanNo);
         if (existing && existing.length > 0) {
           setIsSubmitting(false);
-          setModal({ isOpen: true, type: 'error', title: 'Duplikasi', message: `Nomor Invoice "${cleanNo}" sudah ada.` });
+          setModal({ isOpen: true, type: 'error', title: 'Duplikasi!', message: `Nomor Invoice "${cleanNo}" sudah ada!` });
           return;
         }
         const { error } = await supabase.from('kwitansi_cash_history').insert([formData]);
         if (error) throw error;
-        setModal({ isOpen: true, type: 'success', title: 'Tersimpan', message: 'Kwitansi CASH Berhasil dibuat.', actionData: formData });
+        setModal({ isOpen: true, type: 'success', title: 'Tersimpan!', message: 'Kwitansi CASH Berhasil dibuat.', actionData: formData });
       }
       resetForm();
-      fetchHistory();
+      // Dokumen baru muncul paling atas (halaman pertama); setelah edit, tetap di halaman yang sedang dilihat
+      if (isEditing) riwayat.segarkan();
+      else riwayat.setelahSimpanBaru();
     } catch (err) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Simpan', message: err.message || 'Pastikan kolom baru sudah ditambahkan di Supabase.' });
     }
@@ -197,18 +171,18 @@ export default function KwitansiCashPage() {
     setModal({ isOpen: false, type: '', title: '', message: '', actionData: null });
     // SAKTI: Pastikan database benar-benar menghapus datanya; beri tahu bila gagal
     const { data: deleted, error } = await supabase.from('kwitansi_cash_history').delete().eq('noInvoice', id).select();
-    fetchHistory();
+    riwayat.setelahHapus(!error && deleted?.length > 0, deleted?.[0]);
     if (error || !deleted || deleted.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Gagal Menghapus', message: `Invoice No: ${id} belum terhapus. Periksa koneksi internet lalu coba lagi.`, actionData: null });
     }
   };
 
   const resetForm = () => {
-    setNoInvoice(''); setNoBastk(''); setTanggal(''); setDiterimaDari(''); setTipeMotor(''); setKasir(''); setPilihBastk('');
+    setNoInvoice(''); setNoBastk(''); setTanggal(''); setDiterimaDari(''); setTipeMotor(''); setKasir(''); setBastkTerpilih(null);
     setOffTheRoad(0); setBbn(0); setIndent(0); setOtr(0); setDiskon(0); setTransfer(0);
     setAccesoris(0); setPotonganLecet(0); setSisaUangMuka(0);
     setIsEditing(false); setOriginalNo('');
-    isiNoInvoiceOtomatis(historyData.map((r) => r.noInvoice));
+    isiNoInvoiceOtomatis(riwayat.nomorTerakhir.current.map((r) => r.noInvoice));
   };
 
   const generatePDF = (data) => {
@@ -335,29 +309,22 @@ export default function KwitansiCashPage() {
     window.open(URL.createObjectURL(doc.output('blob')), '_blank');
   };
 
-  const getFilteredData = () => {
-    return historyData.filter((row) => {
-      if (startDate && row.tanggal < startDate) return false;
-      if (endDate && row.tanggal > endDate) return false;
-      
-      if (!searchTerm) return true;
-      const keyword = searchTerm.toLowerCase();
-      const searchString = `${row?.noInvoice || ''} ${row?.diterimaDari || ''} ${row?.tipeMotor || ''} ${row?.kasir || ''}`.toLowerCase();
-      return searchString.includes(keyword);
-    });
-  };
-
-  const filteredHistoryData = getFilteredData();
-
-  const exportToExcel = () => {
-    if (filteredHistoryData.length === 0) {
+  const exportToExcel = async () => {
+    let semuaData;
+    try {
+      semuaData = await riwayat.unduhSemua();
+    } catch (err) {
+      setModal({ isOpen: true, type: 'error', title: 'Gagal Mengunduh', message: 'Data belum bisa diambil dari database. Periksa koneksi internet lalu coba lagi.' });
+      return;
+    }
+    if (semuaData.length === 0) {
       setModal({ isOpen: true, type: 'error', title: 'Data Kosong', message: 'Tidak ada data untuk diekspor ke Excel.' });
       return;
     }
 
     let csvContent = `No. Invoice,Tanggal,Diterima Dari,Tipe Motor,Kasir,OTR,BBN,Off The Road,Accesoris,Potongan Lecet,Indent,Diskon,Transfer,Sisa Uang Muka\n`;
 
-    filteredHistoryData.forEach((row) => {
+    semuaData.forEach((row) => {
         const rowData = [
             `"${row.noInvoice}"`,
             `"${row.tanggal}"`,
@@ -398,7 +365,7 @@ export default function KwitansiCashPage() {
             <h3 className="ui-modal-title">{modal.title}</h3>
             <p className="ui-modal-text">{modal.message}</p>
             <div className="flex w-full gap-3 justify-center">
-              {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Mengerti</button>}
+              {modal.type === 'confirm_delete' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Batal</button><button onClick={() => executeDelete(modal.actionData)} className="ui-btn-danger flex-1">Ya, Hapus!</button></> : modal.type === 'success' ? <><button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-secondary flex-1">Tutup</button><button onClick={() => { generatePDF(modal.actionData); setModal({ isOpen: false, type: '', title: '', message: '', actionData: null }); }} className="ui-btn-primary flex-1"><Printer className="w-4 h-4" /> Cetak PDF</button></> : <button onClick={() => setModal({ isOpen: false, type: '', title: '', message: '', actionData: null })} className="ui-btn-primary w-full">Mengerti</button>}
             </div>
           </div>
         </div>
@@ -433,28 +400,7 @@ export default function KwitansiCashPage() {
               {!isEditing && (
                 <div className="ui-panel p-4 relative">
                   <label className="ui-label flex items-center"><Search className="w-3.5 h-3.5 mr-1.5" /> Helper BASTK :</label>
-                  <div className="relative w-full">
-                    <div onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="ui-input flex items-center justify-between cursor-pointer hover:border-stone-400">
-                      <span className="truncate">{pilihBastk ? `${bastkList.find(b => b?.noSurat === pilihBastk)?.namaKonsumen || ''} - ${pilihBastk}` : '-- Cari BASTK --'}</span>
-                      <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                    </div>
-                    {isDropdownOpen && (
-                      <div className="absolute z-50 w-full mt-1.5 bg-white border border-stone-200 rounded-lg shadow-lg max-h-72 flex flex-col overflow-hidden">
-                        <div className="p-2 border-b border-stone-200 bg-stone-50">
-                          <input autoFocus type="text" className="w-full h-9 px-3 bg-white border border-stone-300 rounded-md text-sm outline-none focus:border-stone-900" placeholder="Ketik Nama/No BASTK..." value={dropdownSearch} onChange={(e) => setDropdownSearch(e.target.value)} />
-                        </div>
-                        <div className="overflow-y-auto p-1 ui-scroll-thin">
-                          <div className="px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 rounded-md cursor-pointer transition-colors" onClick={() => handleSelectBastk('')}><X className="w-4 h-4 inline mr-2" /> Batal / Kosongkan Pilihan</div>
-                          {filteredBastk.map((b, idx) => (
-                            <div key={`${b?.noSurat}-${idx}`} className="px-3 py-2.5 text-sm text-stone-700 hover:bg-stone-100 rounded-md cursor-pointer transition-colors" onClick={() => handleSelectBastk(b?.noSurat)}>
-                              <span className="font-semibold block text-stone-900">{b?.namaKonsumen}</span>
-                              <span className="font-mono text-xs text-stone-500 block">{b?.noSurat}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  <HelperBastk terpilih={bastkTerpilih} onPilih={handlePilihBastk} />
                 </div>
               )}
               
@@ -516,11 +462,11 @@ export default function KwitansiCashPage() {
               </h3>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
-                <button onClick={fetchHistory} className="ui-btn-sm flex-1 sm:flex-none">
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Refresh
+                <button onClick={riwayat.segarkanTombol} className="ui-btn-sm flex-1 sm:flex-none">
+                  <RefreshCw className={`w-3.5 h-3.5 ${riwayat.sedangSegarkan ? 'animate-spin' : ''}`} /> Refresh
                 </button>
-                <button onClick={exportToExcel} className="ui-btn-sm flex-1 sm:flex-none">
-                  <Download className="w-4 h-4" /> Ekspor ke Excel
+                <button onClick={exportToExcel} disabled={riwayat.sedangUnduh} className="ui-btn-sm flex-1 sm:flex-none">
+                  {riwayat.sedangUnduh ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} Ekspor ke Excel
                 </button>
               </div>
             </div>
@@ -531,8 +477,8 @@ export default function KwitansiCashPage() {
                 <input
                   type="text"
                   placeholder="Cari Nama / No. Invoice..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  value={riwayat.searchTerm}
+                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
                   className="ui-search"
                 />
               </div>
@@ -541,8 +487,8 @@ export default function KwitansiCashPage() {
                 <span className="ui-filter-label">Dari:</span>
                 <input
                   type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
+                  value={riwayat.startDate}
+                  onChange={(e) => riwayat.setStartDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
@@ -551,15 +497,15 @@ export default function KwitansiCashPage() {
                 <span className="ui-filter-label">Sampai:</span>
                 <input
                   type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
+                  value={riwayat.endDate}
+                  onChange={(e) => riwayat.setEndDate(e.target.value)}
                   className="ui-filter-date"
                 />
               </div>
 
-              {(searchTerm || startDate || endDate) && (
+              {riwayat.adaFilter && (
                 <button
-                  onClick={() => { setSearchTerm(''); setStartDate(''); setEndDate(''); }}
+                  onClick={riwayat.resetFilter}
                   className="ui-btn-icon"
                   title="Reset Filter"
                 >
@@ -581,15 +527,28 @@ export default function KwitansiCashPage() {
                   <th className="ui-th text-right">Aksi</th>
                 </tr>
               </thead>
+              {/* Saat memuat ulang, isi lama tetap tampil (agak pudar) agar tabel tidak melompat */}
               <tbody className="divide-y divide-stone-100">
-                {filteredHistoryData.length === 0 ? (
+                {riwayat.isLoading && riwayat.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...
+                    </td>
+                  </tr>
+                ) : riwayat.gagal ? (
+                  <tr>
+                    <td colSpan="5" className="ui-empty">
+                      <AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.
+                    </td>
+                  </tr>
+                ) : riwayat.rows.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="ui-empty">
                       Tidak ada data Kwitansi Cash yang ditemukan.
                     </td>
                   </tr>
                 ) : (
-                  filteredHistoryData.map((row, idx) => {
+                  riwayat.rows.map((row, idx) => {
                     const { date, time } = formatDateTime(row.created_at, row.tanggal);
                     return (
                       <tr key={`${row?.noInvoice || idx}-${idx}`} className="ui-tr">
@@ -622,6 +581,8 @@ export default function KwitansiCashPage() {
               </tbody>
             </table>
           </div>
+
+          <PaginasiRiwayat riwayat={riwayat} />
         </div>
       </div>
     </>

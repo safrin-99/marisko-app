@@ -1,30 +1,54 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { RefreshCw, AlertCircle } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { loadProfile, clearLocalLogin, signOutLocal } from './lib/auth';
 
 // Import Komponen Layout (Ini yang berisi Sidebar)
 import Layout from './components/Layout';
+import PemberitahuanVersi from './components/PemberitahuanVersi';
 
-// Import Semua Halaman (Pages)
+// Import Halaman (Pages): Login & Dashboard langsung dimuat (halaman pertama yang dilihat)
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import BastkPage from './pages/BastkPage';
-import BukuServisPage from './pages/BukuServisPage'; // SAKTI: Halaman Buku Servis Ditambahkan
-import CutiPage from './pages/CutiPage';
-import KwitansiPage from './pages/KwitansiPage';
-import KwitansiCashPage from './pages/KwitansiCashPage';
-import KwitansiIndentPage from './pages/KwitansiIndentPage';
-import NotaPage from './pages/NotaPage';
-import SettingsPage from './pages/SettingsPage';
-import InputSpaPage from './pages/InputSpaPage';
-import DataSpaPage from './pages/DataSpaPage';
+
+// SAKTI: Halaman lain baru diunduh saat dibuka, supaya file awal aplikasi lebih ringan.
+// Setelah deploy baru, nama file halaman lama sudah hilang di server; muat ulang SEKALI untuk
+// mengambil versi terbaru. Bila masih gagal (mis. tanpa internet), tampilkan pesan gagal, bukan layar kosong.
+const muatHalaman = (impor) => lazy(async () => {
+  try {
+    const modul = await impor();
+    sessionStorage.removeItem('muatUlangHalaman');
+    return modul;
+  } catch (err) {
+    if (navigator.onLine && sessionStorage.getItem('muatUlangHalaman') !== '1') {
+      sessionStorage.setItem('muatUlangHalaman', '1');
+      window.location.reload();
+      return new Promise(() => {}); // menunggu sampai halaman selesai dimuat ulang
+    }
+    throw err;
+  }
+});
+
+const BastkPage = muatHalaman(() => import('./pages/BastkPage'));
+const BukuServisPage = muatHalaman(() => import('./pages/BukuServisPage')); // SAKTI: Halaman Buku Servis Ditambahkan
+const CutiPage = muatHalaman(() => import('./pages/CutiPage'));
+const KwitansiPage = muatHalaman(() => import('./pages/KwitansiPage'));
+const KwitansiCashPage = muatHalaman(() => import('./pages/KwitansiCashPage'));
+const KwitansiIndentPage = muatHalaman(() => import('./pages/KwitansiIndentPage'));
+const NotaPage = muatHalaman(() => import('./pages/NotaPage'));
+const SettingsPage = muatHalaman(() => import('./pages/SettingsPage'));
+const InputSpaPage = muatHalaman(() => import('./pages/InputSpaPage'));
+const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
+const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
+const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
 // Komponen Sakti untuk Memblokir Akses (Protected Route)
 // Berbasis sesi Supabase Auth: mengisi localStorage secara manual tidak membuka halaman.
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
   const [status, setStatus] = useState('checking'); // checking | ok | denied
+  const idAkun = useRef(null); // akun yang menu & halamannya sedang ditampilkan di tab ini
 
   useEffect(() => {
     let active = true;
@@ -41,6 +65,7 @@ const ProtectedRoute = ({ children }) => {
       const profile = await loadProfile(session.user.id);
       if (!active) return;
       if (profile) {
+        idAkun.current = session.user.id;
         setStatus('ok');
         return;
       }
@@ -61,7 +86,11 @@ const ProtectedRoute = ({ children }) => {
       if (event === 'SIGNED_OUT' || !session) {
         clearLocalLogin();
         setStatus('denied');
+        return;
       }
+      // SAKTI: satu browser hanya menyimpan satu login. Bila akun lain login di tab lain, tab ini masih menampilkan
+      // menu akun lama padahal datanya sudah tersimpan atas nama akun baru: muat ulang agar keduanya sama.
+      if (idAkun.current && session.user.id !== idAkun.current) window.location.reload();
     });
 
     return () => {
@@ -80,43 +109,103 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
-// SAKTI: Halaman yang menunya disembunyikan untuk KARYAWAN juga ditolak bila dibuka lewat URL.
-// Ini hanya lapisan tampilan; pengaman sebenarnya harus di database (Supabase Auth + RLS).
+// SAKTI: Penjaga rute berbasis DAFTAR IZIN (bukan daftar larangan), supaya peran baru (MARKETING, CS) tidak
+// ikut lolos ke halaman yang bukan haknya. Ini hanya lapisan tampilan; pengaman sebenarnya ada di database (RLS).
+const peranSaatIni = () => localStorage.getItem('adminRole')?.toUpperCase() || '';
+const PERAN_STAF_CETAK = ['MARKETING', 'CS'];
+
+// Beranda per peran: Marketing/CS belum punya dashboard sendiri, jadi langsung ke Print Station
+const BerandaRoute = ({ children }) => {
+  if (PERAN_STAF_CETAK.includes(peranSaatIni())) {
+    return <Navigate to="/print/kirim" replace />;
+  }
+  return children;
+};
+
+// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN & POS
 const NonKaryawanRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
-
-  if (userRole === 'KARYAWAN') {
+  if (!['ADMIN', 'POS BUOL'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return children;
 };
 
-// SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN; akun POS ditolak walau dibuka lewat URL.
+// Print Station: ADMIN, POS (Buol/Lakea), MARKETING, CS
+const PrintStationRoute = ({ children }) => {
+  if (!['ADMIN', 'POS BUOL', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return children;
+};
+
+// SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN; POS dan peran lain ditolak walau dibuka lewat URL.
 const TanpaPosRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
-
-  if (userRole === 'POS BUOL') {
+  if (!['ADMIN', 'KARYAWAN'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return children;
 };
 
-// SAKTI: Pengaturan (logo & TTD Kepala Cabang) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
+// SAKTI: Pengaturan (logo & TTD Kepala Cabang) dan Modul Penjualan (SPA) hanya untuk ADMIN, termasuk bila dibuka lewat URL.
 const AdminRoute = ({ children }) => {
-  const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
-
-  if (userRole !== 'ADMIN') {
+  if (peranSaatIni() !== 'ADMIN') {
     return <Navigate to="/dashboard" replace />;
   }
 
   return children;
+};
+
+// Penanda saat file halaman sedang diunduh (pola yang sama dengan "Memuat data..." di Dashboard)
+const MemuatHalaman = () => (
+  <div role="status" className="flex flex-col items-center justify-center h-[80vh] text-stone-500">
+    <RefreshCw className="w-6 h-6 animate-spin mb-3 text-stone-400" />
+    <p className="text-sm">Memuat halaman...</p>
+  </div>
+);
+
+// Menangkap halaman yang gagal dimuat/ditampilkan agar sidebar tetap ada dan pengguna bisa mencoba lagi
+class BatasGalatHalaman extends React.Component {
+  state = { gagal: false };
+
+  static getDerivedStateFromError() {
+    return { gagal: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('Halaman gagal dimuat/ditampilkan:', error);
+  }
+
+  render() {
+    if (this.state.gagal) {
+      return (
+        <div role="alert" className="flex flex-col items-center justify-center h-[80vh] text-stone-500">
+          <AlertCircle className="w-6 h-6 mb-3 text-red-700" />
+          <p className="text-sm mb-4">Halaman tidak dapat ditampilkan. Periksa koneksi internet, lalu muat ulang.</p>
+          <button type="button" onClick={() => window.location.reload()} className="ui-btn-primary">Muat Ulang</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// key = alamat halaman: pindah ke menu lain menghapus pesan gagal sebelumnya (halaman yang sama dipulihkan lewat tombol Muat Ulang)
+const AreaHalaman = ({ children }) => {
+  const { pathname } = useLocation();
+  return (
+    <BatasGalatHalaman key={pathname}>
+      <Suspense fallback={<MemuatHalaman />}>{children}</Suspense>
+    </BatasGalatHalaman>
+  );
 };
 
 export default function App() {
   return (
     <Router>
+      <PemberitahuanVersi />
       <Routes>
         {/* =======================================================
             HALAMAN LOGIN (TIDAK ADA SIDEBAR, BEBAS AKSES)
@@ -130,12 +219,13 @@ export default function App() {
         <Route path="/*" element={
           <ProtectedRoute>
             <Layout>
+              <AreaHalaman>
               <Routes>
                 {/* Default route otomatis diarahkan ke Dashboard */}
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 
                 {/* ROUTING RINGKASAN */}
-                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/dashboard" element={<BerandaRoute><DashboardPage /></BerandaRoute>} />
                 
                 {/* ROUTING MODUL UTAMA */}
                 <Route path="/bastk" element={<NonKaryawanRoute><BastkPage /></NonKaryawanRoute>} />
@@ -148,9 +238,13 @@ export default function App() {
                 <Route path="/kwitansi-indent" element={<NonKaryawanRoute><KwitansiIndentPage /></NonKaryawanRoute>} />
                 <Route path="/nota" element={<NonKaryawanRoute><NotaPage /></NonKaryawanRoute>} />
 
-                {/* Modul Penjualan (SPA): akses sama dengan BASTK */}
-                <Route path="/penjualan/input-spa" element={<NonKaryawanRoute><InputSpaPage /></NonKaryawanRoute>} />
-                <Route path="/penjualan/data-spa" element={<NonKaryawanRoute><DataSpaPage /></NonKaryawanRoute>} />
+                {/* Modul Penjualan (SPA): hanya ADMIN Induk (database juga menolak POS, lihat SQL 16) */}
+                <Route path="/penjualan/input-spa" element={<AdminRoute><InputSpaPage /></AdminRoute>} />
+                <Route path="/penjualan/data-spa" element={<AdminRoute><DataSpaPage /></AdminRoute>} />
+
+                {/* ROUTING PRINT STATION */}
+                <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />
+                <Route path="/print/antrean" element={<PrintStationRoute><AntreanCetakPage /></PrintStationRoute>} />
 
                 {/* ROUTING SISTEM */}
                 <Route path="/settings" element={<AdminRoute><SettingsPage /></AdminRoute>} />
@@ -163,6 +257,7 @@ export default function App() {
                   </div>
                 } />
               </Routes>
+              </AreaHalaman>
             </Layout>
           </ProtectedRoute>
         } />

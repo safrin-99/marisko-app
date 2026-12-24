@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, SquarePen, FolderOpen, Send, ListChecks } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 
@@ -31,7 +31,18 @@ export default function Layout({ children }) {
     }, 180);
   };
 
-  let menuSections = [
+  // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); ADMIN & POS melihatnya di samping menu lain
+  const adalahStafCetak = ['MARKETING', 'CS'].includes(userRole);
+
+  let menuSections = adalahStafCetak ? [
+    {
+      title: "Print Station",
+      items: [
+        { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
+        { path: '/print/antrean', icon: ListChecks, label: 'Status Antrean' }
+      ]
+    }
+  ] : [
     {
       title: "Ringkasan",
       items: [
@@ -49,7 +60,7 @@ export default function Layout({ children }) {
     }
   ];
 
-  if (userRole !== 'KARYAWAN') {
+  if (['ADMIN', 'POS BUOL'].includes(userRole)) {
     menuSections.push(
       {
         title: "Modul Keuangan",
@@ -60,11 +71,19 @@ export default function Layout({ children }) {
           { path: '/nota', icon: ScrollText, label: 'Nota & Laporan' }
         ]
       },
-      {
+      // SAKTI: Modul Penjualan hanya untuk ADMIN Induk (POS tidak; database juga menolak)
+      ...(userRole === 'ADMIN' ? [{
         title: "Modul Penjualan",
         items: [
           { path: '/penjualan/input-spa', icon: SquarePen, label: 'Input SPA' },
           { path: '/penjualan/data-spa', icon: FolderOpen, label: 'Data SPA' }
+        ]
+      }] : []),
+      {
+        title: "Print Station",
+        items: [
+          { path: '/print/kirim', icon: Send, label: 'Kirim Berkas' },
+          { path: '/print/antrean', icon: ListChecks, label: 'Antrean Cetak' }
         ]
       }
     );
@@ -83,7 +102,7 @@ export default function Layout({ children }) {
   }
 
   return (
-    <div className="flex h-screen bg-stone-50 text-stone-900 overflow-hidden relative">
+    <div className="flex h-dvh bg-stone-50 text-stone-900 overflow-hidden relative">
 
       {showLogoutModal && createPortal(
         <div className={`ui-overlay ${isLogoutClosing ? 'ui-overlay-closing' : ''}`}>
@@ -114,13 +133,13 @@ export default function Layout({ children }) {
         />
       )}
 
-      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-screen bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
+      <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-dvh bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
 
         <div className="h-16 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
-            <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center mr-3 text-brand-fg font-semibold text-lg">M</div>
+            <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center mr-3 text-brand-fg font-bold text-lg">M</div>
             <div>
-              <h1 className="text-[15px] font-semibold text-white tracking-tight leading-tight">MARISKO.APP</h1>
+              <h1 className="text-[15px] font-bold text-white tracking-tight leading-tight">MARISKO.APP</h1>
               <p className="text-[11px] font-medium text-stone-400 uppercase tracking-[0.06em] mt-0.5">CV. Marisko Perkasa</p>
             </div>
           </div>
@@ -140,7 +159,7 @@ export default function Layout({ children }) {
                 <div className="px-2.5 mb-1.5 ui-nav-caption">
                   {section.title}
                 </div>
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-1">
                   {section.items.map((item) => {
                     const isActive = currentPath.startsWith(item.path) || (currentPath === '/' && item.path === '/dashboard');
                     const Icon = item.icon;
@@ -176,13 +195,13 @@ export default function Layout({ children }) {
         </div>
       </div>
 
-      <main className="flex-1 h-screen overflow-hidden relative flex flex-col bg-white">
+      <main className="flex-1 h-dvh overflow-hidden relative flex flex-col bg-white">
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">
-            <div className="w-8 h-8 bg-brand rounded-lg flex items-center justify-center mr-2.5 text-brand-fg font-semibold text-base">M</div>
+            <div className="w-8 h-8 bg-brand rounded-lg flex items-center justify-center mr-2.5 text-brand-fg font-bold text-base">M</div>
             <div>
-              <h1 className="text-sm font-semibold text-white tracking-tight leading-none">MARISKO.APP</h1>
+              <h1 className="text-sm font-bold text-white tracking-tight leading-none">MARISKO.APP</h1>
             </div>
           </div>
           <button

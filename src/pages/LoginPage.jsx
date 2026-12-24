@@ -183,7 +183,7 @@ export default function LoginPage() {
       {/* FOOTER COPYRIGHT */}
       <div className="mt-8 w-full text-center">
         <p className="text-xs font-medium text-stone-600">
-          &copy; {new Date().getFullYear()} CV. MARISKO PERKASA
+          &copy; {new Date().getFullYear()} CV. Marisko Perkasa
         </p>
         <p className="text-xs text-stone-500 mt-0.5">
           Hak Cipta Dilindungi Undang-Undang.

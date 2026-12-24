@@ -114,7 +114,7 @@ export default function SuntingAntrean({ baris, onBatal, onTersimpan }) {
           )}
 
           <div>
-            <label className="ui-label" htmlFor="sunting-catatan">Catatan (opsional)</label>
+            <label className="ui-label" htmlFor="sunting-catatan">Catatan (Opsional)</label>
             <input id="sunting-catatan" type="text" value={catatan} onChange={(e) => setCatatan(e.target.value)} disabled={menyimpan} placeholder="Mis. nama konsumen / keperluan cetak" className="ui-input" />
           </div>
 

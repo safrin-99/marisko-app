@@ -470,7 +470,7 @@ export default function KirimBerkasPage() {
             )}
 
             <div>
-              <label className="ui-label" htmlFor="catatan">Catatan (opsional)</label>
+              <label className="ui-label" htmlFor="catatan">Catatan (Opsional)</label>
               <input id="catatan" type="text" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Mis. nama konsumen / keperluan cetak" className="ui-input" />
             </div>
 

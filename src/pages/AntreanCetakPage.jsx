@@ -443,7 +443,7 @@ export default function AntreanCetakPage() {
       <div className="max-w-6xl mx-auto pb-12 space-y-6">
         <div>
           <h2 className="ui-page-title"><ListChecks className="w-6 h-6 text-stone-500" /> {bolehCetak ? 'Antrean Cetak' : 'Status Antrean'}</h2>
-          <p className="ui-page-subtitle">{isAdmin ? 'Berkas dari Induk dan setiap POS, diurutkan dari yang masuk lebih dulu.' : bolehCetak ? 'Berkas yang dikirim dari pos ini, diurutkan dari yang masuk lebih dulu.' : 'Pantau status berkas yang sudah kamu kirim.'}</p>
+          <p className="ui-page-subtitle">{isAdmin ? 'Berkas dari Induk dan setiap POS, diurutkan dari yang masuk lebih dulu' : bolehCetak ? 'Berkas yang dikirim dari pos ini, diurutkan dari yang masuk lebih dulu' : 'Pantau status berkas yang sudah kamu kirim'}</p>
         </div>
 
         <div className="ui-card overflow-hidden">

@@ -23,11 +23,11 @@ const ambilNotifikasi = async () => {
   return [
     ...berkas.data.map((r) => ({
       id: `berkas-${r.id}`, jenis: 'berkas', judul: 'Berkas baru untuk dicetak', nama: r.nama_pengirim_snapshot || 'Tanpa nama',
-      rincian: `#${r.nomor_antrean} ${r.nama_kategori_snapshot || ''}`.trim(), waktu: Date.parse(r.waktu_masuk), tujuan: '/print/antrean',
+      ringkas: `Berkas #${r.nomor_antrean} ${r.nama_kategori_snapshot || ''}`.trim(), waktu: Date.parse(r.waktu_masuk), tujuan: '/print/antrean',
     })),
     ...cuti.data.map((r) => ({
-      id: `cuti-${r.noCuti}`, jenis: 'cuti', judul: 'Permohonan cuti menunggu keputusan', nama: r.namaPegawai || 'Tanpa nama',
-      rincian: r.tglMulai === r.tglSelesai ? tanggal(r.tglMulai) : `${tanggal(r.tglMulai)} s/d ${tanggal(r.tglSelesai)}`,
+      id: `cuti-${r.noCuti}`, jenis: 'cuti', judul: 'Cuti menunggu keputusan', nama: r.namaPegawai || 'Tanpa nama',
+      ringkas: `Cuti ${r.tglMulai === r.tglSelesai ? tanggal(r.tglMulai) : `${tanggal(r.tglMulai)} s/d ${tanggal(r.tglSelesai)}`}`,
       waktu: Date.parse(r.created_at), tujuan: `/cuti?action=${encodeURIComponent(r.noCuti)}`,
     })),
   ].sort((a, b) => b.waktu - a.waktu);

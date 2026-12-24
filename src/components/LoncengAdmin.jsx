@@ -7,13 +7,14 @@ import { Bell, Printer, CalendarDays, RefreshCw, AlertCircle, X } from 'lucide-r
 // Datanya dari lib/notifikasiAdmin.js. Tombol dipasang dua kali di Layout (menu samping & bilah atas HP), panelnya satu.
 const IKON = { berkas: Printer, cuti: CalendarDays };
 const LAMA_MUNCUL = 10 * 1000;
+const TOMBOL_TUTUP = 'inline-flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900';
 
 const waktuLalu = (ms) => {
   const menit = Math.floor((Date.now() - ms) / 60000);
   if (menit < 1) return 'Baru saja';
-  if (menit < 60) return `${menit} menit yang lalu`;
-  if (menit < 1440) return `${Math.floor(menit / 60)} jam yang lalu`;
-  return `${Math.floor(menit / 1440)} hari yang lalu`;
+  if (menit < 60) return `${menit} menit lalu`;
+  if (menit < 1440) return `${Math.floor(menit / 60)} jam lalu`;
+  return `${Math.floor(menit / 1440)} hari lalu`;
 };
 
 export function TombolLonceng({ jumlah, terbuka, onClick, className = '' }) {
@@ -38,17 +39,17 @@ export function PanelNotifikasi({ notif, onTutup }) {
   return createPortal(
     <>
       <div className="fixed inset-0 z-[110]" onClick={onTutup}></div>
-      <div role="dialog" aria-label="Notifikasi" className="ui-card fixed z-[111] top-16 inset-x-3 lg:inset-x-auto lg:left-4 lg:w-96 max-h-[calc(100dvh-5rem)] flex flex-col overflow-hidden shadow-xl font-sans animate-page-in motion-reduce:animate-none">
-        <div className="flex items-center justify-between gap-3 pl-5 pr-3 py-2.5 border-b border-stone-200">
-          <h3 className="ui-card-title"><Bell className="w-4 h-4 text-stone-500" /> Notifikasi</h3>
-          <button type="button" onClick={onTutup} aria-label="Tutup notifikasi" className="ui-btn-icon"><X className="w-4 h-4" /></button>
+      <div role="dialog" aria-label="Notifikasi" className="ui-card fixed z-[111] top-16 inset-x-3 lg:inset-x-auto lg:left-3 lg:w-72 max-h-[min(24rem,calc(100dvh-5rem))] flex flex-col overflow-hidden shadow-xl font-sans animate-page-in motion-reduce:animate-none">
+        <div className="flex items-center justify-between gap-3 pl-3.5 pr-1.5 py-1 border-b border-stone-200">
+          <h3 className="text-[13px] font-semibold text-stone-900">Notifikasi</h3>
+          <button type="button" onClick={onTutup} aria-label="Tutup notifikasi" className={TOMBOL_TUTUP}><X className="w-4 h-4" /></button>
         </div>
         {daftar === null ? (
           gagal
-            ? <div className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.<button type="button" onClick={periksa} className="ui-btn-sm mt-3 mx-auto flex"><RefreshCw className="w-3.5 h-3.5" /> Coba Lagi</button></div>
-            : <div className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</div>
+            ? <div className="ui-empty !px-4 !py-6 !text-[13px]"><AlertCircle className="w-5 h-5 mx-auto mb-2 text-red-700" /> Gagal terhubung ke server database.<button type="button" onClick={periksa} className="ui-btn-sm mt-3 mx-auto flex"><RefreshCw className="w-3.5 h-3.5" /> Coba Lagi</button></div>
+            : <div className="ui-empty !px-4 !py-6 !text-[13px]"><RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-stone-400" /> Memuat data...</div>
         ) : daftar.length === 0 ? (
-          <div className="ui-empty">Tidak ada berkas atau permohonan cuti yang menunggu.</div>
+          <div className="ui-empty !px-4 !py-6 !text-[13px]">Tidak ada berkas atau permohonan cuti yang menunggu.</div>
         ) : (
           <ul className="overflow-y-auto ui-scroll-thin divide-y divide-stone-100">
             {daftar.map((n) => {
@@ -56,14 +57,13 @@ export function PanelNotifikasi({ notif, onTutup }) {
               const baru = n.waktu > dilihat;
               return (
                 <li key={n.id}>
-                  <Link to={n.tujuan} onClick={onTutup} className="ui-tr flex items-start gap-3.5 px-5 py-3">
-                    <span className="w-9 h-9 bg-stone-100 rounded-lg flex items-center justify-center flex-shrink-0 text-stone-600"><Ikon className="w-4 h-4" /></span>
+                  <Link to={n.tujuan} onClick={onTutup} title={n.judul} className="ui-tr flex items-start gap-2.5 px-3.5 py-2">
+                    <Ikon aria-hidden="true" className="w-4 h-4 mt-0.5 flex-shrink-0 text-stone-500" />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-stone-900 uppercase break-words">{n.nama}</span>
-                      <span className="block text-[13px] text-stone-700">{n.judul}</span>
-                      <span className="block mt-0.5 text-xs text-stone-500">{n.rincian}, {waktuLalu(n.waktu).toLowerCase()}</span>
+                      <span className="block text-[13px] font-semibold text-stone-900 uppercase truncate">{n.nama}</span>
+                      <span className="block text-xs text-stone-500 break-words">{n.ringkas}, {waktuLalu(n.waktu).toLowerCase()}</span>
                     </span>
-                    {baru && <span className="ui-badge-warning normal-case tracking-normal flex-shrink-0">Baru</span>}
+                    {baru && <span data-baru className="w-2 h-2 mt-1.5 rounded-full bg-amber-600 flex-shrink-0"><span className="sr-only">Baru</span></span>}
                   </Link>
                 </li>
               );
@@ -90,16 +90,16 @@ export function NotifikasiMasuk({ masuk, onTutup }) {
   const { item, lainnya } = masuk;
   const Ikon = IKON[item.jenis];
   return createPortal(
-    <div role="status" className="fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-96 z-[99997] flex items-start gap-2 p-2 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-page-in motion-reduce:animate-none">
-      <Link to={item.tujuan} onClick={onTutup} className="flex-1 min-w-0 flex items-start gap-3 p-2 rounded-lg transition-colors hover:bg-stone-50">
-        <span className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center flex-shrink-0 text-brand-fg"><Ikon className="w-4 h-4" /></span>
+    <div role="status" className="fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-72 z-[99997] flex items-start p-1 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-page-in motion-reduce:animate-none">
+      <Link to={item.tujuan} onClick={onTutup} className="flex-1 min-w-0 flex items-start gap-2.5 px-2.5 py-1.5 rounded-lg transition-colors hover:bg-stone-50">
+        <span className="w-7 h-7 bg-brand rounded-md flex items-center justify-center flex-shrink-0 text-brand-fg"><Ikon className="w-4 h-4" /></span>
         <span className="min-w-0">
-          <span className="block text-sm font-semibold text-stone-900">{item.judul}</span>
-          <span className="block text-[13px] text-stone-600 break-words">{item.nama}, {item.rincian}</span>
+          <span className="block text-[13px] font-semibold text-stone-900">{item.judul}</span>
+          <span className="block text-xs text-stone-600 break-words">{item.nama}, {item.ringkas}</span>
           {lainnya > 0 && <span className="block mt-0.5 text-xs text-stone-500">dan {lainnya} notifikasi lainnya</span>}
         </span>
       </Link>
-      <button type="button" onClick={onTutup} aria-label="Tutup pemberitahuan" className="ui-btn-icon border-transparent"><X className="w-4 h-4" /></button>
+      <button type="button" onClick={onTutup} aria-label="Tutup pemberitahuan" className={TOMBOL_TUTUP}><X className="w-4 h-4" /></button>
     </div>,
     document.body
   );

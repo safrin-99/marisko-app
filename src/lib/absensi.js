@@ -118,17 +118,20 @@ export function jamPerSesi(jam = []) {
   };
 }
 
+const adaJam = (jam) => jam.some((j) => j >= AWAL_HARI);
 const KOSONG = { pagi: '', siang: '', sore: '' };
 
 // aturan: hasil susunAturan
+// hari.belumSelesai = absennya ditarik sebelum jam pulang: yang belum ada tidak ditanyakan dulu
 // hari: { libur, toleransi_pagi, toleransi_siang, toleransi_sore }; cuti: jenisCuti yang disetujui pada tanggal itu
 export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false, aturan = ATURAN }) {
   if (hari.libur) return { ...KOSONG, libur: true, periksa: false };
   if (koreksi.kode_hari) return { ...KOSONG, pagi: koreksi.kode_hari, penuh: true, periksa: false, dikoreksi: true };
 
-  const ada = jam.some((j) => j >= AWAL_HARI);
+  const ada = adaJam(jam);
   const adaKoreksi = SESI.some(({ kunci }) => koreksi[kunci]);
   if (!ada && !adaKoreksi && KODE_CUTI[cuti]) return { ...KOSONG, pagi: KODE_CUTI[cuti], penuh: true, periksa: false, dariCuti: true };
+  if (!ada && !adaKoreksi && !tanpaMesin && hari.belumSelesai) return { ...KOSONG, periksa: false };
   if (!ada && !adaKoreksi && !tanpaMesin) return { pagi: '?', siang: '?', sore: '?', kosong: true, periksa: true };
 
   const waktu = jamPerSesi(jam);
@@ -140,7 +143,7 @@ export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpa
     else if (!aturan[kunci]) hasil[kunci] = '';
     else if (tanpaMesin && !ada) hasil[kunci] = '.';
     else if (hari[`toleransi_${kunci}`]) hasil[kunci] = '.';
-    else if (!t) hasil[kunci] = setengah ? '' : '?'; // bagian hari yang sudah dijelaskan AS/IS tidak ditanyakan lagi
+    else if (!t) hasil[kunci] = setengah || hari.belumSelesai ? '' : '?'; // bagian hari yang sudah dijelaskan AS/IS tidak ditanyakan lagi
     else hasil[kunci] = (kunci === 'sore' ? t < aturan.sore.batas : t > aturan[kunci].batas) ? 'L' : '.';
   }
   return { ...hasil, dikoreksi: adaKoreksi, periksa: SESI.some(({ kunci }) => hasil[kunci] === '?') };
@@ -168,34 +171,88 @@ export function hitungRekap(daftarHari, dasar, hariSebulan, aturan = ATURAN) {
 // ---------- Satu bulan untuk semua orang (dipakai Rekap Absen dan Gaji Bulanan) ----------
 export const kunciHari = (id, tanggal) => `${id}|${tanggal}`;
 
+// Berapa orang yang absen per tanggal dan per bulan
+function hitungHadir(jam) {
+  const perHari = {}, perBulan = {};
+  for (const [k, j] of Object.entries(jam)) {
+    if (!adaJam(j)) continue;
+    const [id, t] = k.split('|');
+    perHari[t] = (perHari[t] || 0) + 1;
+    (perBulan[t.slice(0, 7)] ||= new Set()).add(id);
+  }
+  return { perHari, perBulan };
+}
+// SAKTI: Satu-dua orang yang absen saat tanggal merah tidak menjadikan hari itu hari kerja bagi semua orang.
+// Batasnya sepersepuluh supaya hari kerja yang mesinnya sebagian mati tidak ikut dianggap libur; admin bisa mengubahnya.
+const sepi = ({ perHari, perBulan }, t) => (perHari[t] || 0) <= (perBulan[t.slice(0, 7)]?.size || 0) / 10;
+
 // data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan }]
 export function hitungBulan(data, bulan, orang) {
   const tanggal = daftarTanggal(bulan);
-  const adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
+  const hadir = hitungHadir(data.jam);
+  const sampai = tanggal.filter((t) => hadir.perHari[t]).at(-1) || null;
+  // Hari terakhir di file tanpa satu pun absen sore = ditarik sebelum jam pulang
+  const belumSelesai = sampai && !Object.entries(data.jam).some(([k, j]) => k.endsWith(sampai) && jamPerSesi(j).sore) ? sampai : null;
   const hari = Object.fromEntries(tanggal.map((t) => {
     const h = data.hari[t] || {};
-    return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || !adaAbsen.has(t)) }];
+    return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || sepi(hadir, t)), belumSelesai: t === belumSelesai }];
   }));
+  const belumDiatur = (t) => !hariMinggu(t) && data.hari[t]?.libur == null;
+  const catatan = {
+    sampai, belumSelesai,
+    belumAda: sampai ? tanggal.filter((t) => t > sampai && belumDiatur(t)) : [],
+    liburOtomatis: sampai ? tanggal.filter((t) => t <= sampai && belumDiatur(t) && hari[t].libur).map((t) => ({ tanggal: t, jumlah: hadir.perHari[t] || 0 })) : [],
+    jumlahOrang: hadir.perBulan[bulan]?.size || 0,
+  };
   const baris = orang.map((o) => {
     const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: hari[t], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
     const khusus = data.dasar[o.id];
     const dasar = khusus ? khusus.dasar : o.gaji;
     return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length, o.aturan) };
   });
-  return { hari, baris };
+  return { hari, baris, catatan };
+}
+
+const menitJam = (j) => Number(j.slice(0, 2)) * 60 + Number(j.slice(3));
+
+// Daftar telat dan pulang cepat dari hasil hitungBulan: per orang (dengan tanggal, jam, dan menitnya),
+// dan `bersama` = sesi yang telatnya ramai-ramai, biasanya karena satu sebab (hujan, acara) dan bukan salah orangnya
+export function daftarTelat({ baris }, bulan, jam) {
+  const tanggal = daftarTanggal(bulan), ramai = {};
+  const orang = baris.map(({ o, kode, n }) => {
+    const aturan = o.aturan || ATURAN, rincian = [], hadir = { pagi: 0, siang: 0, sore: 0 };
+    kode.forEach((h, i) => {
+      if (h.libur || h.penuh || h.kosong) return;
+      const waktu = jamPerSesi(jam[kunciHari(o.id, tanggal[i])]);
+      for (const { kunci } of SESI) {
+        if (h[kunci] !== 'L' && h[kunci] !== '.') continue;
+        const r = (ramai[`${tanggal[i]}|${kunci}`] ||= { tanggal: tanggal[i], kunci, telat: 0, hadir: 0 });
+        hadir[kunci] += 1; r.hadir += 1;
+        if (h[kunci] !== 'L') continue;
+        r.telat += 1;
+        const j = waktu[kunci], batas = aturan[kunci]?.batas;
+        rincian.push({ tanggal: tanggal[i], kunci, jam: j, batas, menit: j && batas ? Math.abs(menitJam(j) - menitJam(batas)) : null, potongan: aturan[kunci]?.potongan || 0 });
+      }
+    });
+    // Lewat batas di hampir semua hari: lebih mungkin jam kerjanya memang berbeda
+    const selalu = SESI.filter(({ kunci }) => hadir[kunci] >= 5 && n[kunci] >= hadir[kunci] * 0.8).map(({ kunci }) => kunci);
+    return { o, n, rincian, hadir, selalu, menit: rincian.reduce((t, r) => t + (r.menit || 0), 0) };
+  }).filter((x) => x.rincian.length).sort((a, b) => b.n.potTelat - a.n.potTelat || b.rincian.length - a.rincian.length);
+  const bersama = Object.values(ramai).filter((r) => r.telat >= 4 && r.telat >= r.hadir * 0.4).sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+  return { orang, bersama };
 }
 
 // Hari cuti (C) per bulan selama setahun: { id: [jan, ..., des] }.
 // Cuti yang sudah disetujui ikut dihitung walau absen bulan itu belum diunggah.
 export function hitungCutiSetahun(data, tahun, orang) {
-  const terakhir = {}, adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
-  for (const t of adaAbsen) { const b = t.slice(0, 7); if (t > (terakhir[b] || '')) terakhir[b] = t; }
+  const terakhir = {}, hadir = hitungHadir(data.jam);
+  for (const t of Object.keys(hadir.perHari)) { const b = t.slice(0, 7); if (t > (terakhir[b] || '')) terakhir[b] = t; }
   const hasil = Object.fromEntries(orang.map((o) => [o.id, Array(12).fill(0)]));
   for (let b = 0; b < 12; b++) {
     const bulan = `${tahun}-${dua(b + 1)}`;
     for (const t of daftarTanggal(bulan)) {
       const h = data.hari[t] || {};
-      const kosong = !adaAbsen.has(t) && t < (terakhir[bulan] || ''); // hari kerja lain ada absennya = hari ini libur
+      const kosong = sepi(hadir, t) && t < (terakhir[bulan] || ''); // hari kerja lain ada absennya = hari ini libur
       if (h.libur ?? (hariMinggu(t) || kosong)) continue;
       for (const o of orang) {
         const k = kunciHari(o.id, t);

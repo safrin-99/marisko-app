@@ -8,7 +8,7 @@ export const PENERIMAAN = [
   { kunci: 'gaji_pokok', label: 'Gaji Pokok', sumber: 'Master Gaji' },
   { kunci: 'lembur', label: 'Lembur', sumber: 'Lembur', terkunci: true },
   { kunci: 'insentif_stnk', label: 'Insentif Pendaftaran STNK' },
-  { kunci: 'insentif_penjualan', label: 'Insentif Penjualan' },
+  { kunci: 'insentif_penjualan', label: 'Insentif Penjualan', sumber: 'menu Insentif' },
   { kunci: 'uang_canvasing', label: 'Uang Canvasing Pengganti Mkt' },
   { kunci: 'bonus_makeup', label: 'Bonus Make Up / Sepatu CS & Mkt' },
   { kunci: 'reward_kehadiran', label: 'Reward Kehadiran Mkt' },

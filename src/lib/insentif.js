@@ -1,13 +1,13 @@
 // Hitungan insentif penjualan. Semua fungsi di sini murni (tanpa database) supaya bisa diuji: npm test
 export const MASA_KERJA = [
-  { value: 'LAMA', label: 'Masa kerja 3 ke atas' },
-  { value: 'BARU', label: 'Masa kerja di bawah 3' },
+  { value: 'LAMA', label: 'Masa kerja 3 bulan ke atas' },
+  { value: 'BARU', label: 'Masa kontrak, di bawah 3 bulan' },
   { value: 'TIDAK', label: 'Tidak dapat gaji %' },
 ];
 export const KELOMPOK_BONUS = [
   { value: 'CS', label: 'Bonus target counter sales' },
-  { value: 'LAMA', label: 'Gaji % masa kerja 3 ke atas' },
-  { value: 'BARU', label: 'Gaji % masa kerja di bawah 3' },
+  { value: 'LAMA', label: 'Gaji % masa kerja 3 bulan ke atas' },
+  { value: 'BARU', label: 'Gaji % masa kontrak, di bawah 3 bulan' },
 ];
 // Counter sales punya tarif sendiri; marketing dan staf memakai tarif marketing
 export const kolomTarif = (bagian) => (bagian === 'CS' ? 'tarif_cs' : 'tarif_marketing');

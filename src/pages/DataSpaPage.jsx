@@ -11,7 +11,7 @@ import PilihanDropdown from '../components/PilihanDropdown';
 // walau nanti berisi ribuan baris dari Excel tahun-tahun sebelumnya.
 const PER_HALAMAN = 50;
 const MODAL_TUTUP = { isOpen: false, type: '', title: '', message: '', actionData: null };
-const KOLOM = ['No. BASTK', 'Tanggal BASTK', 'Leasing', 'Pemohon', 'Nama STNK', 'No. HP 1', 'No. HP 2', 'Pekerjaan', 'Desa/Kelurahan', 'Kecamatan', 'Unit', 'Jenis Motor', 'No. Rangka', 'No. Mesin', 'Type', 'Warna', 'OTR', 'DP Stor', 'DP Gross', 'Tenor', 'Angsuran', 'Subsidi', 'Sales', 'Keterangan'];
+const KOLOM = ['No. BASTK', 'Tanggal BASTK', 'Leasing', 'NIK', 'Pemohon', 'Nama STNK', 'No. HP 1', 'No. HP 2', 'Pekerjaan', 'Desa/Kelurahan', 'Kecamatan', 'Unit', 'Jenis Motor', 'No. Rangka', 'No. Mesin', 'Type', 'Warna', 'OTR', 'DP Stor', 'DP Gross', 'Tenor', 'Angsuran', 'Subsidi', 'Sales', 'Keterangan'];
 const BADGE_KETERANGAN = { 'ADMINISTRASI LENGKAP': 'ui-badge-success', 'MOTOROYAKU BELUM ADA': 'ui-badge-warning' };
 
 const formatTanggal = (tgl) => {
@@ -181,7 +181,7 @@ export default function DataSpaPage() {
               <thead className="ui-thead">
                 <tr>
                   {KOLOM.map((k) => <th key={k} className={`ui-th ${k === 'Unit' ? 'text-right' : ''}`}>{k}</th>)}
-                  {/* Aksi menempel di kanan agar Edit/Del terlihat tanpa menggeser 24 kolom */}
+                  {/* Aksi menempel di kanan agar Edit/Del terlihat tanpa menggeser 25 kolom */}
                   <th className="ui-th text-right sticky right-0 z-10 bg-stone-50 shadow-[inset_1px_-1px_0_var(--color-stone-200)]">Aksi</th>
                 </tr>
               </thead>
@@ -198,6 +198,7 @@ export default function DataSpaPage() {
                       <td className="ui-td ui-docno">{row.no_bastk}</td>
                       <td className="ui-td">{formatTanggal(row.tanggal_bastk)}</td>
                       <td className="ui-td">{labelPembiayaan(row.leasing)}</td>
+                      <td className="ui-td font-mono">{row.nik || '-'}</td>
                       <td className="ui-td font-semibold text-stone-900 uppercase">{row.pemohon}</td>
                       <td className="ui-td uppercase">{row.nama_stnk || '-'}</td>
                       <td className="ui-td font-mono">{row.no_hp1 || '-'}</td>

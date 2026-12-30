@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hitungGaji, labelDurasi, menitLembur, sisaCuti, upahLembur } from './gaji.js';
-import { hitungBulan, hitungCutiSetahun, kunciHari } from './absensi.js';
+import { gajiSejakMasuk, hitungGaji, labelDurasi, menitLembur, sisaCuti, upahLembur } from './gaji.js';
+import { hitungBulan, daftarTanggal, hitungCutiSetahun, kunciHari } from './absensi.js';
 
 // Semua nama dan angka di sini karangan.
 const kosong = { jam: {}, koreksi: {}, hari: {}, cuti: {}, dasar: {}, mesinOrang: {}, akhirMesin: {} };
@@ -21,6 +21,13 @@ test('gaji: isian kosong memakai otomatis, isian 0 benar-benar nol', () => {
   assert.equal(g.pot_bpjs, 82000);
   assert.equal(g.lembur, 100000); // lembur hanya dari menu Lembur
   assert.equal(g.bersih, 2600000 - 632000);
+});
+
+test('mulai kerja di tengah bulan: gaji pokok per hari kalender', () => {
+  const tgl = daftarTanggal('2026-12');
+  assert.deepEqual(gajiSejakMasuk(3100000, tgl, '2026-12-08'), { gaji: 2400000, hari: 24, sebulan: 31 });
+  for (const masuk of [null, undefined, '2025-03-10', '2026-12-01']) assert.equal(gajiSejakMasuk(3100000, tgl, masuk).gaji, 3100000);
+  assert.equal(gajiSejakMasuk(0, tgl, '2026-12-08').gaji, 0);
 });
 
 test('sisa cuti dibayar gaji / 30 per hari, tidak pernah minus', () => {

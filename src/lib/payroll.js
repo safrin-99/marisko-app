@@ -36,7 +36,7 @@ export const pesanGagal = (error, cadangan) => {
   return cadangan;
 };
 
-export const muatKaryawan = () => ambilSemua(() => supabase.from('karyawan').select('id, nama, jabatan').order('nama').order('id'));
+export const muatKaryawan = () => ambilSemua(() => supabase.from('karyawan').select('id, nama, jabatan, tanggal_masuk').order('nama').order('id'));
 
 // Muat data satu halaman dan muat ulang saat `kunci` (bulan/tahun) berganti. `muat` harus fungsi tetap di luar komponen.
 export function useMuat(muat, kunci) {
@@ -119,7 +119,8 @@ export async function muatAbsen(awal, akhir) {
     bulanan.filter((t) => t >= c.tglMulai && t <= c.tglSelesai).forEach((t) => { cutiOrang[kunciHari(id, t)] = c.jenisCuti; });
   }
   return {
-    orang: karyawan.map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !mesinOrang[k.id], aturan: susunAturan(jamKerja.kelompokUntuk(k.jabatan), gaji[k.id]?.status_kerja || 'TETAP') })),
+    // Yang baru mulai kerja setelah rentang ini belum ikut
+    orang: karyawan.filter((k) => !(k.tanggal_masuk > akhir)).map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !mesinOrang[k.id], aturan: susunAturan(jamKerja.kelompokUntuk(k.jabatan), gaji[k.id]?.status_kerja || 'TETAP') })),
     jam: jamOrang,
     mesinOrang,
     akhirMesin: akhirPerMesin(jam),
@@ -177,6 +178,7 @@ export async function muatGaji(bulan) {
   const periksa = baris.reduce((t, b) => t + b.periksa, 0);
   const tanpaGaji = absen.orang.filter((o) => !o.punyaGaji && !o.tanpaMesin).map((o) => o.nama);
   const minus = baris.filter((b) => b.bersih < 0).map((b) => b.nama);
+  const tengahBulan = orang.filter((o) => o.gaji > 0 && o.tanggal_masuk > awal && isianOrang[o.id]?.gaji_pokok == null).map((o) => `${o.nama} (${labelTanggal(o.tanggal_masuk)})`);
   const belumLengkap = insentif.orang.filter((o) => o.kurang.length).map((o) => o.nama[0]);
   // Di slip lama, gaji % dan bonus target pernah ditulis sebagai gaji pokok
   const bonusDanPokok = baris.filter((b) => b.gaji_pokok > 0 && b.isian.insentif_penjualan == null && insentif.perKaryawan[b.karyawan_id]?.bonus > 0 && insentif.perKaryawan[b.karyawan_id].bagian !== 'STAF').map((b) => b.nama);
@@ -189,6 +191,7 @@ export async function muatGaji(bulan) {
     ...catatan.belumLengkap.map((a) => ({ teks: `${teksBelumLengkap(a)}, jadi sisanya belum terhitung.`, ke: '/payroll/absensi', tautan: 'Unggah absen' })),
     catatan.belumAda.length > 0 && { teks: `Absen baru sampai ${labelTanggal(catatan.sampai)}. Unggah ulang setelah bulan selesai.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     periksa > 0 && { teks: `${periksa} absen kosong belum diputuskan dan belum dipotong.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
+    tengahBulan.length > 0 && { teks: `Mulai kerja di tengah bulan, tetapi gaji pokoknya masih sebulan penuh: ${tengahBulan.join('; ')}. Ubah lewat Isi bila dibayar sebagian.` },
     tanpaGaji.length > 0 && { teks: `Tidak ikut dihitung karena gajinya belum diisi: ${tanpaGaji.join(', ')}.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },
     minus.length > 0 && { teks: `Potongan lebih besar dari penerimaan: ${minus.join(', ')}.` },
   ].filter(Boolean);

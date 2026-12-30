@@ -38,13 +38,14 @@ export function susunRekap({ insentif, karyawan, lokasiLain = {} }) {
   const kosong = salesTanpaJual(insentif).map((s) => ({ nama: [s.nama], bagian: s.bagian, masa_kerja: s.masa_kerja || '', karyawan_id: s.karyawan_id, unit: 0, rincian: [], perUnit: 0, bonus: 0, total: 0, kurang: [] }));
   const orang = [...insentif.orang, ...kosong].map((o) => ({ ...o, tampil: o.nama.join(', '), lokasi: lokasi(o.nama), sebutan: sebutan(o.bagian, jabatan.get(o.karyawan_id)), target: atur.get(o.nama[0])?.target || 0 }))
     .sort((a, z) => URUT_BAGIAN.indexOf(a.bagian) - URUT_BAGIAN.indexOf(z.bagian) || z.unit - a.unit || a.tampil.localeCompare(z.tampil));
+  const kantor = (lokasiKantor) => insentif.kantor.filter((k) => (k.kategori || INDUK) === lokasiKantor);
   const staf = (o) => ['CS', 'STAF'].includes(o.bagian);
   return {
     sheet: [
-      { nama: 'STAF', judul: 'REKAP PENJUALAN SALES', warna: 'FFFF0000', kantor: insentif.unitKantor, orang: orang.filter((o) => o.lokasi === INDUK && staf(o)) },
+      { nama: 'STAF', judul: 'REKAP PENJUALAN SALES', warna: 'FFFF0000', kantor: kantor(INDUK), orang: orang.filter((o) => o.lokasi === INDUK && staf(o)) },
       { nama: 'ALL MARKETING', judul: 'REKAP PENJUALAN MARKETING', warna: 'FF92D050', orang: orang.filter((o) => o.lokasi === INDUK && !staf(o)) },
-      { nama: 'POS BUOL', judul: 'REKAP PENJUALAN POS BUOL', warna: 'FF00B0F0', orang: orang.filter((o) => o.lokasi === BUOL) },
-      { nama: 'POS LAKEA', judul: 'REKAP PENJUALAN POS LAKEA', warna: 'FFFFC000', orang: orang.filter((o) => o.lokasi === LAKEA) },
+      { nama: 'POS BUOL', judul: 'REKAP PENJUALAN POS BUOL', warna: 'FF00B0F0', kantor: kantor(BUOL), orang: orang.filter((o) => o.lokasi === BUOL) },
+      { nama: 'POS LAKEA', judul: 'REKAP PENJUALAN POS LAKEA', warna: 'FFFFC000', kantor: kantor(LAKEA), orang: orang.filter((o) => o.lokasi === LAKEA) },
     ],
     kelompok: [
       { jabatan: 'COUNTER SALES', bonus: 'CAPAI TARGET', orang: orang.filter((o) => o.bagian === 'CS') },
@@ -110,7 +111,7 @@ function sheetHarga(ws, tarif, aturan) {
 }
 
 // Satu sheet rekap. letak: orang -> alamat baris Jumlah-nya, untuk dibaca dasbor.
-function sheetRekap(ws, { nama, judul, orang, kantor }, periode, alamat, letak) {
+function sheetRekap(ws, { nama, judul, orang, kantor = [] }, periode, alamat, letak) {
   kepala(ws, 'G', judul, periode);
   judulTabel(ws, 3, ['NO', 'MARKETING', 'UNIT YANG TERJUAL', '', 'JUMLAH UNIT', 'NILAI', 'KET']);
   ws.mergeCells('C3:D3');
@@ -157,11 +158,30 @@ function sheetRekap(ws, { nama, judul, orang, kantor }, periode, alamat, letak) 
   ws.getCell(`E${no}`).value = jumlah.length ? rumus(tambah('E'), jumlahkan(orang, 'unit')) : 0;
   ws.getCell(`F${no}`).value = jumlah.length ? rumus(tambah('F'), jumlahkan(orang, 'perUnit')) : 0;
   ws.getCell(`F${no}`).numFmt = RP;
-  if (kantor) {
-    no += 1; ws.getRow(no).height = 25;
-    const merah = { font: huruf({ bold: true, color: { argb: 'FFFF0000' } }) };
-    barisGaya(ws, no, 'ABCDE', merah); ws.mergeCells(`A${no}:D${no}`);
-    ws.getCell(`A${no}`).value = 'KANTOR (TANPA INSENTIF)'; ws.getCell(`E${no}`).value = kantor;
+  // Penjualan kantor ditulis setelah TOTAL: unitnya ikut total penjualan, nilainya tidak ikut insentif
+  if (kantor.length) {
+    const tinggi = (Math.max(kantor.length, 2) + 1) * 20 + 50;
+    if (orang.length && terpakai + 25 + tinggi > HALAMAN) ws.getRow(no).addPageBreak();
+    const total = no, awal = no + 1, akhir = awal + Math.max(kantor.length, 2), unit = jumlahkan(kantor, 'unit');
+    for (no = awal; no <= akhir; no += 1) {
+      const m = kantor[no - awal];
+      ws.getRow(no).height = 20;
+      barisGaya(ws, no, 'ABEFG', { border: SAMPING });
+      isi(ws, `C${no}`, '-', { border: { left: GARIS } });
+      isi(ws, `D${no}`, m && (m.motor || 'JENIS MOTOR KOSONG'), { border: { right: GARIS }, alignment: { vertical: 'middle', shrinkToFit: true } });
+      if (m) { ws.getCell(`E${no}`).value = m.unit; ws.getCell(`F${no}`).value = '-'; }
+    }
+    isi(ws, `B${awal}`, 'KANTOR', { font: huruf({ bold: true, color: { argb: 'FFFF0000' } }), fill: KUNING, border: SAMPING });
+    ws.getCell(`G${awal}`).value = 'TANPA INSENTIF';
+    const penutup = (teks, rumusUnit, hasil, fill) => {
+      ws.getRow(no).height = 25;
+      barisGaya(ws, no, 'ABCDEFG', { font: huruf({ bold: true }), fill });
+      ws.mergeCells(`A${no}:D${no}`);
+      ws.getCell(`A${no}`).value = teks; ws.getCell(`E${no}`).value = rumus(rumusUnit, hasil); ws.getCell(`F${no}`).value = '-';
+    };
+    penutup('Jumlah', `SUM(E${awal}:E${akhir})`, unit, ABU);
+    no += 1;
+    penutup('TOTAL UNIT TERMASUK KANTOR', `E${total}+E${no - 1}`, jumlahkan(orang, 'unit') + unit, KUNING);
   }
   ws.views = [{ state: 'frozen', ySplit: 3, showGridLines: false }];
   // Pemisah halaman diabaikan Excel bila memakai "muat satu halaman", jadi lebarnya diatur lewat skala

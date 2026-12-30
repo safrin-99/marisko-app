@@ -21,11 +21,17 @@ export function hitungInsentif({ baris, sales, tarif, aturan }) {
   const atur = new Map(sales.map((s) => [s.nama, s]));
   const harga = new Map(tarif.map((t) => [rapi(t.jenis_motor), t]));
   const kelompok = new Map();
+  // Penjualan kantor tidak mendapat insentif, tetapi tetap dirinci per motor. { kategori, motor, unit }
+  const kantor = new Map();
   let unitKantor = 0, tanpaNama = 0;
   for (const r of baris) {
     const nama = rapi(r.nama_sales), s = atur.get(nama), unit = r.unit ?? 1;
     if (!nama) { tanpaNama += unit; continue; }
-    if (s?.bagian === 'KANTOR') { unitKantor += unit; continue; }
+    if (s?.bagian === 'KANTOR') {
+      const motor = rapi(r.jenis_motor), k = `${r.kategori}|${motor}`, ada = kantor.get(k) || { kategori: r.kategori, motor, unit: 0 };
+      ada.unit += unit; kantor.set(k, ada); unitKantor += unit;
+      continue;
+    }
     // Dua panggilan milik satu karyawan dijumlahkan, karena gaji % dihitung dari semua unitnya
     const kunci = s?.karyawan_id || nama;
     if (!kelompok.has(kunci)) kelompok.set(kunci, { panggilan: new Map(), motor: new Map() });
@@ -58,7 +64,7 @@ export function hitungInsentif({ baris, sales, tarif, aturan }) {
   }
   const jumlah = (kunci) => orang.reduce((t, o) => t + o[kunci], 0);
   return {
-    orang, unitKantor, tanpaNama, perUnit: jumlah('perUnit'), bonus: jumlah('bonus'), total: jumlah('total'),
+    orang, kantor: [...kantor.values()].sort((a, z) => z.unit - a.unit || a.motor.localeCompare(z.motor)), unitKantor, tanpaNama, perUnit: jumlah('perUnit'), bonus: jumlah('bonus'), total: jumlah('total'),
     tanpaTarif: [...tanpaTarif.values()].map((t) => ({ ...t, kolom: [...t.kolom] })),
     perKaryawan: Object.fromEntries(orang.filter((o) => o.karyawan_id).map((o) => [o.karyawan_id, o])),
   };

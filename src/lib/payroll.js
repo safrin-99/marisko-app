@@ -62,6 +62,9 @@ export function useMuat(muat, kunci) {
   return { data, isLoading, gagal, muatUlang };
 }
 
+// Isi PilihanDropdown untuk memilih karyawan
+export const opsiKaryawan = (karyawan) => karyawan.map((k) => ({ value: k.id, label: k.nama, keterangan: k.jabatan }));
+
 // Kunci yang masih berlaku untuk satu bulan (tanggal awal bulan), atau null
 export async function muatKunci(awal) {
   const { data, error } = await supabase.from('payroll_kunci').select('id, rincian, dikunci_pada').eq('bulan', awal).is('dibuka_pada', null);

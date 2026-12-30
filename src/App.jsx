@@ -44,6 +44,7 @@ const InputSpaPage = muatHalaman(() => import('./pages/InputSpaPage'));
 const DataSpaPage = muatHalaman(() => import('./pages/DataSpaPage'));
 const ImporPenjualanPage = muatHalaman(() => import('./pages/ImporPenjualanPage'));
 const LaporanPenjualanPage = muatHalaman(() => import('./pages/LaporanPenjualanPage'));
+const LeasingPage = muatHalaman(() => import('./pages/LeasingPage'));
 const InsentifPage = muatHalaman(() => import('./pages/InsentifPage'));
 const TarifInsentifPage = muatHalaman(() => import('./pages/TarifInsentifPage'));
 const MasterGajiPage = muatHalaman(() => import('./pages/MasterGajiPage'));
@@ -261,6 +262,7 @@ export default function App() {
                 <Route path="/penjualan/data-spa" element={<AdminRoute><DataSpaPage /></AdminRoute>} />
                 <Route path="/penjualan/impor" element={<AdminRoute><ImporPenjualanPage /></AdminRoute>} />
                 <Route path="/penjualan/laporan" element={<AdminRoute><LaporanPenjualanPage /></AdminRoute>} />
+                <Route path="/penjualan/leasing" element={<AdminRoute><LeasingPage /></AdminRoute>} />
                 <Route path="/penjualan/insentif" element={<AdminRoute><InsentifPage /></AdminRoute>} />
                 <Route path="/penjualan/tarif" element={<AdminRoute><TarifInsentifPage /></AdminRoute>} />
 

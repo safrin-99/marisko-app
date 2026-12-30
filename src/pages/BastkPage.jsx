@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 // SAKTI: Menambahkan Search pada import lucide-react
-import { FileText, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, Search, ScanLine, Info, ClipboardPaste } from 'lucide-react';
+import { FileText, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, Search, ScanLine, Info, ClipboardPaste } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
 import { tempelGambarPas } from '../lib/gambarPdf';
 import { scanKtp, susunAlamat } from '../lib/bacaKtp';
 import { jsPDF } from "jspdf";
-import { DAFTAR_KATEGORI, OPSI_PEMBIAYAAN } from '../lib/pilihanBastk';
+import { DAFTAR_KATEGORI } from '../lib/pilihanBastk';
+import { useLeasing } from '../lib/leasing';
+import PilihanDropdown from '../components/PilihanDropdown';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 
@@ -71,9 +73,8 @@ export default function BastkPage() {
   const [warna, setWarna] = useState('');
   const [hadiah, setHadiah] = useState('');
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-
-  const opsiPembiayaan = OPSI_PEMBIAYAAN;
+  const leasing = useLeasing();
+  const opsiPembiayaan = leasing.daftar.map((l) => ({ value: l.kode, label: l.nama_bastk })); // termasuk yang disembunyikan, untuk mencetak ulang surat lama
 
   const fetchSettingsImages = async () => {
     try {
@@ -510,22 +511,9 @@ export default function BastkPage() {
                   <div><label className={labelClass}>Nomor Surat (BASTK)</label><input type="text" value={noSurat} onChange={(e)=>setNoSurat(e.target.value)} required placeholder="Contoh: 6526/MP/BL/III/2026" className={inputClass} /></div>
                   <div><label className={labelClass}>Tanggal Serah Terima</label><input type="date" value={tglSerah} onChange={(e)=>setTglSerah(e.target.value)} required className={inputClass} /></div>
 
-                  <div className="relative">
+                  <div>
                     <label className={labelClass}>Jenis Pembiayaan</label>
-                    <div onClick={() => setIsDropdownOpen(!isDropdownOpen)} className={`${inputClass} flex items-center justify-between cursor-pointer select-none ${isDropdownOpen ? 'border-stone-900 ring-3 ring-brand/45' : ''}`}>
-                      <span className={jenisPembiayaan ? 'text-stone-900 font-medium' : 'text-stone-500 truncate pr-2'}>{jenisPembiayaan ? opsiPembiayaan.find(o => o.value === jenisPembiayaan)?.label : '-- Pilih Pembiayaan --'}</span>
-                      <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 flex-shrink-0 ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                    </div>
-                    {isDropdownOpen && (
-                      <>
-                        <div className="fixed inset-0 z-10" onClick={() => setIsDropdownOpen(false)}></div>
-                        <div className="ui-menu">
-                          {opsiPembiayaan.map((opt) => (
-                            <div key={opt.value} onClick={() => { setJenisPembiayaan(opt.value); setIsDropdownOpen(false); }} className={jenisPembiayaan === opt.value ? 'ui-menu-item-active' : 'ui-menu-item'}>{opt.label}</div>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                    <PilihanDropdown value={jenisPembiayaan} onChange={setJenisPembiayaan} options={leasing.opsi('nama_bastk', jenisPembiayaan)} placeholder="-- Pilih Pembiayaan --" />
                   </div>
 
                   <div><label className={labelClass}>Nama Lengkap Konsumen</label><input type="text" value={namaKonsumen} onChange={(e)=>setNamaKonsumen(e.target.value)} required placeholder="Sesuai KTP" className={inputClass} /></div>

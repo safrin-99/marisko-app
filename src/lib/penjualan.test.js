@@ -35,12 +35,13 @@ test('leasing dealer diterjemahkan, tanda "-" menjadi kosong, HP angka diberi no
   const s = bacaSheetPenjualan(sheet(
     baris({ leasing: 'ADIRA DH MANDALA', hp: 81200000002, ket: 'TIDAK ADA MOTORYAKU' }),
     baris({ leasing: 'ADMF' }),
+    baris({ leasing: 'PT. 1204 ADIRA SYARIEF MANSYUR' }),
     baris({ leasing: 'cash ', gross: '-', tenor: '-', angsuran: '-', subsidi: '-' }),
   )).baris.map((b) => b.data);
-  assert.deepEqual(s.map((d) => d.leasing), ['MANDALA', 'ADIRA', 'CASH']);
+  assert.deepEqual(s.map((d) => d.leasing), ['MANDALA', 'ADIRA', 'MANDALA', 'CASH']);
   assert.equal(s[0].no_hp1, '081200000002');
   assert.equal(s[0].keterangan, 'MOTOROYAKU BELUM ADA');
-  assert.deepEqual([s[2].dp_gross, s[2].tenor, s[2].angsuran, s[2].subsidi], [0, null, 0, 0]);
+  assert.deepEqual([s[3].dp_gross, s[3].tenor, s[3].angsuran, s[3].subsidi], [0, null, 0, 0]);
 });
 
 test('nomor cadangan dihitung, baris total dan sheet lain dilewati, judul sales kosong tetap terbaca', () => {

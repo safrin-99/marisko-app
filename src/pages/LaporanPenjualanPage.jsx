@@ -6,7 +6,8 @@ import { formatRupiah, parseNumber } from '../lib/angka';
 import { daftarTanggal } from '../lib/absensi';
 import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, pesanGagal, useMuat } from '../lib/payroll';
 import { DAFTAR_KATEGORI } from '../lib/pilihanBastk';
-import { BAGIAN, LOKASI, hitungLaporan, singkatLeasing } from '../lib/penjualan';
+import { BAGIAN, LOKASI, LEASING_SINGKAT, hitungLaporan } from '../lib/penjualan';
+import { useLeasing } from '../lib/leasing';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import AturSales from '../components/AturSales';
 import Modal from '../components/Modal';
@@ -86,6 +87,7 @@ function TabelUrut({ judul, kolom, baris, kosong }) {
 export default function LaporanPenjualanPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatLaporan, bulan);
+  const leasing = useLeasing();
   const [form, setForm] = useState(null); // target per lokasi yang sedang diisi
   const [aturNama, setAturNama] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -101,7 +103,7 @@ export default function LaporanPenjualanPage() {
     muatUlang();
   };
 
-  const kolomLeasing = L ? L.leasing.filter((l) => l.unit || singkatLeasing(l.kunci) !== l.kunci || l.kunci === 'FIF') : [];
+  const kolomLeasing = L ? L.leasing.filter((l) => l.unit || l.kunci in LEASING_SINGKAT) : [];
   const belumDaftar = L ? L.sales.filter((s) => s.nama && !s.terdaftar).length : 0;
 
   return (
@@ -155,7 +157,7 @@ export default function LaporanPenjualanPage() {
                 <ul className="divide-y divide-stone-100">
                   {kolomLeasing.map((l) => (
                     <li key={l.kunci} className="px-5 py-2.5">
-                      <p className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold text-stone-900">{singkatLeasing(l.kunci)}</span><span className="tabular-nums text-stone-600"><b className="text-stone-900">{l.unit}</b> unit, {persen(l.unit, L.unit)}%</span></p>
+                      <p className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold text-stone-900">{(l.kunci ? leasing.sebut(l.kunci, 'singkat') : 'Belum diisi')}</span><span className="tabular-nums text-stone-600"><b className="text-stone-900">{l.unit}</b> unit, {persen(l.unit, L.unit)}%</span></p>
                       <span className="block mt-1.5"><Batang nilai={l.unit} dari={L.unit} /></span>
                     </li>
                   ))}
@@ -172,7 +174,7 @@ export default function LaporanPenjualanPage() {
               </div></div>
               <div className="overflow-auto max-h-[640px] ui-scroll-thin">
                 <table className="ui-table">
-                  <thead className="ui-thead"><tr><th className="ui-th">Sales</th><th className="ui-th">Bagian</th>{kolomLeasing.map((l) => <th key={l.kunci} className="ui-th text-right">{singkatLeasing(l.kunci)}</th>)}<th className="ui-th text-right">Total</th><th className="ui-th text-right">Target</th><th className="ui-th">Hasil</th><th className="ui-th text-right">Aksi</th></tr></thead>
+                  <thead className="ui-thead"><tr><th className="ui-th">Sales</th><th className="ui-th">Bagian</th>{kolomLeasing.map((l) => <th key={l.kunci} className="ui-th text-right">{(l.kunci ? leasing.sebut(l.kunci, 'singkat') : 'Belum diisi')}</th>)}<th className="ui-th text-right">Total</th><th className="ui-th text-right">Target</th><th className="ui-th">Hasil</th><th className="ui-th text-right">Aksi</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
                     {L.sales.map((s) => (
                       <tr key={s.nama} className="ui-tr">

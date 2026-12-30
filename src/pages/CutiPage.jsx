@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { FileSignature, Edit, Trash2, RefreshCw, Clock, ChevronDown, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download } from 'lucide-react';
+import { FileSignature, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download } from 'lucide-react';
+import PilihanDropdown from '../components/PilihanDropdown';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
 import { tempelGambarPas } from '../lib/gambarPdf';
@@ -31,7 +32,6 @@ export default function CutiPage() {
   const [tglSelesai, setTglSelesai] = useState('');
   const [alasan, setAlasan] = useState('');
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // SAKTI: Nama dari Data Karyawan (ADMIN: semua, KARYAWAN: dirinya sendiri). Nama yang persis sama membuat
   // notifikasi keputusan cuti sampai ke akun yang tepat; nama di luar daftar tetap boleh diketik.
@@ -516,18 +516,9 @@ export default function CutiPage() {
                 <h3 className="ui-section-title"><span className="ui-step">1</span>Data Pegawai & Cuti</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-4">
                   <div><label className={labelClass}>No. Registrasi / Cuti</label><input type="text" value={noCuti} onChange={(e)=>setNoCuti(e.target.value)} required placeholder="Contoh: CT/101/2026" className={inputClass} /></div>
-                  <div className="relative">
+                  <div>
                     <label className={labelClass}>Jenis Cuti / Izin</label>
-                    <div onClick={() => setIsDropdownOpen(!isDropdownOpen)} className={`${inputClass} flex items-center justify-between cursor-pointer select-none ${isDropdownOpen ? 'border-stone-900 ring-3 ring-brand/45' : ''}`}>
-                      <span className={jenisCuti ? 'text-stone-900 font-medium' : 'text-stone-500'}>{jenisCuti ? opsiCuti.find(o => o.value === jenisCuti)?.label : '-- Pilih Kategori Cuti --'}</span>
-                      <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 ${isDropdownOpen ? 'rotate-180' : ''}`} />
-                    </div>
-                    {isDropdownOpen && (
-                      <><div className="fixed inset-0 z-10" onClick={() => setIsDropdownOpen(false)}></div>
-                      <div className="ui-menu">
-                        {opsiCuti.map((opt) => (<div key={opt.value} onClick={() => { setJenisCuti(opt.value); setIsDropdownOpen(false); }} className={jenisCuti === opt.value ? 'ui-menu-item-active' : 'ui-menu-item'}>{opt.label}</div>))}
-                      </div></>
-                    )}
+                    <PilihanDropdown value={jenisCuti} onChange={setJenisCuti} options={opsiCuti} placeholder="-- Pilih Kategori Cuti --" />
                   </div>
                   <div><label className={labelClass}>Nama Pegawai</label><input type="text" list="daftar-karyawan" value={namaPegawai} onChange={(e)=>ubahNamaPegawai(e.target.value)} required placeholder="Contoh: AUFAR" className={inputClass} /><datalist id="daftar-karyawan">{daftarKaryawan.map((k) => <option key={k.nama} value={k.nama}>{k.jabatan}</option>)}</datalist></div>
                   <div><label className={labelClass}>Posisi / Jabatan</label><input type="text" value={jabatan} onChange={(e)=>setJabatan(e.target.value)} required placeholder="Contoh: STAFF ADMIN" className={inputClass} /></div>

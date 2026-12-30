@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { FolderOpen, Table2, RefreshCw, Search, X, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { OPSI_PEMBIAYAAN, labelPembiayaan } from '../lib/pilihanBastk';
+import { useLeasing } from '../lib/leasing';
 import { formatRupiah } from '../lib/angka';
 import PilihanDropdown from '../components/PilihanDropdown';
 
@@ -28,6 +28,7 @@ export default function DataSpaPage() {
   const [halaman, setHalaman] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [gagal, setGagal] = useState(false);
+  const daftarLeasing = useLeasing();
   const [leasing, setLeasing] = useState('');
   const [sales, setSales] = useState('');
   const [ketikCari, setKetikCari] = useState('');
@@ -107,7 +108,7 @@ export default function DataSpaPage() {
 
   const opsiLeasing = [
     { value: '', label: 'Semua Leasing' },
-    ...[...new Set([...OPSI_PEMBIAYAAN.map((o) => o.value), ...pilihan.leasing])].map((v) => ({ value: v, label: labelPembiayaan(v) })),
+    ...[...new Set([...daftarLeasing.opsi().map((o) => o.value), ...pilihan.leasing])].map((v) => ({ value: v, label: daftarLeasing.sebut(v) })),
   ];
   const opsiSales = [{ value: '', label: 'Semua Sales' }, ...pilihan.sales.map((v) => ({ value: v, label: v }))];
   const adaFilter = leasing || sales || ketikCari;
@@ -197,7 +198,7 @@ export default function DataSpaPage() {
                     <tr key={row.id} className="ui-tr">
                       <td className="ui-td ui-docno">{row.no_bastk}</td>
                       <td className="ui-td">{formatTanggal(row.tanggal_bastk)}</td>
-                      <td className="ui-td">{labelPembiayaan(row.leasing)}</td>
+                      <td className="ui-td">{daftarLeasing.sebut(row.leasing)}</td>
                       <td className="ui-td font-mono">{row.nik || '-'}</td>
                       <td className="ui-td font-semibold text-stone-900 uppercase">{row.pemohon}</td>
                       <td className="ui-td uppercase">{row.nama_stnk || '-'}</td>

@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Fingerprint, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { ambilSemua, bulanTersimpan, labelTanggal, muatKaryawan, opsiKaryawan, pesanGagal, simpanBulan } from '../lib/payroll';
+import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, opsiKaryawan, pesanGagal, simpanBulan } from '../lib/payroll';
 import { bacaExcel } from '../lib/bacaExcel';
 import { MESIN, bacaLaporanMesin, daftarTanggal } from '../lib/absensi';
 import PilihBerkasExcel from '../components/PilihBerkasExcel';
@@ -31,6 +31,8 @@ export default function AbsensiPage() {
   const [cari, setCari] = useState('');
   const [cariId, setCariId] = useState(''); // di daftar pasangan file yang baru diunggah
 
+  const kartuLaporan = useRef(null);
+
   const muatData = useCallback(async (masihDipakai = () => true) => {
     setIsLoading(true);
     const tgl = daftarTanggal(bulan);
@@ -54,6 +56,9 @@ export default function AbsensiPage() {
     muatData(() => aktif);
     return () => { aktif = false; };
   }, [muatData]);
+
+  // SAKTI: Tombol Simpan Absen harus langsung terlihat setelah file dipilih. Dulu ada di bawah daftar panjang dan admin mengira unggahannya sudah tersimpan.
+  useEffect(() => { if (laporan?.berkas) kartuLaporan.current?.scrollIntoView({ block: 'start' }); }, [laporan?.berkas]);
 
   const bacaBerkas = async (file) => {
     setMembaca(true); setPesan(null); setLaporan(null); setPilihan({}); setCariId('');
@@ -81,7 +86,10 @@ export default function AbsensiPage() {
   const daftar = laporan?.daftar || [];
   const belumMesin = daftar.some((l) => !l.mesin);
   const mesinKembar = new Set(daftar.map((l) => l.mesin)).size !== daftar.length;
-  const belumPilih = daftar.reduce((t, l) => t + l.orang.filter((o) => !pilihanUntuk(l.mesin, o).nilai).length, 0);
+  const belumPilih = daftar.flatMap((l) => l.orang.filter((o) => !pilihanUntuk(l.mesin, o).nilai).map((o) => o.nama || `ID ${o.id}`));
+  const sebutBelum = `${belumPilih.slice(0, 3).join(', ')}${belumPilih.length > 3 ? `, dan ${belumPilih.length - 3} lainnya` : ''}`;
+  // Nomor yang belum pernah dipasangkan di atas. Urutannya tidak ikut pilihan yang sedang diisi, supaya baris tidak meloncat.
+  const urutOrang = (l) => { const baru = (o) => !pasangan.some((p) => p.mesin === l.mesin && p.id_mesin === o.id); return [...l.orang.filter(baru), ...l.orang.filter((o) => !baru(o))]; };
 
   const simpan = async () => {
     setIsSubmitting(true); setPesan(null);
@@ -137,10 +145,10 @@ export default function AbsensiPage() {
       </div>
 
       {laporan && (
-        <div className="ui-card overflow-hidden">
+        <div ref={kartuLaporan} className="ui-card overflow-hidden">
           <div className="ui-card-header"><div>
             <h3 className="ui-card-title">Pasangkan Nomor ID ke Karyawan</h3>
-            <p className="mt-1 text-xs text-stone-500">{laporan.berkas}. Belum ada yang tersimpan. Pasangan diingat untuk bulan berikutnya.</p>
+            <p className="mt-1 text-xs text-stone-500">{laporan.berkas}. Belum tersimpan sampai Anda menekan Simpan Absen.</p>
           </div><KolomCari value={cariId} onChange={setCariId} placeholder="Cari nama / ID mesin..." label="Cari nomor ID" /></div>
           {daftar.map((l, i) => (
             <div key={l.sheet} className="border-b border-stone-200">
@@ -149,11 +157,11 @@ export default function AbsensiPage() {
                 <span className="ui-filter-label">File ini dari</span>
                 <PilihanDropdown ukuran="filter" value={l.mesin} onChange={(v) => ubahMesin(i, v)} options={MESIN} placeholder="Pilih mesin" className="w-full sm:w-44" />
               </div>
-              <div className="overflow-x-auto ui-scroll-thin">
+              <div className="overflow-auto max-h-56 sm:max-h-80 ui-scroll-thin">
                 <table className="ui-table">
                   <thead className="ui-thead"><tr><th className="ui-th">ID</th><th className="ui-th">Nama di Mesin</th><th className="ui-th text-right">Hari Terisi</th><th className="ui-th">Karyawan</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {l.orang.filter((o) => cocokCari(cariId, o.id, o.nama)).map((o) => {
+                    {urutOrang(l).filter((o) => cocokCari(cariId, o.id, o.nama)).map((o) => {
                       const p = pilihanUntuk(l.mesin, o);
                       return (
                         <tr key={o.id} className="ui-tr">
@@ -174,43 +182,48 @@ export default function AbsensiPage() {
             </div>
           ))}
           <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-end gap-3">
-            {(belumMesin || mesinKembar || belumPilih > 0) && <p role="alert" className="text-sm text-red-800 sm:mr-auto">{belumMesin ? 'Pilih dulu file ini dari mesin mana.' : mesinKembar ? 'Dua laporan tidak boleh dari mesin yang sama.' : `${belumPilih} nomor ID belum dipasangkan.`}</p>}
+            {(belumMesin || mesinKembar || belumPilih.length > 0) && <p role="alert" className="text-sm text-red-800 sm:mr-auto">{belumMesin ? 'Pilih dulu file ini dari mesin mana.' : mesinKembar ? 'Dua laporan tidak boleh dari mesin yang sama.' : `Belum dipasangkan: ${sebutBelum}. Pilih orangnya atau Lewati nomor ini.`}</p>}
             <button type="button" onClick={() => { setLaporan(null); setPilihan({}); }} className="ui-btn-secondary">Batal</button>
-            <button type="button" disabled={isSubmitting || belumMesin || mesinKembar || belumPilih > 0} onClick={simpan} className="ui-btn-primary">{isSubmitting ? 'Menyimpan...' : 'Simpan Absen'}</button>
+            <button type="button" disabled={isSubmitting || belumMesin || mesinKembar || belumPilih.length > 0} onClick={simpan} className="ui-btn-primary">{isSubmitting ? 'Menyimpan...' : 'Simpan Absen'}</button>
           </div>
         </div>
       )}
 
-      <div className="ui-card overflow-hidden">
-        <div className="ui-card-header">
-          <h3 className="ui-card-title"><Fingerprint className="w-4 h-4 text-stone-500" /> Absen Tersimpan</h3>
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2"><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / ID mesin..." label="Cari absen tersimpan" /><PilihBulan bulan={bulan} onChange={setBulan} /></div>
+      {!laporan && (
+        <div className="ui-card overflow-hidden">
+          <div className="ui-card-header">
+            <h3 className="ui-card-title"><Fingerprint className="w-4 h-4 text-stone-500" /> Absen Tersimpan</h3>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2"><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / ID mesin..." label="Cari absen tersimpan" /><PilihBulan bulan={bulan} onChange={setBulan} /></div>
+          </div>
+          {!isLoading && !gagal && pasangan.length > 0 && Object.keys(hariIsi).length === 0 && (
+            <div className="p-5 border-b border-stone-200"><div role="status" className="ui-alert-danger"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {labelBulan(bulan)} belum tersimpan. Daftar di bawah baru pasangan namanya. Unggah file absen, lalu tekan Simpan Absen.</span></div></div>
+          )}
+          <div className="overflow-auto max-h-[640px] ui-scroll-thin">
+            <table className="ui-table">
+              <thead className="ui-thead"><tr><th className="ui-th">Mesin</th><th className="ui-th">ID</th><th className="ui-th">Nama di Mesin</th><th className="ui-th text-right">Hari Terisi</th><th className="ui-th">Karyawan</th></tr></thead>
+              <tbody className="divide-y divide-stone-100">
+                {isLoading && pasangan.length === 0 ? (
+                  <tr><td colSpan={5} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
+                ) : gagal ? (
+                  <tr><td colSpan={5} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
+                ) : pasangan.length === 0 ? (
+                  <tr><td colSpan={5} className="ui-empty">Belum ada absen. Unggah file dari mesin sidik jari di atas.</td></tr>
+                ) : tampil.length === 0 ? (
+                  <tr><td colSpan={5} className="ui-empty">Tidak ada nama yang cocok.</td></tr>
+                ) : tampil.map((p) => (
+                  <tr key={kunciId(p.mesin, p.id_mesin)} className="ui-tr">
+                    <td className="ui-td">{MESIN.find((m) => m.value === p.mesin).label}</td>
+                    <td className="ui-td ui-docno">{p.id_mesin}</td>
+                    <td className="ui-td font-semibold text-stone-900">{p.nama_mesin || '-'}</td>
+                    <td className="ui-td text-right tabular-nums">{hariIsi[kunciId(p.mesin, p.id_mesin)] || <span className="text-stone-500">Belum ada</span>}</td>
+                    <td className="ui-td min-w-64"><PilihanDropdown ukuran="filter" label={`Karyawan untuk ${p.mesin} ID ${p.id_mesin}`} value={p.karyawan_id || LEWATI} onChange={(v) => gantiPasangan(p, v)} options={opsiPasangan} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div className="overflow-auto max-h-[640px] ui-scroll-thin">
-          <table className="ui-table">
-            <thead className="ui-thead"><tr><th className="ui-th">Mesin</th><th className="ui-th">ID</th><th className="ui-th">Nama di Mesin</th><th className="ui-th text-right">Hari Terisi</th><th className="ui-th">Karyawan</th></tr></thead>
-            <tbody className="divide-y divide-stone-100">
-              {isLoading && pasangan.length === 0 ? (
-                <tr><td colSpan={5} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
-              ) : gagal ? (
-                <tr><td colSpan={5} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
-              ) : pasangan.length === 0 ? (
-                <tr><td colSpan={5} className="ui-empty">Belum ada absen. Unggah file dari mesin sidik jari di atas.</td></tr>
-              ) : tampil.length === 0 ? (
-                <tr><td colSpan={5} className="ui-empty">Tidak ada nama yang cocok.</td></tr>
-              ) : tampil.map((p) => (
-                <tr key={kunciId(p.mesin, p.id_mesin)} className="ui-tr">
-                  <td className="ui-td">{MESIN.find((m) => m.value === p.mesin).label}</td>
-                  <td className="ui-td ui-docno">{p.id_mesin}</td>
-                  <td className="ui-td font-semibold text-stone-900">{p.nama_mesin || '-'}</td>
-                  <td className="ui-td text-right tabular-nums">{hariIsi[kunciId(p.mesin, p.id_mesin)] || <span className="text-stone-500">Belum ada</span>}</td>
-                  <td className="ui-td min-w-64"><PilihanDropdown ukuran="filter" label={`Karyawan untuk ${p.mesin} ID ${p.id_mesin}`} value={p.karyawan_id || LEWATI} onChange={(v) => gantiPasangan(p, v)} options={opsiPasangan} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

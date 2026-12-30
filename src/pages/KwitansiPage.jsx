@@ -8,6 +8,7 @@ import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import HelperBastk from '../components/HelperBastk';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
+import KolomCari from '../components/KolomCari';
 
 export default function KwitansiPage() {
   const [bastkTerpilih, setBastkTerpilih] = useState(null); // BASTK yang dipilih di Helper (untuk isi Diterima Dari & No. BASTK)
@@ -485,16 +486,7 @@ export default function KwitansiPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-              <div className="relative w-full sm:w-1/3">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input
-                  type="text"
-                  placeholder="Cari Nama / No. Invoice..."
-                  value={riwayat.searchTerm}
-                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
-                  className="ui-search"
-                />
-              </div>
+              <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari Nama / No. Invoice..." className="w-full sm:w-1/3" />
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <span className="ui-filter-label">Dari:</span>

@@ -8,6 +8,8 @@ import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, daftarTelat, hitungBu
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Kode dihitung dari jam mentah setiap kali dibuka; yang disimpan hanya koreksi admin (SQL 18).
 // Jam yang kosong tidak ditebak: ditandai "?" dan belum dipotong sampai admin memutuskan.
@@ -25,6 +27,7 @@ export default function RekapAbsenPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [gagal, setGagal] = useState(false);
   const [pesan, setPesan] = useState('');
+  const [cari, setCari] = useState('');
   const [form, setForm] = useState(null); // { jenis: 'orang' | 'hari' | 'dasar', ... }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -57,6 +60,10 @@ export default function RekapAbsenPage() {
     return { hari, baris, catatan, periksa, massal, telat: daftarTelat(hasil, bulan, data.jam), total: baris.reduce((t, b) => t + b.n.total, 0) };
   }, [data, bulan, tanggal]);
 
+  // Satu kotak cari untuk ketiga daftar. Hitungan tetap dari semua orang, yang disaring hanya tampilannya
+  const mencari = Boolean(cari.trim());
+  const cocok = ({ o }) => cocokCari(cari, o.nama, o.jabatan);
+  const tampil = { periksa: hitung.periksa.filter(cocok), telat: hitung.telat.orang.filter(cocok), baris: hitung.baris.filter(cocok) };
   const adaData = Object.keys(data.jam).length > 0;
   const mesinKurang = MESIN.filter((m) => data.mesinTerpasang.includes(m.value) && !data.mesinAda.includes(m.value));
   const petunjukCuti = (o, t) => { const c = data.cuti[kunciHari(o.id, t)]; return c ? `Cuti disetujui: ${LABEL_CUTI[c] || c.toLowerCase()}` : ''; };
@@ -177,6 +184,7 @@ export default function RekapAbsenPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2"><PilihBulan bulan={bulan} onChange={setBulan} /><button onClick={() => muatData()} disabled={isLoading} className="ui-btn-sm"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button></div>
           </div>
+          {!isLoading && !gagal && adaData && <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" className="mt-5 w-full sm:w-80" />}
           {pesan && <div role="alert" className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {pesan}</div>}
           {!isLoading && data.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Koreksi di sini tidak mengubah gajinya sampai kuncinya dibuka di <Link to="/payroll/gaji" className="font-semibold underline underline-offset-2">Gaji Bulanan</Link>.</span></div>}
           {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya terlihat tidak masuk. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
@@ -194,13 +202,14 @@ export default function RekapAbsenPage() {
           <div className="ui-card ui-empty">Belum ada absen untuk {labelBulan(bulan)}. Unggah file dari mesin sidik jari di <Link to="/payroll/absensi" className="font-semibold text-stone-900 underline underline-offset-2">Absensi</Link>.</div>
         ) : (
           <>
-            {hitung.periksa.length > 0 && (
+            {tampil.baris.length === 0 && <div className="ui-card ui-empty">Tidak ada karyawan yang cocok.</div>}
+            {tampil.periksa.length > 0 && (
               <div className="ui-card overflow-hidden">
                 <div className="ui-card-header"><div>
-                  <h3 className="ui-card-title"><ListChecks className="w-4 h-4 text-stone-500" /> Perlu Diputuskan <span className="font-normal text-stone-500 tabular-nums">({hitung.periksa.length})</span></h3>
+                  <h3 className="ui-card-title"><ListChecks className="w-4 h-4 text-stone-500" /> Perlu Diputuskan <span className="font-normal text-stone-500 tabular-nums">({tampil.periksa.length})</span></h3>
                   <p className="mt-1 text-xs text-stone-500">Jamnya kosong di mesin. Belum dipotong sampai Anda memilih.</p>
                 </div></div>
-                {hitung.massal.length > 0 && (
+                {!mencari && hitung.massal.length > 0 && (
                   <ul className="bg-stone-50 border-b border-stone-200 divide-y divide-stone-200">
                     {hitung.massal.map((m) => (
                       <li key={`${m.tanggal}${m.kunci}`} className="flex flex-col sm:flex-row sm:items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
@@ -211,7 +220,7 @@ export default function RekapAbsenPage() {
                   </ul>
                 )}
                 <ul className="max-h-80 overflow-y-auto ui-scroll-thin divide-y divide-stone-100">
-                  {hitung.periksa.map((x) => {
+                  {tampil.periksa.map((x) => {
                     const jam = data.jam[kunciHari(x.o.id, x.tanggal)] || [], petunjuk = petunjukCuti(x.o, x.tanggal);
                     return (
                       <li key={kunciHari(x.o.id, x.tanggal)} className="flex flex-col md:flex-row md:items-center gap-x-4 gap-y-2 px-5 py-3">
@@ -228,13 +237,13 @@ export default function RekapAbsenPage() {
               </div>
             )}
 
-            {hitung.telat.orang.length > 0 && (
+            {tampil.telat.length > 0 && (
               <div className="ui-card overflow-hidden">
                 <div className="ui-card-header"><div>
-                  <h3 className="ui-card-title"><AlarmClock className="w-4 h-4 text-stone-500" /> Terlambat dan Pulang Cepat <span className="font-normal text-stone-500 tabular-nums">({hitung.telat.orang.length} orang)</span></h3>
+                  <h3 className="ui-card-title"><AlarmClock className="w-4 h-4 text-stone-500" /> Terlambat dan Pulang Cepat <span className="font-normal text-stone-500 tabular-nums">({tampil.telat.length} orang)</span></h3>
                   <p className="mt-1 text-xs text-stone-500">Dihitung otomatis dari jam sidik jari dan batas di Jam Kerja. Tepat di batas belum telat.</p>
                 </div></div>
-                {hitung.telat.bersama.length > 0 && (
+                {!mencari && hitung.telat.bersama.length > 0 && (
                   <ul className="bg-stone-50 border-b border-stone-200 divide-y divide-stone-200">
                     {hitung.telat.bersama.map((m) => (
                       <li key={`${m.tanggal}${m.kunci}`} className="flex flex-col sm:flex-row sm:items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
@@ -245,7 +254,7 @@ export default function RekapAbsenPage() {
                   </ul>
                 )}
                 <ul className="max-h-[420px] overflow-y-auto ui-scroll-thin divide-y divide-stone-100">
-                  {hitung.telat.orang.map((x) => (
+                  {tampil.telat.map((x) => (
                     <li key={x.o.id} className="flex items-center gap-4 px-5 py-3">
                       <div className="mr-auto text-sm">
                         <p className="font-semibold text-stone-900">{x.o.nama}</p>
@@ -260,9 +269,10 @@ export default function RekapAbsenPage() {
               </div>
             )}
 
+            {tampil.baris.length > 0 && <>
             <div className="ui-card overflow-hidden">
               <div className="ui-card-header"><div>
-                <h3 className="ui-card-title"><CalendarCheck className="w-4 h-4 text-stone-500" /> Kehadiran <span className="font-normal text-stone-500 tabular-nums">({hitung.baris.length} orang)</span></h3>
+                <h3 className="ui-card-title"><CalendarCheck className="w-4 h-4 text-stone-500" /> Kehadiran <span className="font-normal text-stone-500 tabular-nums">({tampil.baris.length} orang)</span></h3>
                 <p className="mt-1 text-xs text-stone-500">Klik kotak untuk mengoreksi satu orang, atau klik tanggal untuk libur dan toleransi.</p>
               </div></div>
               <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
@@ -277,7 +287,7 @@ export default function RekapAbsenPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-200">
-                    {hitung.baris.map(({ o, kode }) => (
+                    {tampil.baris.map(({ o, kode }) => (
                       <tr key={o.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2 text-left align-top min-w-40 max-w-40 sm:min-w-52 sm:max-w-52 shadow-[inset_-1px_0_0_var(--color-stone-200)]"><span className="block font-semibold text-stone-900 truncate" title={o.nama}>{o.nama}</span><span className="block font-normal text-stone-500 truncate">{o.tanpaMesin ? 'Tanpa mesin, dianggap hadir' : o.jabatan}</span></th>
                         {kode.map((h, i) => (
@@ -306,7 +316,7 @@ export default function RekapAbsenPage() {
                 <table className="ui-table">
                   <thead className="ui-thead"><tr><th className="ui-th">Nama</th>{['Telat Pagi', 'Telat Siang', 'Pulang Cepat', 'Cuti', 'Sakit', 'Izin', 'Izin ½', 'Alpa', 'Alpa ½'].map((j) => <th key={j} className="ui-th px-2.5 text-right">{j}</th>)}<th className="ui-th text-right">Dasar Potongan</th><th className="ui-th text-right">Pot. Izin</th><th className="ui-th text-right">Pot. Alpa</th><th className="ui-th text-right">Pot. Telat</th><th className="ui-th text-right">Total</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {hitung.baris.map(({ o, n, dasar, khusus }) => (
+                    {tampil.baris.map(({ o, n, dasar, khusus }) => (
                       <tr key={o.id} className="ui-tr">
                         <td className="ui-td min-w-52 font-semibold text-stone-900">{o.nama}</td>
                         {[n.pagi, n.siang, n.sore, n.C, n.S, n.I, n.IS, n.A, n.AS].map((v, i) => <td key={i} className={`ui-td px-2.5 text-right tabular-nums ${v ? '' : 'text-stone-400'}`}>{v}</td>)}
@@ -316,10 +326,11 @@ export default function RekapAbsenPage() {
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={14}>Total potongan {labelBulan(bulan)}</td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(hitung.total)}</td></tr></tfoot>
+                  {!mencari && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={14}>Total potongan {labelBulan(bulan)}</td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(hitung.total)}</td></tr></tfoot>}
                 </table>
               </div>
             </div>
+            </>}
           </>
         )}
       </div>

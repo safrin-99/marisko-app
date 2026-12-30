@@ -1,7 +1,8 @@
 import React from 'react';
-import { BookOpen, Search, Printer, AlertCircle, RefreshCw, X, Download } from 'lucide-react';
+import { BookOpen, Printer, AlertCircle, RefreshCw, X, Download } from 'lucide-react';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
+import KolomCari from '../components/KolomCari';
 
 export default function BukuServisPage() {
   // SAKTI: Daftar BASTK diambil per halaman (50 baris) dari server; pencarian & filter tanggal di server, lihat lib/riwayat.js
@@ -285,16 +286,7 @@ export default function BukuServisPage() {
       <div className="ui-card overflow-hidden">
 
         <div className="border-b border-stone-200 px-5 py-3.5 flex flex-col sm:flex-row items-center gap-3 w-full">
-          <div className="relative w-full sm:w-1/3">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-            <input
-              type="text"
-              placeholder="Cari nama atau No. BASTK..."
-              value={riwayat.searchTerm}
-              onChange={(e) => riwayat.setSearchTerm(e.target.value)}
-              className="ui-search"
-            />
-          </div>
+          <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari nama atau No. BASTK..." className="w-full sm:w-1/3" />
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <span className="ui-filter-label">Dari:</span>

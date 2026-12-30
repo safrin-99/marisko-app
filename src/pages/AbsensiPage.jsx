@@ -8,6 +8,8 @@ import { MESIN, bacaLaporanMesin, daftarTanggal } from '../lib/absensi';
 import PilihBerkasExcel from '../components/PilihBerkasExcel';
 import PilihBulan from '../components/PilihBulan';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Nomor ID di mesin Pos dan Induk bisa sama padahal orangnya beda, jadi pasangannya selalu per mesin.
 const LEWATI = 'LEWATI';
@@ -26,6 +28,8 @@ export default function AbsensiPage() {
   const [laporan, setLaporan] = useState(null); // { berkas, daftar: [{ sheet, mesin, mulai, selesai, orang }] }
   const [pilihan, setPilihan] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cari, setCari] = useState('');
+  const [cariId, setCariId] = useState(''); // di daftar pasangan file yang baru diunggah
 
   const muatData = useCallback(async (masihDipakai = () => true) => {
     setIsLoading(true);
@@ -52,7 +56,7 @@ export default function AbsensiPage() {
   }, [muatData]);
 
   const bacaBerkas = async (file) => {
-    setMembaca(true); setPesan(null); setLaporan(null); setPilihan({});
+    setMembaca(true); setPesan(null); setLaporan(null); setPilihan({}); setCariId('');
     try {
       const daftar = (await bacaExcel(file)).map((s) => ({ sheet: s.nama, mesin: tebakMesin(s.nama) || tebakMesin(file.name), ...bacaLaporanMesin(s.tampil) })).filter((l) => l.orang);
       if (daftar.length) setLaporan({ berkas: file.name, daftar });
@@ -109,6 +113,8 @@ export default function AbsensiPage() {
     setPesan({ jenis: 'sukses', teks: `ID ${p.id_mesin} (${p.nama_mesin}) di ${MESIN.find((m) => m.value === p.mesin).label} sekarang ${karyawan_id ? `milik ${karyawan.find((k) => k.id === karyawan_id)?.nama}` : 'dilewati'}.` });
   };
 
+  const namaKaryawan = (id) => (id && id !== LEWATI ? karyawan.find((k) => k.id === id)?.nama : 'Dilewati');
+  const tampil = pasangan.filter((p) => cocokCari(cari, p.id_mesin, p.nama_mesin, namaKaryawan(p.karyawan_id)));
   const opsiPasangan = [{ value: LEWATI, label: 'Lewati nomor ini' }, ...opsiKaryawan(karyawan)];
 
   return (
@@ -135,7 +141,7 @@ export default function AbsensiPage() {
           <div className="ui-card-header"><div>
             <h3 className="ui-card-title">Pasangkan Nomor ID ke Karyawan</h3>
             <p className="mt-1 text-xs text-stone-500">{laporan.berkas}. Belum ada yang tersimpan. Pasangan diingat untuk bulan berikutnya.</p>
-          </div></div>
+          </div><KolomCari value={cariId} onChange={setCariId} placeholder="Cari nama / ID mesin..." label="Cari nomor ID" /></div>
           {daftar.map((l, i) => (
             <div key={l.sheet} className="border-b border-stone-200">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4">
@@ -147,7 +153,7 @@ export default function AbsensiPage() {
                 <table className="ui-table">
                   <thead className="ui-thead"><tr><th className="ui-th">ID</th><th className="ui-th">Nama di Mesin</th><th className="ui-th text-right">Hari Terisi</th><th className="ui-th">Karyawan</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {l.orang.map((o) => {
+                    {l.orang.filter((o) => cocokCari(cariId, o.id, o.nama)).map((o) => {
                       const p = pilihanUntuk(l.mesin, o);
                       return (
                         <tr key={o.id} className="ui-tr">
@@ -178,7 +184,7 @@ export default function AbsensiPage() {
       <div className="ui-card overflow-hidden">
         <div className="ui-card-header">
           <h3 className="ui-card-title"><Fingerprint className="w-4 h-4 text-stone-500" /> Absen Tersimpan</h3>
-          <PilihBulan bulan={bulan} onChange={setBulan} />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2"><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / ID mesin..." label="Cari absen tersimpan" /><PilihBulan bulan={bulan} onChange={setBulan} /></div>
         </div>
         <div className="overflow-auto max-h-[640px] ui-scroll-thin">
           <table className="ui-table">
@@ -190,7 +196,9 @@ export default function AbsensiPage() {
                 <tr><td colSpan={5} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
               ) : pasangan.length === 0 ? (
                 <tr><td colSpan={5} className="ui-empty">Belum ada absen. Unggah file dari mesin sidik jari di atas.</td></tr>
-              ) : pasangan.map((p) => (
+              ) : tampil.length === 0 ? (
+                <tr><td colSpan={5} className="ui-empty">Tidak ada nama yang cocok.</td></tr>
+              ) : tampil.map((p) => (
                 <tr key={kunciId(p.mesin, p.id_mesin)} className="ui-tr">
                   <td className="ui-td">{MESIN.find((m) => m.value === p.mesin).label}</td>
                   <td className="ui-td ui-docno">{p.id_mesin}</td>

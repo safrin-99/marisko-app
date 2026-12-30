@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Wallet, RefreshCw, Search, Edit, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Wallet, RefreshCw, Edit, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { ambilSemua, muatKaryawan, opsiKaryawan, pesanGagal } from '../lib/payroll';
@@ -9,6 +9,7 @@ import { bacaSlipGaji } from '../lib/slipGaji';
 import Modal from '../components/Modal';
 import PilihBerkasExcel from '../components/PilihBerkasExcel';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Master Gaji (khusus ADMIN, database juga menolak peran lain; lihat SQL 18).
 const BARU = 'BARU';
@@ -182,7 +183,7 @@ export default function MasterGajiPage() {
           <div className="ui-card-header">
             <h3 className="ui-card-title"><Wallet className="w-4 h-4 text-stone-500" /> Daftar Gaji <span className="font-normal text-stone-500 tabular-nums">({aktif.length} aktif)</span></h3>
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" aria-label="Cari karyawan" placeholder="Cari nama / jabatan..." value={cari} onChange={(e) => setCari(e.target.value)} className="ui-search" /></div>
+              <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
               <button onClick={muatData} disabled={isLoading} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
             </div>
           </div>

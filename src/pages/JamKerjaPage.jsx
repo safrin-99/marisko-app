@@ -7,6 +7,8 @@ import { muatJamKerja, muatKaryawan, pesanGagal, rapiJabatan, useMuat } from '..
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import Modal from '../components/Modal';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // Rentang batas tiap sesi sama dengan pembagian jam di lib/absensi.js dan SQL 23
 const RENTANG = { pagi: ['04:00', '11:59'], siang: ['12:30', '15:29'], sore: ['15:30', '23:59'] };
@@ -27,9 +29,11 @@ const Sesi = ({ k, kunci }) => (k[`${kunci}_batas`]
 
 export default function JamKerjaPage() {
   const { data, isLoading, gagal, muatUlang } = useMuat(muatHalaman, 'tetap');
+  const [cari, setCari] = useState('');
   const [form, setForm] = useState(null);
   const [pesan, setPesan] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const jabatan = (data?.jabatan || []).filter((j) => cocokCari(cari, j.nama, data.kelompok.find((k) => k.id === j.kelompok)?.nama));
   const tutup = useCallback(() => setForm(null), []);
   const buka = (k) => {
     setPesan(null);
@@ -108,9 +112,10 @@ export default function JamKerjaPage() {
               <div className="ui-card-header"><div>
                 <h3 className="ui-card-title">Jabatan</h3>
                 <p className="mt-1 text-xs text-stone-500">Pilih jam kerja untuk tiap jabatan di Data Karyawan.</p>
-              </div></div>
+              </div><KolomCari value={cari} onChange={setCari} placeholder="Cari jabatan / kelompok..." label="Cari jabatan" /></div>
               <ul className="divide-y divide-stone-100">
-                {data.jabatan.map((j) => (
+                {jabatan.length === 0 && <li className="ui-empty">Tidak ada jabatan yang cocok.</li>}
+                {jabatan.map((j) => (
                   <li key={j.nama} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-3">
                     <p className="text-sm font-semibold text-stone-900">{j.nama} <span className="font-normal text-stone-500">{j.jumlah} orang</span></p>
                     <PilihanDropdown ukuran="filter" className="sm:w-56" label={`Jam kerja ${j.nama}`} value={j.kelompok} onChange={(v) => pindah(j, v)} options={data.kelompok.map((k) => ({ value: k.id, label: k.nama }))} />

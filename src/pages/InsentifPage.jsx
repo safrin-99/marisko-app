@@ -10,6 +10,8 @@ import AturSales from '../components/AturSales';
 import IsiTarif from '../components/IsiTarif';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Insentif tidak disimpan. Dihitung dari Data SPA, dan angka yang sama dipakai Gaji Bulanan (muatInsentif).
 async function muatHalaman(bulan) {
@@ -20,11 +22,13 @@ async function muatHalaman(bulan) {
 export default function InsentifPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatHalaman, bulan);
+  const [cari, setCari] = useState('');
   const [form, setForm] = useState(null); // { jenis: 'sales', nama } | { jenis: 'tarif', tarif } | { jenis: 'rincian', orang }
   const tutup = useCallback(() => setForm(null), []);
   const selesai = () => { setForm(null); muatUlang(); };
   const bukaTarif = (motor) => setForm({ jenis: 'tarif', tarif: data.tarif.find((t) => t.jenis_motor === motor) || { jenis_motor: motor, tarif_cs: null, tarif_marketing: null } });
   const namaKaryawan = (id) => data.karyawan.find((k) => k.id === id)?.nama;
+  const orang = (data?.orang || []).filter((o) => cocokCari(cari, o.nama, namaKaryawan(o.karyawan_id), BAGIAN.find((b) => b.value === o.bagian)?.label));
   const syaratCs = Math.min(...(data?.aturan.CS || []).map(([unit]) => unit));
   const bedaTarget = data?.aturan.CS?.length ? data.sales.filter((s) => s.bagian === 'CS' && s.target !== syaratCs).map((s) => s.nama) : [];
 
@@ -79,12 +83,13 @@ export default function InsentifPage() {
               <div className="ui-card-header"><div>
                 <h3 className="ui-card-title">Insentif per Orang</h3>
                 {data.unitKantor + data.tanpaNama > 0 && <p className="mt-1 text-xs text-stone-500">{[data.unitKantor && `${data.unitKantor} unit penjualan kantor`, data.tanpaNama && `${data.tanpaNama} unit tanpa nama sales`].filter(Boolean).join(' dan ')} tidak mendapat insentif.</p>}
-              </div></div>
+              </div><KolomCari value={cari} onChange={setCari} placeholder="Cari sales / bagian..." label="Cari sales" /></div>
               <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
                 <table className="ui-table">
                   <thead className="ui-thead"><tr><th className="ui-th">Sales</th><th className="ui-th">Bagian</th><th className="ui-th text-right">Unit</th><th className="ui-th text-right">Per Unit</th><th className="ui-th text-right">Gaji % / Bonus</th><th className="ui-th text-right">Total</th><th className="ui-th text-right">Aksi</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {data.orang.map((o) => (
+                    {orang.length === 0 && <tr><td colSpan={7} className="ui-empty">Tidak ada sales yang cocok.</td></tr>}
+                    {orang.map((o) => (
                       <tr key={o.kunci} className="ui-tr">
                         <td className="ui-td min-w-56"><span className="font-semibold text-stone-900">{o.nama.join(', ')}</span>{o.karyawan_id && <span className="block text-xs text-stone-500">{namaKaryawan(o.karyawan_id)}</span>}{o.kurang.map((k) => <span key={k} className="block mt-1 text-xs text-amber-800">{k}</span>)}</td>
                         <td className="ui-td min-w-36">{BAGIAN.find((b) => b.value === o.bagian)?.label || '-'}{o.masa_kerja && <span className="block text-xs text-stone-500">{MASA_KERJA.find((m) => m.value === o.masa_kerja).label}</span>}</td>
@@ -99,7 +104,7 @@ export default function InsentifPage() {
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td><td className="ui-td text-right tabular-nums">{data.orang.reduce((t, o) => t + o.unit, 0)}</td>{[data.perUnit, data.bonus, data.total].map((n, i) => <td key={i} className="ui-td text-right font-mono tabular-nums">{formatRupiah(n)}</td>)}<td className="ui-td"></td></tr></tfoot>
+                  {!cari.trim() && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td><td className="ui-td text-right tabular-nums">{data.orang.reduce((t, o) => t + o.unit, 0)}</td>{[data.perUnit, data.bonus, data.total].map((n, i) => <td key={i} className="ui-td text-right font-mono tabular-nums">{formatRupiah(n)}</td>)}<td className="ui-td"></td></tr></tfoot>}
                 </table>
               </div>
             </div>

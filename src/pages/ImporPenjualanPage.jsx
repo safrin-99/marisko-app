@@ -9,6 +9,8 @@ import { ambilSemua, simpanBulan } from '../lib/payroll';
 import { LOKASI, bacaSheetPenjualan, periksaImpor, siapSimpan } from '../lib/penjualan';
 import PilihBerkasExcel from '../components/PilihBerkasExcel';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Tidak ada yang tersimpan sebelum admin menekan Simpan. Data yang sudah ada di aplikasi tidak ditimpa
 // kecuali admin mencentangnya, supaya perbaikan di Data SPA tidak hilang saat file yang sama diunggah lagi.
@@ -40,6 +42,7 @@ export default function ImporPenjualanPage() {
   const [berkas, setBerkas] = useState(null); // { nama, daftar: [{ nama, kategori, baris, cadangan }] }
   const [hasil, setHasil] = useState([]);
   const [saringan, setSaringan] = useState('periksa');
+  const [cari, setCari] = useState('');
   const [perbarui, setPerbarui] = useState(false);
   const [membaca, setMembaca] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,7 +61,7 @@ export default function ImporPenjualanPage() {
   };
 
   const bacaBerkas = async (file) => {
-    setMembaca(true); setPesan(null); setBerkas(null); setHasil([]);
+    setMembaca(true); setPesan(null); setBerkas(null); setHasil([]); setCari('');
     let daftar;
     try { daftar = (await bacaExcel(file)).map(bacaSheetPenjualan).filter((s) => s?.baris.length); }
     catch { setMembaca(false); setPesan({ jenis: 'gagal', teks: 'File tidak bisa dibaca. Buka di Excel, simpan ulang sebagai .xlsx, lalu coba lagi.' }); return; }
@@ -70,7 +73,7 @@ export default function ImporPenjualanPage() {
   const banyak = (status) => hasil.filter((h) => h.status === status).length;
   const perluCek = hasil.filter((h) => h.catatan.length && h.status !== 'sama');
   const kirim = siapSimpan(hasil, perbarui);
-  const tersaring = saringan === 'periksa' ? perluCek : hasil.filter((h) => h.status === saringan);
+  const tersaring = (saringan === 'periksa' ? perluCek : hasil.filter((h) => h.status === saringan)).filter((h) => cocokCari(cari, h.data.no_bastk, h.data.pemohon, h.data.nama_sales));
 
   const simpan = async () => {
     setIsSubmitting(true); setPesan(null);
@@ -132,13 +135,13 @@ export default function ImporPenjualanPage() {
           <div className="ui-card overflow-hidden">
             <div className="ui-card-header">
               <h3 className="ui-card-title">Hasil Pemeriksaan</h3>
-              <PilihanDropdown ukuran="filter" value={saringan} onChange={setSaringan} options={SARINGAN.map((s) => ({ ...s, label: `${s.label} (${s.value === 'periksa' ? perluCek.length : banyak(s.value)})` }))} placeholder="Tampilkan" className="w-full sm:w-60" />
+              <div className="flex flex-col sm:flex-row gap-2"><KolomCari value={cari} onChange={setCari} placeholder="Cari pemohon, BASTK, sales..." label="Cari hasil pemeriksaan" /><PilihanDropdown ukuran="filter" value={saringan} onChange={setSaringan} options={SARINGAN.map((s) => ({ ...s, label: `${s.label} (${s.value === 'periksa' ? perluCek.length : banyak(s.value)})` }))} placeholder="Tampilkan" className="w-full sm:w-60" /></div>
             </div>
             <div className="overflow-auto max-h-[560px] ui-scroll-thin">
               <table className="ui-table">
                 <thead className="ui-thead"><tr><th className="ui-th">Baris Excel</th><th className="ui-th">No. BASTK</th><th className="ui-th">Tanggal</th><th className="ui-th">Pemohon</th><th className="ui-th">Sales</th><th className="ui-th">Status</th><th className="ui-th">Yang Perlu Dilihat</th></tr></thead>
                 <tbody className="divide-y divide-stone-100">
-                  {tersaring.length === 0 ? <tr><td colSpan={7} className="ui-empty">Tidak ada data di kelompok ini.</td></tr> : tersaring.slice(0, BARIS_TAMPIL).map((h) => {
+                  {tersaring.length === 0 ? <tr><td colSpan={7} className="ui-empty">{cari.trim() ? 'Tidak ada yang cocok di kelompok ini.' : 'Tidak ada data di kelompok ini.'}</td></tr> : tersaring.slice(0, BARIS_TAMPIL).map((h) => {
                     const [kelas, teks] = STATUS[h.status];
                     const isi = [...h.galat, ...h.catatan, ...h.beda.map((b) => `${b.kolom}: ${b.lama} di aplikasi, ${b.baru} di Excel`)];
                     return (

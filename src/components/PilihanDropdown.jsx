@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Search } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
+import KolomCari from './KolomCari';
 
 const JARAK = 6, TEPI = 8, TINGGI_MAKS = 320;
 const BUTUH_CARI = 9; // daftar sepanjang ini diberi kotak cari
@@ -73,10 +74,9 @@ export default function PilihanDropdown({ value, onChange, options, placeholder,
           <div className="fixed inset-0 z-[100000]" onClick={(e) => { e.stopPropagation(); tutup(); }}></div>
           <div ref={daftar} className="ui-menu ui-menu-melayang" style={letak} onClick={(e) => e.stopPropagation()}>
             {adaCari && (
-              <div className="relative flex-shrink-0 p-1 pb-1.5">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+              <div className="flex-shrink-0 p-1 pb-1.5">
                 {/* Di HP papan ketik tidak langsung muncul menutupi daftar; ketuk kotaknya bila mau mencari */}
-                <input type="text" autoFocus={window.matchMedia('(pointer: fine)').matches} autoComplete="off" aria-label="Cari pilihan" placeholder="Ketik untuk mencari..." value={cari} {...aria} onChange={(e) => { setCari(e.target.value); setSorot(0); }} onKeyDown={tekan} className="ui-search" />
+                <KolomCari value={cari} onChange={(v) => { setCari(v); setSorot(0); }} label="Cari pilihan" placeholder="Ketik untuk mencari..." className="w-full" autoFocus={window.matchMedia('(pointer: fine)').matches} {...aria} onKeyDown={tekan} />
               </div>
             )}
             <div id={idDaftar} role="listbox" className="min-h-0 overflow-y-auto overscroll-contain ui-scroll-thin space-y-0.5">

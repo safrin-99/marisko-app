@@ -8,6 +8,8 @@ import { hitungCutiSetahun } from '../lib/absensi';
 import { JATAH_CUTI, sisaCuti } from '../lib/gaji';
 import Modal from '../components/Modal';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Cuti dihitung dari kode C di Rekap Absen dan cuti tahunan yang disetujui, tidak disimpan dua kali.
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -34,6 +36,7 @@ async function muatHalaman(tahun) {
 export default function RekapCutiPage() {
   const [tahun, setTahun] = useState(() => Number(bulanTersimpan().slice(0, 4)));
   const { data, isLoading, gagal, muatUlang } = useMuat(muatHalaman, tahun);
+  const [cari, setCari] = useState('');
   const [form, setForm] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const tutup = useCallback(() => setForm(null), []);
@@ -47,6 +50,7 @@ export default function RekapCutiPage() {
     muatUlang();
   };
 
+  const tampil = (data?.baris || []).filter((b) => cocokCari(cari, b.nama, b.jabatan));
   const total = data ? data.baris.reduce((t, b) => t + b.dibayar, 0) : 0;
   const pilihTahun = (
     <div className="flex items-center gap-1.5 shrink-0">
@@ -75,14 +79,15 @@ export default function RekapCutiPage() {
         ) : (
           <div className="ui-card overflow-hidden">
             <div className="ui-card-header"><div>
-              <h3 className="ui-card-title"><CalendarRange className="w-4 h-4 text-stone-500" /> Cuti {tahun} <span className="font-normal text-stone-500 tabular-nums">({data.baris.length} orang)</span></h3>
+              <h3 className="ui-card-title"><CalendarRange className="w-4 h-4 text-stone-500" /> Cuti {tahun} <span className="font-normal text-stone-500 tabular-nums">({tampil.length} orang)</span></h3>
               <p className="mt-1 text-xs text-stone-500">Nilai sisa cuti = gaji pokok dibagi 30, dikali sisa hari. Tidak masuk ke gaji otomatis; bila dibayar, isi di Penerimaan Lain-lain.</p>
-            </div></div>
+            </div><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" /></div>
             <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
               <table className="ui-table">
                 <thead className="ui-thead !z-20"><tr><th className="ui-th sticky left-0 z-10 bg-stone-50">Nama</th>{BULAN.map((b) => <th key={b} className="ui-th px-2 text-right">{b}</th>)}<th className="ui-th px-3 text-right">Lainnya</th><th className="ui-th px-3 text-right">Dipakai</th><th className="ui-th px-3 text-right">Jatah</th><th className="ui-th px-3 text-right">Sisa</th><th className="ui-th text-right">Nilai Sisa</th><th className="ui-th text-right">Aksi</th></tr></thead>
                 <tbody className="divide-y divide-stone-100">
-                  {data.baris.map((b) => (
+                  {tampil.length === 0 && <tr><td colSpan={19} className="ui-empty">Tidak ada karyawan yang cocok.</td></tr>}
+                  {tampil.map((b) => (
                     <tr key={b.id} className="ui-tr group">
                       <td className="ui-td sticky left-0 z-10 bg-white group-hover:bg-stone-50 min-w-40 max-w-40 sm:min-w-48 sm:max-w-48 font-semibold text-stone-900 shadow-[inset_-1px_0_0_var(--color-stone-200)]">{b.nama}{b.keterangan && <span className="block text-xs font-normal text-stone-500">{b.keterangan}</span>}</td>
                       {[...b.perBulan, b.dipakai_lain].map((n, i) => <td key={i} className={`ui-td text-right tabular-nums ${i === 12 ? 'px-3' : 'px-2'} ${n ? 'text-stone-900' : 'text-stone-400'}`}>{n}</td>)}
@@ -94,7 +99,7 @@ export default function RekapCutiPage() {
                     </tr>
                   ))}
                 </tbody>
-                <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={17}>Total nilai sisa cuti</td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(total)}</td><td></td></tr></tfoot>
+                {!cari.trim() && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={17}>Total nilai sisa cuti</td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(total)}</td><td></td></tr></tfoot>}
               </table>
             </div>
           </div>

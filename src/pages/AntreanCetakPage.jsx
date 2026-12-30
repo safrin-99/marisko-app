@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ListChecks, Printer, RefreshCw, Search, X, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw, Edit } from 'lucide-react';
+import { ListChecks, Printer, RefreshCw, CheckCircle2, AlertCircle, Clock, Ban, Trash2, Image as IkonFoto, Megaphone, RotateCcw, Edit } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import { ambilBerkas, hapusBerkas } from '../lib/berkas';
@@ -9,6 +9,7 @@ import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan, panaskanPenampilPdf, h
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import SuntingAntrean from '../components/SuntingAntrean';
 import { DAFTAR_POS } from '../lib/pos';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Print Station — daftar antrean cetak. ADMIN: buka & cetak, tandai selesai/batal. Marketing/CS: hanya melihat
 // status pengajuan miliknya sendiri. POS (Buol/Lakea): mengirim & mencetak antrean pos-nya sendiri. ADMIN memilih pos lewat
@@ -463,13 +464,7 @@ export default function AntreanCetakPage() {
               ))}
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-              <div className="relative w-full sm:w-1/3">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input type="text" placeholder="Cari pengirim / jenis / catatan..." value={riwayat.searchTerm} onChange={(e) => riwayat.setSearchTerm(e.target.value)} className="ui-search" />
-              </div>
-              {riwayat.adaFilter && (
-                <button onClick={riwayat.resetFilter} className="ui-btn-icon" title="Reset Filter"><X className="w-4 h-4" /></button>
-              )}
+              <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari pengirim / jenis / catatan..." className="w-full sm:w-1/3" />
               {isAdmin && (
                 <button onClick={() => setModal({ isOpen: true, type: 'confirm_ulang', title: 'Mulai Ulang Nomor Antrean?', message: 'Nomor antrean berikutnya akan kembali ke #1. Hanya bisa bila semua antrean (Aktif, Selesai, Dibatalkan) sudah dihapus.', actionData: null })} className="ui-btn-sm w-full sm:w-auto sm:ml-auto">
                   <RotateCcw className="w-3.5 h-3.5" /> Mulai Ulang Nomor

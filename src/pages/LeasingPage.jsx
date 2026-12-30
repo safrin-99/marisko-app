@@ -5,6 +5,8 @@ import { useLeasing } from '../lib/leasing';
 import { pesanGagal } from '../lib/payroll';
 import { KepalaPayroll } from '../components/KepalaPayroll';
 import Modal from '../components/Modal';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 const ISIAN = [['nama', 'Nama di Data SPA'], ['singkat', 'Nama di laporan'], ['nama_bastk', 'Nama di surat BASTK']];
 const KOSONG = { kode: '', nama: '', singkat: '', nama_bastk: '', aktif: true };
@@ -16,6 +18,8 @@ export default function LeasingPage() {
   const [pesan, setPesan] = useState(null);
   const [galat, setGalat] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cari, setCari] = useState('');
+  const tampil = daftar.filter((l) => cocokCari(cari, l.kode, ISIAN.map(([kunci]) => l[kunci])));
   const tutup = useCallback(() => setForm(null), []);
   const buka = (isi, baru = false) => { setPesan(null); setGalat(''); setForm({ ...isi, baru }); };
 
@@ -45,11 +49,13 @@ export default function LeasingPage() {
           pesan={gagal ? { jenis: 'gagal', teks: 'Daftar leasing belum bisa dibaca dari server. Yang tampil adalah daftar bawaan aplikasi.' } : pesan}
           tombol={<button type="button" onClick={() => buka(KOSONG, true)} className="ui-btn-primary"><Plus className="w-4 h-4" /> Tambah Leasing</button>} />
         <div className="ui-card overflow-hidden">
+          <div className="ui-card-header"><h3 className="ui-card-title">Semua Leasing <span className="font-normal text-stone-500 tabular-nums">({tampil.length})</span></h3><KolomCari value={cari} onChange={setCari} placeholder="Cari kode / nama leasing..." /></div>
           <div className="overflow-x-auto ui-scroll-thin">
             <table className="ui-table">
               <thead className="ui-thead"><tr><th className="ui-th">Kode</th>{ISIAN.map(([kunci, label]) => <th key={kunci} className="ui-th">{label}</th>)}<th className="ui-th text-right">Aksi</th></tr></thead>
               <tbody className="divide-y divide-stone-100">
-                {daftar.map((l) => (
+                {tampil.length === 0 && <tr><td colSpan={5} className="ui-empty">Tidak ada leasing yang cocok.</td></tr>}
+                {tampil.map((l) => (
                   <tr key={l.kode} className="ui-tr">
                     <td className="ui-td font-semibold text-stone-900">{l.kode}{!l.aktif && <span className="ui-badge-neutral ml-2">Disembunyikan</span>}</td>
                     {ISIAN.map(([kunci]) => <td key={kunci} className="ui-td">{l[kunci]}</td>)}

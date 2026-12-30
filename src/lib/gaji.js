@@ -40,6 +40,12 @@ export function hitungGaji(otomatis, isian = {}) {
   return { ...angka, terima, potong, bersih: terima - potong };
 }
 
+// Mulai kerja di tengah bulan: gaji pokok dibayar per hari kalender sejak tanggal itu, sama dengan cara menghitung potongan izin
+export function gajiSejakMasuk(gaji, tanggal, masuk) {
+  const hari = tanggal.filter((t) => !(t < masuk)).length;
+  return { gaji: Math.round((gaji * hari) / tanggal.length), hari, sebulan: tanggal.length };
+}
+
 export const sisaCuti = ({ jatah, dipakai, gaji }) => {
   const sisa = jatah - dipakai;
   return { sisa, dibayar: Math.round((gaji / HARI_CUTI_DIBAYAR) * Math.max(sisa, 0)) };

@@ -14,7 +14,8 @@ import { cocokCari } from '../lib/cari';
 // SAKTI: Nomor ID di mesin Pos dan Induk bisa sama padahal orangnya beda, jadi pasangannya selalu per mesin.
 const LEWATI = 'LEWATI';
 const kunciId = (mesin, id) => `${mesin}-${id}`;
-const tebakMesin = (nama) => MESIN.find((m) => new RegExp(`\\b${m.value}\\b`, 'i').test(nama.replace(/_/g, ' ')))?.value || '';
+// Juga mengenali "StandardReportPOS.xls": kata huruf besar yang menempel di belakang huruf kecil
+const tebakMesin = (nama) => MESIN.find((m) => new RegExp(`\\b${m.value}\\b`, 'i').test(nama.replace(/_/g, ' ')) || new RegExp(`[a-z]${m.value}(?![A-Za-z])`).test(nama))?.value || '';
 
 export default function AbsensiPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);

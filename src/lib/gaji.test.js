@@ -4,7 +4,7 @@ import { hitungGaji, labelDurasi, menitLembur, sisaCuti, upahLembur } from './ga
 import { hitungBulan, hitungCutiSetahun, kunciHari } from './absensi.js';
 
 // Semua nama dan angka di sini karangan.
-const kosong = { jam: {}, koreksi: {}, hari: {}, cuti: {}, dasar: {} };
+const kosong = { jam: {}, koreksi: {}, hari: {}, cuti: {}, dasar: {}, mesinOrang: {}, akhirMesin: {} };
 
 test('lembur: jam x tarif, termasuk lewat tengah malam', () => {
   assert.equal(upahLembur({ mulai: '17:00', selesai: '20:00', tarif: 20000 }), 60000);

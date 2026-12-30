@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CalendarCheck, RefreshCw, AlertCircle, ListChecks, Banknote, Edit, Lock, AlarmClock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
-import { bulanTersimpan, labelBulan, labelTanggal, muatAbsen, pesanGagal } from '../lib/payroll';
+import { bulanTersimpan, labelBulan, labelTanggal, muatAbsen, pesanGagal, teksBelumLengkap } from '../lib/payroll';
 import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, daftarTelat, hitungBulan, kunciHari } from '../lib/absensi';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
@@ -13,7 +13,7 @@ import { cocokCari } from '../lib/cari';
 
 // SAKTI: Kode dihitung dari jam mentah setiap kali dibuka; yang disimpan hanya koreksi admin (SQL 18).
 // Jam yang kosong tidak ditebak: ditandai "?" dan belum dipotong sampai admin memutuskan.
-const DATA_KOSONG = { orang: [], jam: {}, mesinAda: [], mesinTerpasang: [], koreksi: {}, hari: {}, cuti: {}, dasar: {}, terkunci: false };
+const DATA_KOSONG = { orang: [], jam: {}, mesinOrang: {}, akhirMesin: {}, mesinAda: [], mesinTerpasang: [], koreksi: {}, hari: {}, cuti: {}, dasar: {}, terkunci: false };
 const LABEL_CUTI = { TAHUNAN: 'cuti tahunan', MENIKAH: 'cuti menikah', MELAHIRKAN: 'cuti melahirkan', DUKA: 'cuti duka', SETENGAH_HARI_AWAL: 'setengah hari awal', SETENGAH_HARI_AKHIR: 'setengah hari akhir', LAINNYA: 'cuti lainnya' };
 const WARNA = { '.': 'text-stone-400', L: 'text-amber-800 font-semibold', A: 'text-red-700 font-semibold', AS: 'text-red-700 font-semibold', '?': 'bg-brand text-brand-fg font-semibold rounded-sm' };
 
@@ -191,8 +191,8 @@ export default function RekapAbsenPage() {
           {!isLoading && !gagal && adaData && <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" className="mt-5 w-full sm:w-80" />}
           {pesan && <div role="alert" className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {pesan}</div>}
           {!isLoading && data.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Koreksi di sini tidak mengubah gajinya sampai kuncinya dibuka di <Link to="/payroll/gaji" className="font-semibold underline underline-offset-2">Gaji Bulanan</Link>.</span></div>}
-          {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya terlihat tidak masuk. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
-          {!isLoading && adaData && hitung.catatan.belumSelesai && <div className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {labelTanggal(hitung.catatan.belumSelesai)} ditarik sebelum jam pulang. Yang telat sudah terbaca, tetapi jam yang belum ada tidak dihitung. Unggah ulang setelah jam pulang.</span></div>}
+          {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya belum dihitung. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
+          {!isLoading && adaData && hitung.catatan.belumLengkap.map((a) => <div key={a.mesin} className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>{teksBelumLengkap(a)}. Jam yang belum ada tidak dihitung dulu. Unggah file terbarunya setelah jam pulang.</span></div>)}
           {!isLoading && adaData && hitung.catatan.liburOtomatis.map((l) => (
             <div key={l.tanggal} className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span className="mr-auto">{labelTanggal(l.tanggal)} dianggap libur karena {l.jumlah ? `hanya ${l.jumlah} dari ${hitung.catatan.jumlahOrang} orang yang absen` : 'tidak ada yang absen'}.</span><button type="button" onClick={() => bukaHari(l.tanggal)} className="ui-action shrink-0">Atur</button></div>
           ))}

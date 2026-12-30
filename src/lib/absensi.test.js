@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu } from './absensi.js';
+import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan } from './absensi.js';
 import { bacaSlipGaji } from './slipGaji.js';
 
 // Semua nama dan angka di sini karangan.
@@ -68,6 +68,30 @@ test('potongan sama dengan rumus Excel', () => {
   assert.equal(r.potIzin, 100000 + 50000);
   assert.equal(r.C, 1);
   assert.equal(r.total, 50000 + 465000 + 150000);
+});
+
+const KELOMPOK = { pagi_batas: '08:30:00', pagi_potongan: 7000, siang_batas: null, siang_potongan: 5000, sore_batas: '16:30:00', sore_potongan: 3000, hanya_kontrak: false };
+
+test('jam kerja per kelompok: sesi tanpa batas tidak ditanyakan dan tidak dipotong', () => {
+  const aturan = susunAturan(KELOMPOK, 'TETAP');
+  const h = kodeHari({ jam: ['08:31', '16:29'], aturan });
+  assert.deepEqual([h.pagi, h.siang, h.sore, h.periksa], ['L', '', 'L', false]);
+  assert.equal(kodeHari({ jam: ['08:30', '14:50', '16:30'], aturan }).siang, '');
+  assert.equal(hitungRekap([h], 0, 31, aturan).potTelat, 10000);
+  assert.equal(kodeHari({ jam: [], aturan }).kosong, true); // tidak masuk seharian tetap ditanyakan
+  assert.equal(kodeHari({ tanpaMesin: true, aturan }).siang, '');
+});
+
+test('potongan khusus kontrak: karyawan tetap dicatat telat tanpa dipotong', () => {
+  const k = { ...KELOMPOK, hanya_kontrak: true }, h = [{ pagi: 'L', siang: '', sore: '.' }];
+  const tetap = hitungRekap(h, 0, 31, susunAturan(k, 'TETAP'));
+  assert.deepEqual([tetap.pagi, tetap.potTelat], [1, 0]);
+  assert.equal(hitungRekap(h, 0, 31, susunAturan(k, 'KONTRAK')).potTelat, 7000);
+});
+
+test('jam 00:00 dari mesin bukan absen pagi', () => {
+  assert.equal(kodeHari({ jam: ['00:00', '08:40', '13:00', '17:00'] }).pagi, 'L');
+  assert.equal(kodeHari({ jam: ['00:00'] }).kosong, true);
 });
 
 test('kalender', () => { assert.equal(jumlahHari('2028-02'), 29); assert.equal(hariMinggu('2026-01-04'), true); });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import { MESIN, daftarTanggal, hitungBulan, kunciHari } from './absensi';
+import { MESIN, daftarTanggal, hitungBulan, kunciHari, susunAturan } from './absensi';
 import { hitungGaji, upahLembur } from './gaji';
 import { hitungInsentif } from './insentif';
 
@@ -62,6 +62,17 @@ export function useMuat(muat, kunci) {
   return { data, isLoading, gagal, muatUlang };
 }
 
+// Kelompok jam kerja dan jabatan anggotanya. kelompokUntuk(jabatan) = kelompoknya, atau kelompok bawaan
+export async function muatJamKerja() {
+  const [kelompok, jabatan] = await Promise.all([
+    ambilSemua(() => supabase.from('jam_kerja').select('*').order('urutan').order('nama')),
+    ambilSemua(() => supabase.from('jam_kerja_jabatan').select('jabatan, jam_kerja_id').order('jabatan')),
+  ]);
+  const milik = Object.fromEntries(jabatan.map((j) => [j.jabatan, j.jam_kerja_id])), bawaan = kelompok.find((k) => k.bawaan);
+  return { kelompok, kelompokUntuk: (nama) => kelompok.find((k) => k.id === milik[rapiJabatan(nama)]) || bawaan };
+}
+export const rapiJabatan = (nama) => (nama || '').trim().toUpperCase();
+
 // Isi PilihanDropdown untuk memilih karyawan
 export const opsiKaryawan = (karyawan) => karyawan.map((k) => ({ value: k.id, label: k.nama, keterangan: k.jabatan }));
 
@@ -74,7 +85,7 @@ export async function muatKunci(awal) {
 
 // Semua bahan absen untuk satu rentang tanggal: dipakai Rekap Absen, Gaji Bulanan, dan Rekap Cuti
 export async function muatAbsen(awal, akhir) {
-  const [karyawan, master, mesin, jam, koreksi, hari, cuti, dasar, kunci] = await Promise.all([
+  const [karyawan, master, mesin, jam, koreksi, hari, cuti, dasar, kunci, jamKerja] = await Promise.all([
     muatKaryawan(),
     ambilSemua(() => supabase.from('payroll_master').select('karyawan_id, status_kerja, gaji_pokok, pot_bpjs, aktif').order('karyawan_id')),
     ambilSemua(() => supabase.from('absensi_mesin').select('mesin, id_mesin, karyawan_id').order('mesin').order('id_mesin')),
@@ -84,6 +95,7 @@ export async function muatAbsen(awal, akhir) {
     ambilSemua(() => supabase.from('cuti_history').select('noCuti, namaPegawai, jenisCuti, tglMulai, tglSelesai').eq('status', 'DISETUJUI').lte('tglMulai', akhir).gte('tglSelesai', awal).order('noCuti')),
     ambilSemua(() => supabase.from('payroll_bulan').select('karyawan_id, dasar, keterangan').eq('bulan', awal).order('karyawan_id')),
     muatKunci(awal),
+    muatJamKerja(),
   ]);
 
   const gaji = Object.fromEntries(master.map((m) => [m.karyawan_id, m]));
@@ -104,7 +116,7 @@ export async function muatAbsen(awal, akhir) {
     bulanan.filter((t) => t >= c.tglMulai && t <= c.tglSelesai).forEach((t) => { cutiOrang[kunciHari(id, t)] = c.jenisCuti; });
   }
   return {
-    orang: karyawan.map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !punyaMesin.has(k.id) })),
+    orang: karyawan.map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !punyaMesin.has(k.id), aturan: susunAturan(jamKerja.kelompokUntuk(k.jabatan), gaji[k.id]?.status_kerja || 'TETAP') })),
     jam: jamOrang,
     mesinAda: [...new Set(jam.map((j) => j.mesin))],
     mesinTerpasang: [...new Set(mesin.filter((m) => m.karyawan_id).map((m) => m.mesin))],

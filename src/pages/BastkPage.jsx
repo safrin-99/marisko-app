@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 // SAKTI: Menambahkan Search pada import lucide-react
-import { FileText, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, Search, ScanLine, Info, ClipboardPaste } from 'lucide-react';
+import { FileText, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, ScanLine, Info, ClipboardPaste } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
 import { tempelGambarPas } from '../lib/gambarPdf';
@@ -12,6 +12,7 @@ import { useLeasing } from '../lib/leasing';
 import PilihanDropdown from '../components/PilihanDropdown';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Penomoran BASTK berurutan per kategori, format: <nomor>/<kode>/<bulan romawi>/<tahun>, mis. 1416/MP/BL/X/2026
 const BULAN_ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -570,16 +571,7 @@ export default function BastkPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-              <div className="relative w-full sm:w-1/3">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input
-                  type="text"
-                  placeholder="Cari Nama / No. Surat..."
-                  value={riwayat.searchTerm}
-                  onChange={(e) => riwayat.setSearchTerm(e.target.value)}
-                  className="ui-search"
-                />
-              </div>
+              <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari Nama / No. Surat..." className="w-full sm:w-1/3" />
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <span className="ui-filter-label">Dari:</span>

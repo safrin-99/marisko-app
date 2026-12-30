@@ -9,6 +9,8 @@ import { TARIF_LEMBUR, labelDurasi, menitLembur, upahLembur } from '../lib/gaji'
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: `bulan` = dibayar di gaji bulan apa. Lembur 31 Desember boleh dibayar di gaji Januari, jadi tanggalnya tidak dibatasi.
 async function muatHalaman(bulan) {
@@ -32,6 +34,8 @@ export default function LemburPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatHalaman, bulan);
   const [pesan, setPesan] = useState(null);
+  const [cari, setCari] = useState('');
+  const [cariOrang, setCariOrang] = useState(''); // di popup Tambah Lembur
   const [form, setForm] = useState(null); // { id?, orang: [id], tanggal, mulai, selesai, tarif, keterangan }
   const [hapus, setHapus] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -56,7 +60,7 @@ export default function LemburPage() {
 
   const tutup = useCallback(() => { setForm(null); setHapus(null); }, []);
   const gantiBulan = (b) => { setPesan(null); setBulan(b); };
-  const tambah = () => { setPesan(null); setForm({ orang: [], tanggal: daftarTanggal(bulan).at(-1), mulai: '17:00', selesai: '', tarif: TARIF_LEMBUR, keterangan: '' }); };
+  const tambah = () => { setPesan(null); setCariOrang(''); setForm({ orang: [], tanggal: daftarTanggal(bulan).at(-1), mulai: '17:00', selesai: '', tarif: TARIF_LEMBUR, keterangan: '' }); };
   const ubah = (l) => { setPesan(null); setForm({ ...l, orang: [l.karyawan_id] }); };
   const centang = (id) => setForm((f) => ({ ...f, orang: f.orang.includes(id) ? f.orang.filter((x) => x !== id) : [...f.orang, id] }));
 
@@ -90,6 +94,8 @@ export default function LemburPage() {
 
   const namaOrang = (id) => data?.nama[id]?.nama || 'Karyawan tidak ditemukan';
   const lembur = data ? [...data.lembur].sort((a, b) => namaOrang(a.karyawan_id).localeCompare(namaOrang(b.karyawan_id)) || a.tanggal.localeCompare(b.tanggal)) : [];
+  const tampil = lembur.filter((l) => cocokCari(cari, namaOrang(l.karyawan_id), data.nama[l.karyawan_id]?.jabatan, l.keterangan));
+  const pilihanOrang = (data?.karyawan || []).filter((k) => cocokCari(cariOrang, k.nama, k.jabatan));
   const jumlah = lembur.reduce((t, l) => ({ menit: t.menit + menitLembur(l.mulai, l.selesai), upah: t.upah + upahLembur(l) }), { menit: 0, upah: 0 });
 
   return (
@@ -108,8 +114,10 @@ export default function LemburPage() {
           ) : (
             <fieldset>
               <legend className="ui-label">Karyawan ({form.orang.length} dipilih)</legend>
+              <KolomCari value={cariOrang} onChange={setCariOrang} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} placeholder="Cari nama / jabatan..." label="Cari karyawan" className="w-full mb-2" />
               <div className="max-h-56 overflow-y-auto ui-scroll-thin border border-stone-300 rounded-lg divide-y divide-stone-100">
-                {data.karyawan.map((k) => (
+                {pilihanOrang.length === 0 && <p className="px-3 py-3 text-sm text-stone-500">Tidak ada karyawan yang cocok.</p>}
+                {pilihanOrang.map((k) => (
                   <label key={k.id} className="flex items-center gap-2.5 px-3 py-2 text-sm text-stone-900 hover:bg-stone-50"><input type="checkbox" checked={form.orang.includes(k.id)} onChange={() => centang(k.id)} className="w-4 h-4 accent-stone-900" /><span className="mr-auto">{k.nama}</span>{pulang[k.id] && <span className="text-xs text-stone-500 whitespace-nowrap">terakhir <span className="font-mono">{pulang[k.id]}</span></span>}</label>
                 ))}
               </div>
@@ -128,14 +136,16 @@ export default function LemburPage() {
 
         {!data || gagal ? <KeadaanMuat gagal={!isLoading && gagal} /> : (
           <div className="ui-card overflow-hidden">
-            <div className="ui-card-header"><h3 className="ui-card-title"><Clock className="w-4 h-4 text-stone-500" /> Daftar Lembur <span className="font-normal text-stone-500 tabular-nums">({lembur.length})</span></h3></div>
+            <div className="ui-card-header"><h3 className="ui-card-title"><Clock className="w-4 h-4 text-stone-500" /> Daftar Lembur <span className="font-normal text-stone-500 tabular-nums">({tampil.length})</span></h3><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari lembur" /></div>
             <div className="overflow-auto max-h-[640px] ui-scroll-thin">
               <table className="ui-table">
                 <thead className="ui-thead"><tr><th className="ui-th">Nama</th><th className="ui-th">Tanggal</th><th className="ui-th">Jam</th><th className="ui-th">Lama</th><th className="ui-th text-right">Per Jam</th><th className="ui-th text-right">Upah</th><th className="ui-th text-right">Aksi</th></tr></thead>
                 <tbody className="divide-y divide-stone-100">
                   {lembur.length === 0 ? (
                     <tr><td colSpan={7} className="ui-empty">Belum ada lembur yang dibayar di gaji {labelBulan(bulan)}.</td></tr>
-                  ) : lembur.map((l) => (
+                  ) : tampil.length === 0 ? (
+                    <tr><td colSpan={7} className="ui-empty">Tidak ada lembur yang cocok.</td></tr>
+                  ) : tampil.map((l) => (
                     <tr key={l.id} className="ui-tr">
                       <td className="ui-td font-semibold text-stone-900">{namaOrang(l.karyawan_id)}{l.keterangan && <span className="block text-xs font-normal text-stone-500">{l.keterangan}</span>}</td>
                       <td className="ui-td whitespace-nowrap">{labelTanggal(l.tanggal)} {l.tanggal.slice(0, 4)}</td>
@@ -150,7 +160,7 @@ export default function LemburPage() {
                     </tr>
                   ))}
                 </tbody>
-                {lembur.length > 0 && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={3}>Total lembur {labelBulan(bulan)}</td><td className="ui-td whitespace-nowrap">{labelDurasi(jumlah.menit)}</td><td></td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(jumlah.upah)}</td><td></td></tr></tfoot>}
+                {lembur.length > 0 && !cari.trim() && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td" colSpan={3}>Total lembur {labelBulan(bulan)}</td><td className="ui-td whitespace-nowrap">{labelDurasi(jumlah.menit)}</td><td></td><td className="ui-td text-right font-mono tabular-nums">{formatRupiah(jumlah.upah)}</td><td></td></tr></tfoot>}
               </table>
             </div>
           </div>

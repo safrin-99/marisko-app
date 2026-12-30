@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { FileSignature, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, CalendarDays, Search, MessageCircle, CheckCircle, XCircle, Users, Download } from 'lucide-react';
+import { FileSignature, Edit, Trash2, RefreshCw, Clock, X, CheckCircle2, AlertCircle, Printer, CalendarDays, MessageCircle, CheckCircle, XCircle, Users, Download } from 'lucide-react';
 import PilihanDropdown from '../components/PilihanDropdown';
 import { supabase } from '../lib/supabase';
 import { getLogosSignedUrl } from '../lib/storage';
@@ -9,6 +9,7 @@ import { tempelGambarPas } from '../lib/gambarPdf';
 import { useRiwayatHalaman, ambilSemuaBaris, terapkanFilter } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { jsPDF } from "jspdf";
+import KolomCari from '../components/KolomCari';
 
 export default function CutiPage() {
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
@@ -548,7 +549,7 @@ export default function CutiPage() {
               <h3 className="ui-card-title"><CalendarDays className="w-4 h-4 text-stone-500" /> Riwayat Permohonan</h3>
             </div>
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" placeholder="Cari Nama / No. Registrasi..." value={riwayat.searchTerm} onChange={(e) => riwayat.setSearchTerm(e.target.value)} className="ui-search" /></div>
+              <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari Nama / No. Registrasi..." />
               <button onClick={segarkanSemua} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading || riwayat.isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
             </div>
           </div>
@@ -606,7 +607,7 @@ export default function CutiPage() {
                 <button onClick={exportToExcel} className="ui-btn-sm w-full sm:w-auto"><Download className="w-4 h-4" /> Ekspor ke Excel</button>
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
-                <div className="relative w-full sm:w-1/3"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" placeholder="Cari Nama Pegawai..." value={rekapSearchTerm} onChange={(e) => setRekapSearchTerm(e.target.value)} className="ui-search" /></div>
+                <KolomCari value={rekapSearchTerm} onChange={setRekapSearchTerm} placeholder="Cari Nama Pegawai..." className="w-full sm:w-1/3" />
                 <div className="flex items-center gap-2 w-full sm:w-auto"><span className="ui-filter-label">Dari:</span><input type="date" value={rekapStartDate} onChange={(e) => setRekapStartDate(e.target.value)} className="ui-filter-date" /></div>
                 <div className="flex items-center gap-2 w-full sm:w-auto"><span className="ui-filter-label">Sampai:</span><input type="date" value={rekapEndDate} onChange={(e) => setRekapEndDate(e.target.value)} className="ui-filter-date" /></div>
                 {(rekapSearchTerm || rekapStartDate || rekapEndDate) && (<button onClick={() => { setRekapSearchTerm(''); setRekapStartDate(''); setRekapEndDate(''); }} className="ui-btn-icon" title="Reset Filter"><X className="w-4 h-4" /></button>)}

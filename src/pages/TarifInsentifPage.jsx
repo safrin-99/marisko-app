@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Edit, Plus, Search, Trash2 } from 'lucide-react';
+import { Edit, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { KELOMPOK_BONUS } from '../lib/insentif';
@@ -7,6 +7,7 @@ import { ambilSemua, pesanGagal, useMuat } from '../lib/payroll';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import IsiTarif from '../components/IsiTarif';
 import Modal from '../components/Modal';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Satu daftar tarif untuk Induk dan semua Pos. Di Excel tarifnya disalin di beberapa sheet dan isinya sempat berbeda.
 async function muatTarif() {
@@ -90,7 +91,7 @@ export default function TarifInsentifPage() {
             <div className="ui-card overflow-hidden">
               <div className="ui-card-header">
                 <div><h3 className="ui-card-title">Tarif per Unit</h3>{data.tarif.some(kosong) && <p className="mt-1 text-xs text-amber-800">{data.tarif.filter(kosong).length} motor tarifnya belum lengkap.</p>}</div>
-                <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" aria-label="Cari motor" placeholder="Cari jenis motor..." value={cari} onChange={(e) => setCari(e.target.value)} className="ui-search" /></div>
+                <KolomCari value={cari} onChange={setCari} placeholder="Cari jenis motor..." label="Cari motor" />
               </div>
               <div className="overflow-auto max-h-[640px] ui-scroll-thin">
                 <table className="ui-table">

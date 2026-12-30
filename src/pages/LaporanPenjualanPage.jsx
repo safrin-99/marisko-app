@@ -12,6 +12,8 @@ import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import AturSales from '../components/AturSales';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
+import KolomCari from '../components/KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // SAKTI: Semua angka dihitung dari Data SPA saat halaman dibuka, tidak disimpan. Jadi laporan selalu sama dengan datanya.
 async function muatLaporan(bulan) {
@@ -66,15 +68,17 @@ function GrafikHarian({ harian }) {
   );
 }
 
-function TabelUrut({ judul, kolom, baris, kosong }) {
+function TabelUrut({ judul, kolom, baris, cariApa }) {
+  const [cari, setCari] = useState('');
+  const tampil = baris.filter(([nama]) => cocokCari(cari, nama));
   return (
     <div className="ui-card overflow-hidden">
-      <div className="ui-card-header"><h3 className="ui-card-title">{judul}</h3></div>
+      <div className="ui-card-header"><h3 className="ui-card-title">{judul}</h3><KolomCari value={cari} onChange={setCari} placeholder={`Cari ${cariApa}...`} className="w-full sm:w-52" /></div>
       <div className="overflow-auto max-h-[440px] ui-scroll-thin">
         <table className="ui-table">
           <thead className="ui-thead"><tr>{kolom.map((k, i) => <th key={k} className={`ui-th ${i ? 'text-right' : ''}`}>{k}</th>)}</tr></thead>
           <tbody className="divide-y divide-stone-100">
-            {baris.length === 0 ? <tr><td colSpan={kolom.length} className="ui-empty">{kosong}</td></tr> : baris.map(([nama, ...angka]) => (
+            {tampil.length === 0 ? <tr><td colSpan={kolom.length} className="ui-empty">Tidak ada {cariApa} yang cocok.</td></tr> : tampil.map(([nama, ...angka]) => (
               <tr key={nama} className="ui-tr"><td className="ui-td font-semibold text-stone-900">{nama}</td>{angka.map((n, i) => <td key={kolom[i + 1]} className={`ui-td text-right tabular-nums ${i === angka.length - 1 ? 'font-semibold text-stone-900' : ''}`}>{n || '-'}</td>)}</tr>
             ))}
           </tbody>
@@ -88,6 +92,7 @@ export default function LaporanPenjualanPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatLaporan, bulan);
   const leasing = useLeasing();
+  const [cari, setCari] = useState('');
   const [form, setForm] = useState(null); // target per lokasi yang sedang diisi
   const [aturNama, setAturNama] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -104,6 +109,8 @@ export default function LaporanPenjualanPage() {
   };
 
   const kolomLeasing = L ? L.leasing.filter((l) => l.unit || l.kunci in LEASING_SINGKAT) : [];
+  const namaKaryawan = (id) => data.karyawan.find((k) => k.id === id)?.nama;
+  const sales = L ? L.sales.filter((s) => cocokCari(cari, s.nama || 'Tanpa nama sales', namaKaryawan(s.karyawan_id), BAGIAN.find((b) => b.value === s.bagian)?.label)) : [];
   const belumDaftar = L ? L.sales.filter((s) => s.nama && !s.terdaftar).length : 0;
 
   return (
@@ -171,14 +178,15 @@ export default function LaporanPenjualanPage() {
               <div className="ui-card-header"><div>
                 <h3 className="ui-card-title">Per Sales</h3>
                 {belumDaftar > 0 && <p className="mt-1 text-xs text-amber-800">{belumDaftar} nama belum dihubungkan ke karyawan. Tekan Atur di barisnya.</p>}
-              </div></div>
+              </div><KolomCari value={cari} onChange={setCari} placeholder="Cari sales / bagian..." label="Cari sales" /></div>
               <div className="overflow-auto max-h-[640px] ui-scroll-thin">
                 <table className="ui-table">
                   <thead className="ui-thead"><tr><th className="ui-th">Sales</th><th className="ui-th">Bagian</th>{kolomLeasing.map((l) => <th key={l.kunci} className="ui-th text-right">{(l.kunci ? leasing.sebut(l.kunci, 'singkat') : 'Belum diisi')}</th>)}<th className="ui-th text-right">Total</th><th className="ui-th text-right">Target</th><th className="ui-th">Hasil</th><th className="ui-th text-right">Aksi</th></tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {L.sales.map((s) => (
+                    {sales.length === 0 && <tr><td colSpan={kolomLeasing.length + 6} className="ui-empty">Tidak ada sales yang cocok.</td></tr>}
+                    {sales.map((s) => (
                       <tr key={s.nama} className="ui-tr">
-                        <td className="ui-td"><span className="font-semibold text-stone-900">{s.nama || 'Tanpa nama sales'}</span>{s.karyawan_id && <span className="block text-xs text-stone-500">{data.karyawan.find((k) => k.id === s.karyawan_id)?.nama}</span>}</td>
+                        <td className="ui-td"><span className="font-semibold text-stone-900">{s.nama || 'Tanpa nama sales'}</span>{s.karyawan_id && <span className="block text-xs text-stone-500">{namaKaryawan(s.karyawan_id)}</span>}</td>
                         <td className="ui-td whitespace-nowrap">{BAGIAN.find((b) => b.value === s.bagian)?.label || '-'}</td>
                         {kolomLeasing.map((l) => <td key={l.kunci} className="ui-td text-right tabular-nums">{s.leasing[l.kunci] || '-'}</td>)}
                         <td className="ui-td text-right tabular-nums font-semibold text-stone-900">{s.unit}</td>
@@ -188,14 +196,14 @@ export default function LaporanPenjualanPage() {
                       </tr>
                     ))}
                   </tbody>
-                  <tfoot><tr className="border-t border-stone-200 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td>{kolomLeasing.map((l) => <td key={l.kunci} className="ui-td text-right tabular-nums">{l.unit}</td>)}<td className="ui-td text-right tabular-nums">{L.unit}</td><td className="ui-td" colSpan={3}></td></tr></tfoot>
+                  {!cari.trim() && <tfoot><tr className="border-t border-stone-200 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td>{kolomLeasing.map((l) => <td key={l.kunci} className="ui-td text-right tabular-nums">{l.unit}</td>)}<td className="ui-td text-right tabular-nums">{L.unit}</td><td className="ui-td" colSpan={3}></td></tr></tfoot>}
                 </table>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6 items-start">
-              <TabelUrut judul="Per Jenis Motor" kolom={['Jenis Motor', 'Induk', 'Buol', 'Lakea', 'Total']} baris={L.motor.map((m) => [m.nama || 'Belum diisi', ...DAFTAR_KATEGORI.map((k) => m[k]), m.unit])} />
-              <TabelUrut judul="Per Kecamatan" kolom={['Kecamatan', 'Unit']} baris={L.kecamatan.map((k) => [k.nama || 'Belum diisi', k.unit])} />
+              <TabelUrut judul="Per Jenis Motor" cariApa="jenis motor" kolom={['Jenis Motor', 'Induk', 'Buol', 'Lakea', 'Total']} baris={L.motor.map((m) => [m.nama || 'Belum diisi', ...DAFTAR_KATEGORI.map((k) => m[k]), m.unit])} />
+              <TabelUrut judul="Per Kecamatan" cariApa="kecamatan" kolom={['Kecamatan', 'Unit']} baris={L.kecamatan.map((k) => [k.nama || 'Belum diisi', k.unit])} />
             </div>
           </>
         )}

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, X, RefreshCw } from 'lucide-react';
+import KolomCari from './KolomCari';
 import { bersihkanKunci, useRiwayatHalaman } from '../lib/riwayat';
 
 // SAKTI: Pencari BASTK untuk mengisi "Diterima Dari" & "No. BASTK" di Kwitansi. Daftar BASTK (hanya nomor & nama)
@@ -31,7 +32,7 @@ export default function HelperBastk({ terpilih, onPilih }) {
           <div className="fixed inset-0 z-40" onClick={() => setBuka(false)}></div>
           <div className="absolute z-50 w-full mt-1.5 bg-white border border-stone-200 rounded-lg shadow-lg max-h-72 flex flex-col overflow-hidden">
             <div className="p-2 border-b border-stone-200 bg-stone-50">
-              <input autoFocus type="text" value={ketik} onChange={(e) => setKetik(e.target.value)} className="w-full h-9 px-3 bg-white border border-stone-300 rounded-md text-sm outline-none focus:border-stone-900" placeholder="Ketik Nama / No. BASTK..." />
+              <KolomCari autoFocus value={ketik} onChange={setKetik} placeholder="Ketik Nama / No. BASTK..." className="w-full" />
             </div>
             <div className="overflow-y-auto p-1 ui-scroll-thin">
               <div className="px-3 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 rounded-md cursor-pointer transition-colors flex items-center" onClick={() => pilih(null)}>

@@ -5,6 +5,8 @@ import PilihanDropdown from './PilihanDropdown';
 import { supabase } from '../lib/supabase';
 import { posAkun } from '../lib/pos';
 import { LAMA_KELUAR } from '../lib/animasiKeluar';
+import KolomCari from './KolomCari';
+import { cocokCari } from '../lib/cari';
 
 // Nilai role di database: ADMIN / POS BUOL / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
@@ -33,6 +35,7 @@ const pesanError = (error) => {
 
 export default function AkunPanel() {
   const [akun, setAkun] = useState([]);
+  const [cari, setCari] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [belumAktif, setBelumAktif] = useState(false);
@@ -214,6 +217,8 @@ export default function AkunPanel() {
     </div>, document.body
   );
 
+  const tampil = akun.filter((a) => cocokCari(cari, a.nama, a.email, a.role === 'POS BUOL' ? posAkun(a) : labelPeran(a.role)));
+
   return (
     <div className="ui-card overflow-hidden">
       {dialog && renderDialog()}
@@ -223,7 +228,8 @@ export default function AkunPanel() {
           <h3 className="ui-card-title"><Users className="w-4 h-4 text-stone-500" /> Akun & Kata Sandi</h3>
           <p className="text-sm text-stone-600 mt-1">Atur role dan kata sandi setiap akun tanpa membuka database.</p>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / email / role..." label="Cari akun" className="w-full sm:w-60" />
           <button onClick={muatAkun} disabled={isLoading} className="ui-btn-sm"><RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} /> Refresh</button>
           <button onClick={() => bukaDialog('tambah')} disabled={belumAktif} className="ui-btn-sm"><UserPlus className="w-4 h-4" /> Tambah Akun</button>
         </div>
@@ -244,7 +250,9 @@ export default function AkunPanel() {
                 <tr><td colSpan={4} className="ui-empty">Memuat daftar akun...</td></tr>
               ) : akun.length === 0 ? (
                 <tr><td colSpan={4} className="ui-empty">Belum ada akun.</td></tr>
-              ) : akun.map((a) => (
+              ) : tampil.length === 0 ? (
+                <tr><td colSpan={4} className="ui-empty">Tidak ada akun yang cocok.</td></tr>
+              ) : tampil.map((a) => (
                 <tr key={a.id} className="ui-tr">
                   <td className="ui-td">
                     <div className="font-semibold text-stone-900">{a.nama || '—'} {a.id === idSaya && <span className="ui-badge-neutral ml-1">Anda</span>}</div>

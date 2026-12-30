@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Users, UserPlus, RefreshCw, Search, X, Edit, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Users, UserPlus, RefreshCw, X, Edit, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Data Karyawan (khusus ADMIN). Akun yang dihubungkan di sini menerima notifikasi cutinya sendiri (lihat SQL 17).
 const FORM_KOSONG = { id: null, nama: '', jabatan: '', akun: '' };
@@ -174,7 +175,7 @@ export default function KaryawanPage() {
           <div className="ui-card-header">
             <h3 className="ui-card-title"><Users className="w-4 h-4 text-stone-500" /> Daftar Karyawan <span className="font-normal text-stone-500 tabular-nums">({rows.length})</span></h3>
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" aria-label="Cari karyawan" placeholder="Cari nama / jabatan..." value={cari} onChange={(e) => setCari(e.target.value)} className="ui-search" /></div>
+              <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
               <button onClick={muatData} disabled={isLoading} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
             </div>
           </div>

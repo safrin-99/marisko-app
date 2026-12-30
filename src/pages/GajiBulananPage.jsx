@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Banknote, Lock, LockOpen, Search, Edit, AlertCircle, Receipt } from 'lucide-react';
+import { Banknote, Lock, LockOpen, Edit, AlertCircle, Receipt } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { bulanTersimpan, labelBulan, muatGaji, pesanGagal, useMuat } from '../lib/payroll';
@@ -8,6 +8,7 @@ import { KOLOM_ISIAN, PENERIMAAN, POTONGAN, hitungGaji } from '../lib/gaji';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Setelah dikunci, angka diambil dari salinan di payroll_kunci dan tidak dihitung ulang (SQL 19).
 const GARIS = 'shadow-[inset_1px_0_0_var(--color-stone-200)]';
@@ -123,7 +124,7 @@ export default function GajiBulananPage() {
             <div className="ui-card overflow-hidden">
               <div className="ui-card-header">
                 <h3 className="ui-card-title"><Banknote className="w-4 h-4 text-stone-500" /> Daftar Gaji <span className="font-normal text-stone-500 tabular-nums">({baris.length} orang)</span></h3>
-                <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" aria-label="Cari karyawan" placeholder="Cari nama / jabatan..." value={cari} onChange={(e) => setCari(e.target.value)} className="ui-search" /></div>
+                <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
               </div>
               <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
                 <table className="ui-table">

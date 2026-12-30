@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Receipt, Printer, Download, Search } from 'lucide-react';
+import { Receipt, Printer, Download } from 'lucide-react';
 import { formatRupiah } from '../lib/angka';
 import { bulanTersimpan, labelBulan, muatKunci, useMuat } from '../lib/payroll';
 import { buatSlipPdf } from '../lib/slipPdf';
 import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan, panaskanPenampilPdf } from '../lib/cetakLangsung';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Slip hanya dari gaji yang sudah dikunci, supaya angka di kertas sama dengan yang tersimpan.
 const muatSlip = async (bulan) => (await muatKunci(`${bulan}-01`))?.rincian || null;
@@ -56,7 +57,7 @@ export default function SlipGajiPage() {
               <h3 className="ui-card-title"><Receipt className="w-4 h-4 text-stone-500" /> Daftar Slip <span className="font-normal text-stone-500 tabular-nums">({slip.length})</span></h3>
               <p className="mt-1 text-xs text-stone-500">Kertas F4, dua slip per lembar.</p>
             </div>
-            <div className="relative w-full sm:w-64"><Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" /><input type="text" aria-label="Cari karyawan" placeholder="Cari nama / jabatan..." value={cari} onChange={(e) => setCari(e.target.value)} className="ui-search" /></div>
+            <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
           </div>
           <div className="overflow-auto max-h-[640px] ui-scroll-thin">
             <table className="ui-table">

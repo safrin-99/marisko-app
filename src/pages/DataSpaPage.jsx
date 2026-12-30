@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen, Table2, RefreshCw, Search, X, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FolderOpen, Table2, RefreshCw, X, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLeasing } from '../lib/leasing';
 import { formatRupiah } from '../lib/angka';
 import PilihanDropdown from '../components/PilihanDropdown';
+import KolomCari from '../components/KolomCari';
 
 // SAKTI: Modul Penjualan — Data SPA. Data diambil per halaman dari server agar tetap ringan
 // walau nanti berisi ribuan baris dari Excel tahun-tahun sebelumnya.
@@ -165,10 +166,7 @@ export default function DataSpaPage() {
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 w-full sm:w-auto min-w-0">
               <PilihanDropdown ukuran="filter" value={leasing} onChange={(v) => { setLeasing(v); setHalaman(0); }} options={opsiLeasing} placeholder="Semua Leasing" className="w-full sm:w-48" />
               <PilihanDropdown ukuran="filter" value={sales} onChange={(v) => { setSales(v); setHalaman(0); }} options={opsiSales} placeholder="Semua Sales" className="w-full sm:w-40" />
-              <div className="relative w-full sm:w-56">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input type="text" placeholder="Cari pemohon, BASTK..." value={ketikCari} onChange={(e) => setKetikCari(e.target.value)} className="ui-search" />
-              </div>
+              <KolomCari value={ketikCari} onChange={setKetikCari} placeholder="Cari pemohon, BASTK..." className="w-full sm:w-56" />
               {adaFilter && (
                 <button onClick={() => { setLeasing(''); setSales(''); setKetikCari(''); setHalaman(0); }} className="ui-btn-icon" title="Reset Filter">
                   <X className="w-4 h-4" />

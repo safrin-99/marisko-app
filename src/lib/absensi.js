@@ -127,6 +127,7 @@ const KOSONG = { pagi: '', siang: '', sore: '' };
 
 // aturan: hasil susunAturan
 // hari.belumSelesai = absen mesinnya belum sampai jam pulang tanggal itu: yang belum ada tidak ditanyakan dulu
+// hari.belumMasuk = sebelum tanggal mulai kerja orang itu. Bila ternyata ada sidik jari atau koreksi, harinya tetap dihitung
 // hari: { libur, toleransi_pagi, toleransi_siang, toleransi_sore }; cuti: jenisCuti yang disetujui pada tanggal itu
 export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false, aturan = ATURAN }) {
   if (hari.libur) return { ...KOSONG, libur: true, periksa: false };
@@ -134,6 +135,7 @@ export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpa
 
   const ada = adaJam(jam);
   const adaKoreksi = SESI.some(({ kunci }) => koreksi[kunci]);
+  if (!ada && !adaKoreksi && hari.belumMasuk) return { ...KOSONG, belumMasuk: true, periksa: false };
   if (!ada && !adaKoreksi && KODE_CUTI[cuti]) return { ...KOSONG, pagi: KODE_CUTI[cuti], penuh: true, periksa: false, dariCuti: true };
   if (!ada && !adaKoreksi && !tanpaMesin && hari.belumSelesai) return { ...KOSONG, periksa: false };
   if (!ada && !adaKoreksi && !tanpaMesin) return { pagi: '?', siang: '?', sore: '?', kosong: true, periksa: true };
@@ -204,7 +206,7 @@ export function akhirPerMesin(jam) {
 
 // SAKTI: Mesin Induk dan Pos ditarik di waktu yang berbeda. Batas "belum ada absennya" mengikuti mesin orangnya,
 // supaya file Pos yang lebih baru tidak membuat karyawan Induk terlihat tidak masuk.
-// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan }]
+// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan, tanggal_masuk }]
 export function hitungBulan(data, bulan, orang) {
   const tanggal = daftarTanggal(bulan);
   const hadir = hitungHadir(data.jam);
@@ -223,7 +225,7 @@ export function hitungBulan(data, bulan, orang) {
     jumlahOrang: hadir.perBulan[bulan]?.size || 0,
   };
   const baris = orang.map((o) => {
-    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: { ...hari[t], belumSelesai: belumSelesai(o.id, t) }, cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
+    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: { ...hari[t], belumSelesai: belumSelesai(o.id, t), belumMasuk: t < (o.tanggal_masuk || '') }, cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
     const khusus = data.dasar[o.id];
     const dasar = khusus ? khusus.dasar : o.gaji;
     return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length, o.aturan) };

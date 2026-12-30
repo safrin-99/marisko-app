@@ -162,6 +162,17 @@ test('daftar telat: menit, telat bersama, dan yang hampir selalu lewat batas', (
   assert.deepEqual(d.bersama, [{ tanggal: '2026-06-05', kunci: 'pagi', telat: 5, hadir: 10 }]);
 });
 
+test('hari sebelum mulai kerja tidak dihitung kosong, kecuali ternyata ada sidik jari', () => {
+  const isi = (i) => (i === 9 ? null : TEPAT);
+  const { data, orang } = bulanUji(10, { '01': isi, '02': isi, '03': (i) => (i === 9 ? ['17:45'] : TEPAT), '04': isi });
+  const kode = (tanggal_masuk) => hitungBulan(data, '2026-06', orang.map((o) => (o.id === 'o9' ? { ...o, tanggal_masuk } : o))).baris[9];
+  assert.equal(kode(null).n.periksa, 5); // tanggal 1, 2, 4 kosong; tanggal 3 pagi dan siang
+  const baru = kode('2026-06-03');
+  assert.deepEqual([baru.kode[0].belumMasuk, baru.kode[1].belumMasuk, baru.n.periksa], [true, true, 3]);
+  assert.equal(kode('2026-06-04').n.periksa, 3); // sidik jari tanggal 3 tetap terbaca
+  assert.equal(kodeHari({ hari: { belumMasuk: true }, tanpaMesin: true }).pagi, '');
+});
+
 test('kalender', () => { assert.equal(jumlahHari('2028-02'), 29); assert.equal(hariMinggu('2026-01-04'), true); });
 
 test('slip gaji: baris nomor kolom, baris kosong, dan TOTAL dilewati', () => {

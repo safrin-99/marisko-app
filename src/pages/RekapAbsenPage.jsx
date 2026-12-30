@@ -295,8 +295,8 @@ export default function RekapAbsenPage() {
                       <tr key={o.id}>
                         <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2 text-left align-top min-w-40 max-w-40 sm:min-w-52 sm:max-w-52 shadow-[inset_-1px_0_0_var(--color-stone-200)]"><span className="block font-semibold text-stone-900 truncate" title={o.nama}>{o.nama}</span><span className="block font-normal text-stone-500 truncate">{o.tanpaMesin ? 'Tanpa mesin, dianggap hadir' : o.jabatan}</span></th>
                         {kode.map((h, i) => (
-                          <td key={tanggal[i]} className={`p-0 ${h.libur ? 'bg-stone-100' : ''}`}>
-                            {!h.libur && (
+                          <td key={tanggal[i]} className={`p-0 ${h.libur || h.belumMasuk ? 'bg-stone-100' : ''}`}>
+                            {!h.libur && !h.belumMasuk && (
                               <button type="button" title={data.koreksi[kunciHari(o.id, tanggal[i])]?.catatan || undefined} onClick={() => bukaOrang(o, tanggal[i])} aria-label={`${o.nama} ${labelTanggal(tanggal[i])}: ${h.penuh ? h.pagi : SESI.map(({ kunci, label }) => `${label} ${h[kunci] === '.' ? 'hadir' : h[kunci] || 'kosong'}`).join(', ')}`} className={`flex flex-col items-stretch justify-center w-9 h-14 px-1 text-center font-mono leading-4 hover:bg-stone-100 ${h.dikoreksi ? 'shadow-[inset_0_2px_0_var(--color-stone-400)]' : ''}`}>
                                 {h.penuh ? <span className={WARNA[h.pagi] || 'text-stone-900 font-semibold'}>{h.pagi}</span> : SESI.map(({ kunci }) => <span key={kunci} className={WARNA[h[kunci]] || 'text-stone-900 font-semibold'}>{h[kunci] === '.' ? '·' : h[kunci] || '\u00a0'}</span>)}
                               </button>
@@ -308,7 +308,7 @@ export default function RekapAbsenPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. Titik berarti hadir, ? belum diputuskan. <span className="block mt-1">Tidak dipotong: {sebutKode(false)}.</span><span className="block">Dipotong: {sebutKode(true)}.</span><span className="block mt-1">Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</span></p>
+              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. Titik berarti hadir, ? belum diputuskan, kotak abu-abu libur atau belum mulai kerja. <span className="block mt-1">Tidak dipotong: {sebutKode(false)}.</span><span className="block">Dipotong: {sebutKode(true)}.</span><span className="block mt-1">Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</span></p>
             </div>
 
             <div className="ui-card overflow-hidden">

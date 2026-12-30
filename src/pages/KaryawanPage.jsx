@@ -5,9 +5,10 @@ import { Users, UserPlus, RefreshCw, X, Edit, Trash2, CheckCircle2, AlertCircle 
 import { supabase } from '../lib/supabase';
 import PilihanDropdown from '../components/PilihanDropdown';
 import KolomCari from '../components/KolomCari';
+import { labelTanggal } from '../lib/payroll';
 
 // SAKTI: Data Karyawan (khusus ADMIN). Akun yang dihubungkan di sini menerima notifikasi cutinya sendiri (lihat SQL 17).
-const FORM_KOSONG = { id: null, nama: '', jabatan: '', akun: '' };
+const FORM_KOSONG = { id: null, nama: '', jabatan: '', akun: '', masuk: '' };
 const MODAL_TUTUP = { isOpen: false, type: '', title: '', message: '', actionData: null };
 
 const rapikan = (teks) => teks.trim().replace(/\s+/g, ' ').toUpperCase();
@@ -39,7 +40,7 @@ export default function KaryawanPage() {
   const muatData = async () => {
     setIsLoading(true);
     const [karyawan, daftarAkun] = await Promise.all([
-      supabase.from('karyawan').select('id, nama, jabatan, user_id').order('nama'),
+      supabase.from('karyawan').select('id, nama, jabatan, user_id, tanggal_masuk').order('nama'),
       supabase.rpc('admin_daftar_akun'),
     ]);
     setGagal(Boolean(karyawan.error));
@@ -55,7 +56,7 @@ export default function KaryawanPage() {
 
   const simpan = async (e) => {
     e.preventDefault();
-    const isi = { nama: rapikan(form.nama), jabatan: rapikan(form.jabatan), user_id: form.akun || null };
+    const isi = { nama: rapikan(form.nama), jabatan: rapikan(form.jabatan), user_id: form.akun || null, tanggal_masuk: form.masuk || null };
     if (!isi.nama || !isi.jabatan) {
       setPesan({ jenis: 'gagal', teks: 'Nama dan jabatan wajib diisi.' });
       return;
@@ -77,7 +78,7 @@ export default function KaryawanPage() {
   };
 
   const ubah = (row) => {
-    setForm({ id: row.id, nama: row.nama, jabatan: row.jabatan, akun: row.user_id || '' });
+    setForm({ id: row.id, nama: row.nama, jabatan: row.jabatan, akun: row.user_id || '', masuk: row.tanggal_masuk || '' });
     setPesan(null);
     isianNama.current?.focus();
     isianNama.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -157,7 +158,12 @@ export default function KaryawanPage() {
                   <input id="karyawan-jabatan" type="text" list="daftar-jabatan" value={form.jabatan} onChange={(e) => setForm({ ...form, jabatan: e.target.value })} required autoComplete="off" placeholder="Contoh: STAFF ADMIN" className="ui-input uppercase placeholder:normal-case" />
                   <datalist id="daftar-jabatan">{daftarJabatan.map((j) => <option key={j} value={j} />)}</datalist>
                 </div>
-                <div className="md:col-span-2">
+                <div>
+                  <label htmlFor="karyawan-masuk" className="ui-label">Mulai Kerja (Opsional)</label>
+                  <input id="karyawan-masuk" type="date" value={form.masuk} onChange={(e) => setForm({ ...form, masuk: e.target.value })} className="ui-input" />
+                  <p className="mt-2 text-xs text-stone-500">Isi untuk karyawan baru, supaya hari sebelum tanggal ini tidak dihitung kosong di Rekap Absen.</p>
+                </div>
+                <div>
                   <label className="ui-label">Akun Login (Opsional)</label>
                   <PilihanDropdown value={form.akun} onChange={(v) => setForm({ ...form, akun: v })} options={opsiAkun} placeholder="Belum punya akun" />
                   <p className="mt-2 text-xs text-stone-500">Akun ini akan menerima notifikasi cuti karyawan tersebut, jadi pilih akun yang dipakai sendiri. Akun baru dibuat di <Link to="/settings" className="font-semibold text-stone-900 underline underline-offset-2">Pengaturan Akun</Link>.</p>
@@ -181,18 +187,19 @@ export default function KaryawanPage() {
           </div>
           <div className="ui-table-wrap ui-scroll-thin">
             <table className="ui-table">
-              <thead className="ui-thead"><tr><th className="ui-th">Nama</th><th className="ui-th">Jabatan</th><th className="ui-th">Akun Login</th><th className="ui-th text-right">Aksi</th></tr></thead>
+              <thead className="ui-thead"><tr><th className="ui-th">Nama</th><th className="ui-th">Jabatan</th><th className="ui-th">Mulai Kerja</th><th className="ui-th">Akun Login</th><th className="ui-th text-right">Aksi</th></tr></thead>
               <tbody className="divide-y divide-stone-100">
                 {isLoading && rows.length === 0 ? (
-                  <tr><td colSpan={4} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
+                  <tr><td colSpan={5} className="ui-empty"><RefreshCw className="w-6 h-6 animate-spin mx-auto mb-3 text-stone-400" /> Memuat data...</td></tr>
                 ) : gagal ? (
-                  <tr><td colSpan={4} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
+                  <tr><td colSpan={5} className="ui-empty"><AlertCircle className="w-6 h-6 mx-auto mb-3 text-red-700" /> Gagal terhubung ke server database.</td></tr>
                 ) : tampil.length === 0 ? (
-                  <tr><td colSpan={4} className="ui-empty">{kunci ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan. Isi nama dan jabatan di atas untuk menambahkan yang pertama.'}</td></tr>
+                  <tr><td colSpan={5} className="ui-empty">{kunci ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan. Isi nama dan jabatan di atas untuk menambahkan yang pertama.'}</td></tr>
                 ) : tampil.map((row) => (
                   <tr key={row.id} className="ui-tr">
                     <td className="ui-td font-semibold text-stone-900">{row.nama}</td>
                     <td className="ui-td">{row.jabatan}</td>
+                    <td className="ui-td whitespace-nowrap">{row.tanggal_masuk ? `${labelTanggal(row.tanggal_masuk)} ${row.tanggal_masuk.slice(0, 4)}` : <span className="text-stone-500">Belum diisi</span>}</td>
                     <td className="ui-td">{row.user_id ? (akunMilik(row.user_id)?.email || 'Terhubung') : <span className="text-stone-500">Belum punya akun</span>}</td>
                     <td className="ui-td whitespace-nowrap">
                       <div className="flex items-center justify-end gap-1">

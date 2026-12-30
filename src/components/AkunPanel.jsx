@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Users, UserPlus, KeyRound, Edit, Trash2, RefreshCw, AlertCircle, CheckCircle2, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
+import { Users, UserPlus, KeyRound, Edit, Trash2, RefreshCw, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
+import PilihanDropdown from './PilihanDropdown';
 import { supabase } from '../lib/supabase';
 import { posAkun } from '../lib/pos';
 import { LAMA_KELUAR } from '../lib/animasiKeluar';
@@ -43,7 +44,6 @@ export default function AkunPanel() {
   const [formError, setFormError] = useState('');
   const [notif, setNotif] = useState('');
   const [sedangMenutup, setSedangMenutup] = useState(false);
-  const [menuPeranTerbuka, setMenuPeranTerbuka] = useState(false);
 
   const terapkanDaftarAkun = ({ data, error }) => {
     if (error) {
@@ -72,13 +72,11 @@ export default function AkunPanel() {
     setFormError('');
     setNotif('');
     setLihatSandi(false);
-    setMenuPeranTerbuka(false);
     setDialog(jenis);
   };
 
   // Popup ditutup dengan animasi dulu (sama seperti popup Keluar Aplikasi), baru dilepas
   const lepasDialog = (setelahTutup) => {
-    setMenuPeranTerbuka(false);
     setSedangMenutup(true);
     setTimeout(() => {
       setDialog(null);
@@ -176,35 +174,7 @@ export default function AkunPanel() {
                 {form.id !== null && form.id === idSaya ? (
                   <div className="ui-input flex items-center bg-stone-100 text-stone-600 cursor-not-allowed select-none">{labelPeran(form.role)}</div>
                 ) : (
-                  <>
-                    {/* SAKTI: Dropdown sama dengan Jenis Pembiayaan di halaman BASTK */}
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-haspopup="listbox"
-                      aria-expanded={menuPeranTerbuka}
-                      onClick={() => setMenuPeranTerbuka(!menuPeranTerbuka)}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setMenuPeranTerbuka(!menuPeranTerbuka); } }}
-                      className={`ui-input flex items-center justify-between cursor-pointer select-none ${menuPeranTerbuka ? 'border-stone-900 ring-3 ring-brand/45' : ''}`}
-                    >
-                      <span className="text-stone-900 font-medium">{labelPeran(form.role)}</span>
-                      <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 flex-shrink-0 ${menuPeranTerbuka ? 'rotate-180' : ''}`} />
-                    </div>
-                    {menuPeranTerbuka && (
-                      <>
-                        <div className="fixed inset-0 z-10" onClick={() => setMenuPeranTerbuka(false)}></div>
-                        <div className="ui-menu" role="listbox">
-                          {DAFTAR_PERAN.map((p) => (
-                            // Pilihan saat ini cukup ditandai tebal + centang (tanpa latar), agar hanya baris yang disorot yang abu-abu
-                            <div key={p.value} role="option" aria-selected={form.role === p.value} onClick={() => { setForm((f) => ({ ...f, role: p.value })); setMenuPeranTerbuka(false); }} className={`ui-menu-item flex items-center justify-between ${form.role === p.value ? 'font-semibold text-stone-900' : ''}`}>
-                              {p.label}
-                              {form.role === p.value && <Check className="w-4 h-4 text-stone-900 flex-shrink-0" />}
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </>
+                  <PilihanDropdown label="Role" value={form.role} onChange={(v) => setForm((f) => ({ ...f, role: v }))} options={DAFTAR_PERAN} />
                 )}
                 {/* Kotak keterangan setinggi tetap: memberi ruang agar daftar Role yang melayang tetap muat di dalam popup (popup tidak berubah ukuran / melompat) */}
                 <p className="mt-2 min-h-[3.5rem] px-3 py-2.5 rounded-lg border border-stone-200 bg-stone-50 text-xs leading-relaxed text-stone-600">

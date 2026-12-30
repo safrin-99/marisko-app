@@ -4,7 +4,7 @@ import { DAFTAR_KATEGORI } from './pilihanBastk.js';
 
 export const LOKASI = { 'BASTK INDUK': 'Dealer Induk', 'BASTK POS BUOL': 'Pos Buol', 'BASTK POS LAKEA': 'Pos Lakea' };
 // Sebutan leasing di Excel dealer, supaya admin langsung mengenalinya di laporan
-export const LEASING_SINGKAT = { FIF: 'FIF', ADIRA: 'ADMF', MANDALA: 'Adira dh Mandala', CASH: 'Cash' };
+export const LEASING_SINGKAT = { FIF: 'FIF', ADIRA: 'ADMF', MANDALA: 'ADIRA DH MANDALA', CASH: 'CASH' };
 export const singkatLeasing = (l) => LEASING_SINGKAT[l] || l || 'Belum diisi';
 export const BAGIAN = [{ value: 'CS', label: 'Counter Sales' }, { value: 'MARKETING', label: 'Marketing' }, { value: 'STAF', label: 'Staf' }, { value: 'KANTOR', label: 'Kantor' }];
 export const TARGET_CS = 12;
@@ -26,7 +26,7 @@ export function bacaTanggal(x) {
   return c ? tanggalSah(c[3].length === 2 ? 2000 + Number(c[3]) : Number(c[3]), Number(c[2]), Number(c[1])) : '';
 }
 
-const bacaLeasing = (x) => { const l = besar(x); return l === 'ADMF' ? 'ADIRA' : /MANDALA/.test(l) ? 'MANDALA' : l; };
+const bacaLeasing = (x) => { const l = besar(x); return l === 'ADMF' ? 'ADIRA' : /MANDALA|MANS[YU]+R/.test(l) ? 'MANDALA' : l; };
 const bacaHp = (x) => { const h = rapi(x).replace(/[^0-9]/g, ''); return h.startsWith('8') ? `0${h}` : h; };
 const bacaKeterangan = (x) => { const k = besar(x); return /^TIDAK ADA MOTORO?YAKU$/.test(k) ? 'MOTOROYAKU BELUM ADA' : k; };
 
@@ -37,6 +37,9 @@ const KOLOM = {
   angsuran: ['ANGSURAN'], subsidi: ['SUBSIDI'], nama_sales: ['SALES', 'NAMASALES'], keterangan: ['KETERANGAN'],
 };
 const WAJIB = ['no_bastk', 'tanggal_bastk', 'leasing', 'pemohon', 'no_rangka'];
+
+// Satu motor yang ditulis dua cara di Excel; tanpa ini tarif insentifnya tidak ketemu
+const bacaMotor = (x) => besar(x).replace('STYLO 160 ABS 160 ACC', 'STYLO 160 ABS ACC');
 
 // Satu sheet → { nama, kategori, baris: [{ nomorBaris, data }], cadangan } atau null bila bukan data penjualan
 export function bacaSheetPenjualan({ nama, nilai }) {
@@ -63,7 +66,7 @@ export function bacaSheetPenjualan({ nama, nilai }) {
     const hp2 = letak.no_hp1 !== undefined && !judul[0][letak.no_hp1 + 1] ? b[letak.no_hp1 + 1] : '';
     baris.push({ nomorBaris: k + i + 2, data: {
       kategori, no_bastk: nomor, tanggal_bastk: bacaTanggal(s('tanggal_bastk')), leasing: bacaLeasing(s('leasing')), nik: besar(s('nik')).replace(/\D/g, ''), pemohon, nama_stnk: besar(s('nama_stnk')) || pemohon,
-      no_hp1: bacaHp(s('no_hp1')), no_hp2: bacaHp(hp2), pekerjaan: besar(s('pekerjaan')), desa: besar(s('desa')), kecamatan: besar(s('kecamatan')), unit: angka(s('unit')) || 1, jenis_motor: besar(s('jenis_motor')),
+      no_hp1: bacaHp(s('no_hp1')), no_hp2: bacaHp(hp2), pekerjaan: besar(s('pekerjaan')), desa: besar(s('desa')), kecamatan: besar(s('kecamatan')), unit: angka(s('unit')) || 1, jenis_motor: bacaMotor(s('jenis_motor')),
       no_rangka: rangka, no_mesin: kode(s('no_mesin')), type_motor: besar(s('type_motor')), warna: besar(s('warna')), otr: angka(s('otr')), dp_stor: angka(s('dp_stor')), dp_gross: angka(s('dp_gross')),
       tenor: angka(s('tenor')) || null, angsuran: angka(s('angsuran')), subsidi: angka(s('subsidi')), nama_sales: besar(s('nama_sales')), keterangan: bacaKeterangan(s('keterangan')),
     } });

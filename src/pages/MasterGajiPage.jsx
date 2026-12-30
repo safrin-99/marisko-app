@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Wallet, RefreshCw, Search, Edit, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
-import { ambilSemua, muatKaryawan, pesanGagal } from '../lib/payroll';
+import { ambilSemua, muatKaryawan, opsiKaryawan, pesanGagal } from '../lib/payroll';
 import { bacaExcel } from '../lib/bacaExcel';
 import { bacaSlipGaji } from '../lib/slipGaji';
 import Modal from '../components/Modal';
@@ -158,11 +158,7 @@ export default function MasterGajiPage() {
                         <td className="ui-td"><input type="checkbox" aria-label={`Ikutkan ${b.nama}`} checked={b.ikut} onChange={(e) => ubahBaris(i, { ikut: e.target.checked })} className="w-4 h-4 accent-stone-900" /></td>
                         <td className="ui-td"><span className="font-semibold text-stone-900">{b.nama}</span><span className="block text-xs text-stone-500">{b.jabatan}</span></td>
                         <td className="ui-td min-w-64">
-                          <select aria-label={`Simpan ${b.nama} ke`} value={b.pilih} disabled={!b.ikut} onChange={(e) => ubahBaris(i, { pilih: e.target.value })} className={`ui-filter-date ${b.ikut && !b.pilih ? 'border-red-700' : ''}`}>
-                            <option value="" disabled>Pilih dulu</option>
-                            <option value={BARU}>Tambah sebagai karyawan baru</option>
-                            {karyawan.map((k) => <option key={k.id} value={k.id}>{k.nama} ({k.jabatan})</option>)}
-                          </select>
+                          <PilihanDropdown ukuran="filter" label={`Simpan ${b.nama} ke`} value={b.pilih} disabled={!b.ikut} onChange={(v) => ubahBaris(i, { pilih: v })} options={[{ value: BARU, label: 'Tambah sebagai karyawan baru' }, ...opsiKaryawan(karyawan)]} placeholder="Pilih dulu" salah={b.ikut && !b.pilih} />
                           {b.mirip && !b.pilih && <span className="block mt-1 text-xs text-red-800">Mirip dengan {b.mirip} di Data Karyawan</span>}
                         </td>
                         <td className="ui-td">{b.status_kerja === 'TETAP' ? 'Tetap' : 'Kontrak'}</td>

@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags, Landmark } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 import { useNotifikasi } from '../lib/notifikasi';
@@ -97,7 +97,8 @@ export default function Layout({ children }) {
           { path: '/penjualan/impor', icon: FileSpreadsheet, label: 'Impor Excel' },
           { path: '/penjualan/laporan', icon: ChartColumn, label: 'Laporan Penjualan' },
           { path: '/penjualan/insentif', icon: Award, label: 'Insentif Penjualan' },
-          { path: '/penjualan/tarif', icon: Tags, label: 'Tarif Insentif' }
+          { path: '/penjualan/tarif', icon: Tags, label: 'Tarif Insentif' },
+          { path: '/penjualan/leasing', icon: Landmark, label: 'Daftar Leasing' }
         ]
       }] : []),
       // SAKTI: Modul Payroll hanya untuk ADMIN (database juga menolak peran lain)

@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SquarePen, Edit, RefreshCw, X, CheckCircle2, AlertCircle, FileSearch, Save, RotateCcw, FolderOpen } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { DAFTAR_KATEGORI, OPSI_PEMBIAYAAN } from '../lib/pilihanBastk';
+import { DAFTAR_KATEGORI } from '../lib/pilihanBastk';
+import { useLeasing } from '../lib/leasing';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import PilihanDropdown from '../components/PilihanDropdown';
 
@@ -88,6 +89,7 @@ export default function InputSpaPage() {
 function FormSpa({ idEdit, kategoriAwal, simpanKategori, tampilkanModal }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => ({ ...FORM_KOSONG, kategori: kategoriAwal }));
+  const leasing = useLeasing();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mencariBastk, setMencariBastk] = useState(false);
   const [infoBastk, setInfoBastk] = useState(null); // { jenis: 'sukses' | 'gagal', pesan }
@@ -267,7 +269,7 @@ function FormSpa({ idEdit, kategoriAwal, simpanKategori, tampilkanModal }) {
                     <input type="text" value={form.noBastk} onChange={(e) => setForm((f) => ({ ...f, noBastk: e.target.value, bastkId: null }))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ambilDariBastk(); } }} required placeholder="Contoh: 6975" className="ui-input" />
                   </div>
                   <div><label className="ui-label">Tanggal BASTK</label><input type="date" value={form.tanggalBastk} onChange={ubah('tanggalBastk')} required className="ui-input" /></div>
-                  <div><label className="ui-label">Leasing</label><PilihanDropdown value={form.leasing} onChange={(v) => setForm((f) => ({ ...f, leasing: v }))} options={OPSI_PEMBIAYAAN} placeholder="Pilih Leasing..." /></div>
+                  <div><label className="ui-label">Leasing</label><PilihanDropdown value={form.leasing} onChange={(v) => setForm((f) => ({ ...f, leasing: v }))} options={leasing.opsi('nama', form.leasing)} placeholder="Pilih Leasing..." /></div>
                 </div>
               </section>
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Fingerprint, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { ambilSemua, bulanTersimpan, labelTanggal, muatKaryawan, pesanGagal, simpanBulan } from '../lib/payroll';
+import { ambilSemua, bulanTersimpan, labelTanggal, muatKaryawan, opsiKaryawan, pesanGagal, simpanBulan } from '../lib/payroll';
 import { bacaExcel } from '../lib/bacaExcel';
 import { MESIN, bacaLaporanMesin, daftarTanggal } from '../lib/absensi';
 import PilihBerkasExcel from '../components/PilihBerkasExcel';
@@ -109,7 +109,7 @@ export default function AbsensiPage() {
     setPesan({ jenis: 'sukses', teks: `ID ${p.id_mesin} (${p.nama_mesin}) di ${MESIN.find((m) => m.value === p.mesin).label} sekarang ${karyawan_id ? `milik ${karyawan.find((k) => k.id === karyawan_id)?.nama}` : 'dilewati'}.` });
   };
 
-  const opsiKaryawan = karyawan.map((k) => <option key={k.id} value={k.id}>{k.nama} ({k.jabatan})</option>);
+  const opsiPasangan = [{ value: LEWATI, label: 'Lewati nomor ini' }, ...opsiKaryawan(karyawan)];
 
   return (
     <div className="max-w-6xl mx-auto pb-12 space-y-6">
@@ -155,11 +155,7 @@ export default function AbsensiPage() {
                           <td className="ui-td font-semibold text-stone-900">{o.nama || '-'}</td>
                           <td className="ui-td text-right tabular-nums">{Object.keys(o.hari).length}</td>
                           <td className="ui-td min-w-64">
-                            <select aria-label={`Karyawan untuk ID ${o.id} ${o.nama}`} value={p.nilai} onChange={(e) => setPilihan((s) => ({ ...s, [kunciId(l.mesin, o.id)]: e.target.value }))} className={`ui-filter-date ${p.nilai ? '' : 'border-red-700'}`}>
-                              <option value="" disabled>Pilih karyawan</option>
-                              <option value={LEWATI}>Lewati nomor ini</option>
-                              {opsiKaryawan}
-                            </select>
+                            <PilihanDropdown ukuran="filter" label={`Karyawan untuk ID ${o.id} ${o.nama}`} value={p.nilai} onChange={(v) => setPilihan((s) => ({ ...s, [kunciId(l.mesin, o.id)]: v }))} options={opsiPasangan} placeholder="Pilih karyawan" salah={!p.nilai} />
                             {p.saran && <span className="block mt-1 text-xs text-amber-800">Saran dari nama, periksa dulu</span>}
                             {p.gantiNama && <span className="block mt-1 text-xs text-red-800">Dulu ID ini bernama {p.gantiNama}, periksa orangnya</span>}
                           </td>
@@ -200,7 +196,7 @@ export default function AbsensiPage() {
                   <td className="ui-td ui-docno">{p.id_mesin}</td>
                   <td className="ui-td font-semibold text-stone-900">{p.nama_mesin || '-'}</td>
                   <td className="ui-td text-right tabular-nums">{hariIsi[kunciId(p.mesin, p.id_mesin)] || <span className="text-stone-500">Belum ada</span>}</td>
-                  <td className="ui-td min-w-64"><select aria-label={`Karyawan untuk ${p.mesin} ID ${p.id_mesin}`} value={p.karyawan_id || LEWATI} onChange={(e) => gantiPasangan(p, e.target.value)} className="ui-filter-date"><option value={LEWATI}>Lewati nomor ini</option>{opsiKaryawan}</select></td>
+                  <td className="ui-td min-w-64"><PilihanDropdown ukuran="filter" label={`Karyawan untuk ${p.mesin} ID ${p.id_mesin}`} value={p.karyawan_id || LEWATI} onChange={(v) => gantiPasangan(p, v)} options={opsiPasangan} /></td>
                 </tr>
               ))}
             </tbody>

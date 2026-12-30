@@ -6,8 +6,9 @@ import { formatRupiah, parseNumber } from '../lib/angka';
 import { daftarTanggal } from '../lib/absensi';
 import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, pesanGagal, useMuat } from '../lib/payroll';
 import { DAFTAR_KATEGORI } from '../lib/pilihanBastk';
-import { BAGIAN, LOKASI, TARGET_CS, bagianDariJabatan, hitungLaporan, singkatLeasing, tebakKaryawan } from '../lib/penjualan';
+import { BAGIAN, LOKASI, hitungLaporan, singkatLeasing } from '../lib/penjualan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
+import AturSales from '../components/AturSales';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 
@@ -17,14 +18,14 @@ async function muatLaporan(bulan) {
   const [baris, bastk, sales, target, karyawan] = await Promise.all([
     ambilSemua(() => supabase.from('spa_penjualan').select('id, bastk_id, kategori, tanggal_bastk, leasing, unit, jenis_motor, kecamatan, otr, nama_sales').gte('tanggal_bastk', awal).lte('tanggal_bastk', akhir).order('id')),
     ambilSemua(() => supabase.from('bastk_history').select('id, noSurat, kategori, spa:spa_penjualan(id)').gte('tglSerah', awal).lte('tglSerah', akhir).order('id')),
-    ambilSemua(() => supabase.from('penjualan_sales').select('nama, karyawan_id, bagian, target').order('nama')),
+    ambilSemua(() => supabase.from('penjualan_sales').select('nama, karyawan_id, bagian, target, masa_kerja').order('nama')),
     // Bulan yang belum punya target memakai target bulan terakhir sebelumnya
     supabase.from('penjualan_target').select('bulan, kategori, target').lte('bulan', awal).order('bulan', { ascending: false }).limit(3).then(({ data, error }) => { if (error) throw error; return data; }),
     muatKaryawan(),
   ]);
   const berlaku = target.filter((x) => x.bulan === target[0].bulan);
   return {
-    bulan, karyawan,
+    bulan, karyawan, sales,
     laporan: hitungLaporan({ bulan, baris, sales, target: berlaku }),
     targetDari: berlaku[0]?.bulan.slice(0, 7) || '',
     belumSpa: bastk.filter((b) => ![b.spa].flat().some(Boolean)).map((b) => ({ id: b.id, nomor: b.noSurat, lokasi: LOKASI[b.kategori] || b.kategori })),
@@ -85,27 +86,15 @@ function TabelUrut({ judul, kolom, baris, kosong }) {
 export default function LaporanPenjualanPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatLaporan, bulan);
-  const [form, setForm] = useState(null); // { jenis: 'target' | 'sales', ... }
+  const [form, setForm] = useState(null); // target per lokasi yang sedang diisi
+  const [aturNama, setAturNama] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const tutup = useCallback(() => setForm(null), []);
+  const tutup = useCallback(() => { setForm(null); setAturNama(''); }, []);
   const L = data?.laporan;
 
-  const bukaSales = (s) => {
-    const saran = s.terdaftar ? null : tebakKaryawan(s.nama, data.karyawan);
-    const bagian = s.bagian || (s.nama === 'KANTOR' ? 'KANTOR' : saran ? bagianDariJabatan(saran.jabatan) : '');
-    setForm({ jenis: 'sales', nama: s.nama, karyawan_id: s.karyawan_id || saran?.id || '', saran: Boolean(saran), bagian, target: s.terdaftar ? s.target : bagian === 'CS' ? TARGET_CS : 0 });
-  };
-  const pilihKaryawan = (id) => {
-    const k = data.karyawan.find((x) => x.id === id);
-    const bagian = k ? bagianDariJabatan(k.jabatan) : form.bagian;
-    setForm({ ...form, karyawan_id: id, saran: false, bagian, target: form.target || (bagian === 'CS' ? TARGET_CS : 0) });
-  };
   const simpan = async () => {
     setIsSubmitting(true);
-    const [tabel, isi] = form.jenis === 'target'
-      ? ['penjualan_target', DAFTAR_KATEGORI.map((kategori) => ({ bulan: `${bulan}-01`, kategori, target: form.target[kategori] }))]
-      : ['penjualan_sales', [{ nama: form.nama, karyawan_id: form.karyawan_id || null, bagian: form.bagian, target: form.target }]];
-    const { data: hasil, error } = await supabase.from(tabel).upsert(isi).select('target');
+    const { data: hasil, error } = await supabase.from('penjualan_target').upsert(DAFTAR_KATEGORI.map((kategori) => ({ bulan: `${bulan}-01`, kategori, target: form.target[kategori] }))).select('target');
     setIsSubmitting(false);
     if (error || !hasil?.length) { setForm({ ...form, pesan: pesanGagal(error, 'Belum tersimpan. Coba lagi.') }); return; }
     setForm(null);
@@ -117,39 +106,20 @@ export default function LaporanPenjualanPage() {
 
   return (
     <>
-      {form?.jenis === 'target' && (
+      {form && (
         <Modal judul="Target Penjualan" keterangan={`${labelBulan(bulan)}. Bulan berikutnya memakai angka ini sampai diganti.`} onTutup={tutup} onSimpan={simpan} isSubmitting={isSubmitting} pesan={form.pesan}>
           {DAFTAR_KATEGORI.map((k) => (
             <div key={k}><label htmlFor={`target-${k}`} className="ui-label">{LOKASI[k]} (unit)</label><input id={`target-${k}`} type="text" inputMode="numeric" value={form.target[k] || ''} onChange={(e) => setForm({ ...form, target: { ...form.target, [k]: parseNumber(e.target.value) } })} placeholder="0" className="ui-input-number" /></div>
           ))}
         </Modal>
       )}
-      {form?.jenis === 'sales' && (
-        <Modal judul={form.nama} keterangan="Hubungkan nama di Excel ke Data Karyawan. Berlaku untuk semua bulan." onTutup={tutup} onSimpan={simpan} isSubmitting={isSubmitting} pesan={form.pesan} nonaktif={!form.bagian}>
-          <div>
-            <label htmlFor="sales-karyawan" className="ui-label">Karyawan</label>
-            <select id="sales-karyawan" value={form.karyawan_id} onChange={(e) => pilihKaryawan(e.target.value)} className="ui-input">
-              <option value="">Belum dihubungkan</option>
-              {data.karyawan.map((k) => <option key={k.id} value={k.id}>{k.nama} ({k.jabatan})</option>)}
-            </select>
-            {form.saran && <p className="mt-1 text-xs text-amber-800">Saran dari nama, periksa dulu</p>}
-          </div>
-          <div>
-            <label htmlFor="sales-bagian" className="ui-label">Bagian</label>
-            <select id="sales-bagian" value={form.bagian} onChange={(e) => setForm({ ...form, bagian: e.target.value, target: form.target || (e.target.value === 'CS' ? TARGET_CS : 0) })} className="ui-input">
-              <option value="" disabled>Pilih bagian</option>
-              {BAGIAN.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
-            </select>
-          </div>
-          <div><label htmlFor="sales-target" className="ui-label">Target per bulan (unit)</label><input id="sales-target" type="text" inputMode="numeric" value={form.target || ''} onChange={(e) => setForm({ ...form, target: parseNumber(e.target.value) })} placeholder="Tanpa target" className="ui-input-number" /></div>
-        </Modal>
-      )}
+      {aturNama && <AturSales nama={aturNama} atur={data.sales.find((x) => x.nama === aturNama)} karyawan={data.karyawan} onTutup={tutup} onTersimpan={() => { setAturNama(''); muatUlang(); }} />}
 
       <div className="max-w-6xl mx-auto pb-12 space-y-6">
         <KepalaPayroll
           judul="Laporan Penjualan" keterangan="Dihitung langsung dari Data SPA" isLoading={isLoading} onSegarkan={muatUlang}
           pilihan={<PilihBulan bulan={bulan} onChange={setBulan} />}
-          tombol={<button type="button" disabled={!data} onClick={() => setForm({ jenis: 'target', target: Object.fromEntries(L.lokasi.map((x) => [x.kategori, x.target])) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button>}
+          tombol={<button type="button" disabled={!data} onClick={() => setForm({ target: Object.fromEntries(L.lokasi.map((x) => [x.kategori, x.target])) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button>}
         >
           {L && (
             <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
@@ -212,7 +182,7 @@ export default function LaporanPenjualanPage() {
                         <td className="ui-td text-right tabular-nums font-semibold text-stone-900">{s.unit}</td>
                         <td className="ui-td text-right tabular-nums">{s.target || '-'}</td>
                         <td className="ui-td whitespace-nowrap">{!s.target ? '-' : s.unit >= s.target ? <span className="ui-badge-success">Tercapai</span> : <span className="ui-badge-neutral">Kurang {s.target - s.unit}</span>}</td>
-                        <td className="ui-td text-right">{s.nama && <button type="button" aria-label={`Atur ${s.nama}`} onClick={() => bukaSales(s)} className="ui-action"><Edit className="w-3.5 h-3.5" /> Atur</button>}</td>
+                        <td className="ui-td text-right">{s.nama && <button type="button" aria-label={`Atur ${s.nama}`} onClick={() => setAturNama(s.nama)} className="ui-action"><Edit className="w-3.5 h-3.5" /> Atur</button>}</td>
                       </tr>
                     ))}
                   </tbody>

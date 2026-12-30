@@ -8,12 +8,13 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/cari.test.js"
+    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/insentifExcel.test.js src/lib/cari.test.js"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
     "@supabase/supabase-js": "^2.103.3",
     "@tailwindcss/vite": "^4.2.2",
+    "exceljs": "^4.4.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.8.0",
     "react": "^19.2.4",
@@ -33,5 +34,9 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
     "vite": "^8.0.4"
+  },
+  "overrides": {
+    "uuid": "^11.1.1",
+    "unzipper": "^0.12.5"
   }
 }

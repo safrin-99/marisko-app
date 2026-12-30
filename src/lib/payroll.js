@@ -142,13 +142,24 @@ export const muatLembur = async (awal) => (await ambilSemua(() => supabase.from(
 export async function muatInsentif(bulan) {
   const tgl = daftarTanggal(bulan);
   const [baris, sales, tarif, aturan] = await Promise.all([
-    ambilSemua(() => supabase.from('spa_penjualan').select('id, nama_sales, jenis_motor, unit').gte('tanggal_bastk', tgl[0]).lte('tanggal_bastk', tgl.at(-1)).order('id')),
+    ambilSemua(() => supabase.from('spa_penjualan').select('id, kategori, nama_sales, jenis_motor, unit').gte('tanggal_bastk', tgl[0]).lte('tanggal_bastk', tgl.at(-1)).order('id')),
     ambilSemua(() => supabase.from('penjualan_sales').select('nama, karyawan_id, bagian, target, masa_kerja').order('nama')),
     ambilSemua(() => supabase.from('insentif_tarif').select('jenis_motor, tarif_cs, tarif_marketing').order('jenis_motor')),
     ambilSemua(() => supabase.from('insentif_aturan').select('kelompok, tingkat').order('kelompok')),
   ]);
   const tingkat = Object.fromEntries(aturan.map((a) => [a.kelompok, a.tingkat]));
-  return { ...hitungInsentif({ baris, sales, tarif, aturan: tingkat }), adaPenjualan: baris.length > 0, sales, tarif, aturan: tingkat };
+  return { ...hitungInsentif({ baris, sales, tarif, aturan: tingkat }), adaPenjualan: baris.length > 0, baris, sales, tarif, aturan: tingkat };
+}
+
+// Lokasi sales yang belum menjual bulan ini: penjualan terakhirnya, lalu mesin absennya. { nama: kategori }
+export async function muatLokasiSales(sales) {
+  if (!sales.length) return {};
+  const [jual, mesin] = await Promise.all([
+    ambilSemua(() => supabase.from('spa_penjualan').select('id, nama_sales, kategori, tanggal_bastk').in('nama_sales', sales.map((s) => s.nama)).order('tanggal_bastk').order('id')),
+    ambilSemua(() => supabase.from('absensi_mesin').select('mesin, id_mesin, nama_mesin, karyawan_id').order('mesin').order('id_mesin')),
+  ]);
+  const dariMesin = sales.flatMap((s) => mesin.filter((m) => m.mesin === 'POS' && (s.karyawan_id ? m.karyawan_id === s.karyawan_id : m.nama_mesin === s.nama)).map(() => [s.nama, 'BASTK POS BUOL']));
+  return Object.fromEntries([...dariMesin, ...jual.map((r) => [r.nama_sales, r.kategori])]);
 }
 
 // Gaji satu bulan ('YYYY-MM'). Terkunci = angka yang disimpan saat dikunci, tidak dihitung ulang.

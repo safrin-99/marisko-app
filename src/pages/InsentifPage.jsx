@@ -1,9 +1,10 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Edit, List, Lock } from 'lucide-react';
+import { AlertCircle, Download, Edit, List, Lock } from 'lucide-react';
 import { formatRupiah } from '../lib/angka';
 import { MASA_KERJA } from '../lib/insentif';
-import { bulanTersimpan, labelBulan, muatInsentif, muatKaryawan, muatKunci, useMuat } from '../lib/payroll';
+import { buatBuku, salesTanpaJual, susunRekap, teksPeriode } from '../lib/insentifExcel';
+import { bulanTersimpan, labelBulan, muatInsentif, muatKaryawan, muatKunci, muatLokasiSales, useMuat } from '../lib/payroll';
 import { BAGIAN } from '../lib/penjualan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import AturSales from '../components/AturSales';
@@ -24,6 +25,8 @@ export default function InsentifPage() {
   const { data, isLoading, gagal, muatUlang } = useMuat(muatHalaman, bulan);
   const [cari, setCari] = useState('');
   const [form, setForm] = useState(null); // { jenis: 'sales', nama } | { jenis: 'tarif', tarif } | { jenis: 'rincian', orang }
+  const [mengekspor, setMengekspor] = useState(false);
+  const [pesan, setPesan] = useState(null);
   const tutup = useCallback(() => setForm(null), []);
   const selesai = () => { setForm(null); muatUlang(); };
   const bukaTarif = (motor) => setForm({ jenis: 'tarif', tarif: data.tarif.find((t) => t.jenis_motor === motor) || { jenis_motor: motor, tarif_cs: null, tarif_marketing: null } });
@@ -31,6 +34,22 @@ export default function InsentifPage() {
   const orang = (data?.orang || []).filter((o) => cocokCari(cari, o.nama, namaKaryawan(o.karyawan_id), BAGIAN.find((b) => b.value === o.bagian)?.label));
   const syaratCs = Math.min(...(data?.aturan.CS || []).map(([unit]) => unit));
   const bedaTarget = data?.aturan.CS?.length ? data.sales.filter((s) => s.bagian === 'CS' && s.target !== syaratCs).map((s) => s.nama) : [];
+
+  const eksporExcel = async () => {
+    setMengekspor(true); setPesan(null);
+    try {
+      const [{ default: ExcelJS }, lokasiLain] = await Promise.all([import('exceljs'), muatLokasiSales(salesTanpaJual(data))]);
+      const hariIni = new Date().toLocaleDateString('en-CA'), [t, b] = bulan.split('-').map(Number);
+      const hari = hariIni.startsWith(bulan) ? Number(hariIni.slice(8)) : new Date(t, b, 0).getDate();
+      const buku = buatBuku(ExcelJS, { rekap: susunRekap({ insentif: data, karyawan: data.karyawan, lokasiLain }), tarif: data.tarif, aturan: data.aturan, periode: teksPeriode(labelBulan(bulan), hari) });
+      const alamat = URL.createObjectURL(new Blob([await buku.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const link = document.createElement('a');
+      link.href = alamat; link.download = `Rekap Insentif Penjualan ${labelBulan(bulan)}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(alamat), 10000);
+    } catch { setPesan({ jenis: 'gagal', teks: 'File Excel belum bisa dibuat. Periksa koneksi internet lalu coba lagi.' }); }
+    setMengekspor(false);
+  };
 
   return (
     <>
@@ -52,7 +71,8 @@ export default function InsentifPage() {
       )}
 
       <div className="max-w-6xl mx-auto pb-12 space-y-6">
-        <KepalaPayroll judul="Insentif Penjualan" keterangan="Dihitung dari Data SPA dan masuk otomatis ke Gaji Bulanan" isLoading={isLoading} onSegarkan={muatUlang} pilihan={<PilihBulan bulan={bulan} onChange={setBulan} />}>
+        <KepalaPayroll judul="Insentif Penjualan" keterangan="Dihitung dari Data SPA dan masuk otomatis ke Gaji Bulanan" isLoading={isLoading} onSegarkan={muatUlang} pilihan={<PilihBulan bulan={bulan} onChange={(b) => { setPesan(null); setBulan(b); }} />} pesan={pesan}
+          tombol={!gagal && data?.adaPenjualan && <button type="button" disabled={mengekspor || isLoading} onClick={eksporExcel} className="ui-btn-sm"><Download className="w-3.5 h-3.5" /> {mengekspor ? 'Menyiapkan...' : 'Ekspor ke Excel'}</button>}>
           {data?.adaPenjualan && (
             <dl className="mt-6 grid sm:grid-cols-3 gap-x-6 gap-y-5">
               {[['Insentif per unit', data.perUnit], ['Gaji % dan bonus target', data.bonus], ['Total insentif', data.total]].map(([label, n]) => <div key={label}><dt className="text-[13px] text-stone-600">{label}</dt><dd className="mt-1 text-xl sm:text-2xl font-semibold text-stone-900 tabular-nums">Rp {formatRupiah(n)}</dd></div>)}

@@ -55,6 +55,13 @@ export default function InsentifPage() {
     <>
       {form?.jenis === 'sales' && <AturSales nama={form.nama} atur={data.sales.find((s) => s.nama === form.nama)} karyawan={data.karyawan} onTutup={tutup} onTersimpan={selesai} />}
       {form?.jenis === 'tarif' && <IsiTarif tarif={form.tarif} onTutup={tutup} onTersimpan={selesai} />}
+      {form?.jenis === 'kantor' && (
+        <Modal judul="Rincian Penjualan Kantor" keterangan={`${labelBulan(bulan)}, ${data.unitKantor} unit, tidak dihitung insentif`} lebar="sm:max-w-xl" onTutup={tutup}>
+          <ul className="divide-y divide-stone-100 text-sm">
+            {data.kantor.map((m) => <li key={`${m.kategori}-${m.motor}`} className="flex items-baseline justify-between gap-4 py-2.5"><span className="text-stone-900">{m.motor || 'Jenis motor kosong'}</span><span className="tabular-nums text-stone-900">{m.unit} unit</span></li>)}
+          </ul>
+        </Modal>
+      )}
       {form?.jenis === 'rincian' && (
         <Modal judul={`Rincian ${form.orang.nama.join(', ')}`} keterangan={`${labelBulan(bulan)}, ${form.orang.unit} unit`} lebar="sm:max-w-xl" onTutup={tutup}>
           <ul className="divide-y divide-stone-100 text-sm">
@@ -102,7 +109,7 @@ export default function InsentifPage() {
             <div className="ui-card overflow-hidden">
               <div className="ui-card-header"><div>
                 <h3 className="ui-card-title">Insentif per Orang</h3>
-                {data.unitKantor + data.tanpaNama > 0 && <p className="mt-1 text-xs text-stone-500">{[data.unitKantor && `${data.unitKantor} unit penjualan kantor`, data.tanpaNama && `${data.tanpaNama} unit tanpa nama sales`].filter(Boolean).join(' dan ')} tidak mendapat insentif.</p>}
+                {data.tanpaNama > 0 && <p className="mt-1 text-xs text-stone-500">{data.tanpaNama} unit tanpa nama sales tidak mendapat insentif.</p>}
               </div><KolomCari value={cari} onChange={setCari} placeholder="Cari sales / bagian..." label="Cari sales" /></div>
               <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
                 <table className="ui-table">
@@ -124,7 +131,12 @@ export default function InsentifPage() {
                       </tr>
                     ))}
                   </tbody>
-                  {!cari.trim() && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td><td className="ui-td text-right tabular-nums">{data.orang.reduce((t, o) => t + o.unit, 0)}</td>{[data.perUnit, data.bonus, data.total].map((n, i) => <td key={i} className="ui-td text-right font-mono tabular-nums">{formatRupiah(n)}</td>)}<td className="ui-td"></td></tr></tfoot>}
+                  {!cari.trim() && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold text-stone-900"><td className="ui-td">Jumlah</td><td className="ui-td"></td><td className="ui-td text-right tabular-nums">{data.orang.reduce((t, o) => t + o.unit, 0)}</td>{[data.perUnit, data.bonus, data.total].map((n, i) => <td key={i} className="ui-td text-right font-mono tabular-nums">{formatRupiah(n)}</td>)}<td className="ui-td"></td></tr>
+                    {data.unitKantor > 0 && <>
+                      <tr className="border-t border-stone-200"><td className="ui-td font-semibold text-stone-900">KANTOR</td><td className="ui-td">Tidak dihitung insentif</td><td className="ui-td text-right tabular-nums">{data.unitKantor}</td>{[1, 2, 3].map((i) => <td key={i} className="ui-td text-right">-</td>)}<td className="ui-td text-right whitespace-nowrap"><button type="button" aria-label="Rincian penjualan kantor" onClick={() => setForm({ jenis: 'kantor' })} className="ui-action"><List className="w-3.5 h-3.5" /> Rincian</button></td></tr>
+                      <tr className="border-t border-stone-200 bg-stone-50 font-semibold text-stone-900"><td className="ui-td" colSpan={2}>Total unit termasuk kantor</td><td className="ui-td text-right tabular-nums">{data.orang.reduce((t, o) => t + o.unit, data.unitKantor)}</td><td className="ui-td" colSpan={4}></td></tr>
+                    </>}
+                  </tfoot>}
                 </table>
               </div>
             </div>

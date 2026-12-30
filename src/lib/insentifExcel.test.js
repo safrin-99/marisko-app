@@ -54,3 +54,12 @@ test('sheet tanpa sales tetap terbentuk dengan total nol', () => {
   const { buku } = siapkan([jual('ANI', INDUK, 'MOTOR A')], [SALES[0]]);
   assert.equal(buku.getWorksheet('POS LAKEA').getCell('E4').value, 0);
 });
+
+test('penjualan kantor dirinci per motor setelah TOTAL dan tidak menambah nilai insentif', () => {
+  const { insentif, buku } = siapkan([...BARIS, jual('KANTOR', INDUK, 'MOTOR B'), jual('KANTOR', BUOL, 'MOTOR B')], SALES);
+  assert.deepEqual(insentif.kantor.map((k) => [k.kategori, k.motor, k.unit]), [[INDUK, 'MOTOR A', 3], [INDUK, 'MOTOR B', 1], [BUOL, 'MOTOR B', 1]]);
+  const ws = buku.getWorksheet('STAF'), total = cari(ws, 'TOTAL'), kantor = cari(ws, 'KANTOR'), semua = cari(ws, 'TOTAL UNIT TERMASUK KANTOR');
+  assert.ok(total < kantor && kantor < semua);
+  assert.deepEqual([ws.getCell(`E${total}`).result, ws.getCell(`F${total}`).result, ws.getCell(`E${semua}`).result], [13, 1325, 17]);
+  assert.deepEqual([ws.getCell(`D${kantor}`).value, ws.getCell(`E${kantor}`).value, ws.getCell(`F${kantor}`).value], ['MOTOR A', 3, '-']);
+});

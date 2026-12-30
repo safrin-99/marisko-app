@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarCheck, RefreshCw, AlertCircle, ListChecks, Banknote, Edit, Lock } from 'lucide-react';
+import { CalendarCheck, RefreshCw, AlertCircle, ListChecks, Banknote, Edit, Lock, AlarmClock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { bulanTersimpan, labelBulan, labelTanggal, muatAbsen, pesanGagal } from '../lib/payroll';
-import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, hitungBulan, kunciHari } from '../lib/absensi';
+import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, daftarTelat, hitungBulan, kunciHari } from '../lib/absensi';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import PilihanDropdown from '../components/PilihanDropdown';
@@ -14,6 +14,10 @@ import PilihanDropdown from '../components/PilihanDropdown';
 const DATA_KOSONG = { orang: [], jam: {}, mesinAda: [], mesinTerpasang: [], koreksi: {}, hari: {}, cuti: {}, dasar: {}, terkunci: false };
 const LABEL_CUTI = { TAHUNAN: 'cuti tahunan', MENIKAH: 'cuti menikah', MELAHIRKAN: 'cuti melahirkan', DUKA: 'cuti duka', SETENGAH_HARI_AWAL: 'setengah hari awal', SETENGAH_HARI_AKHIR: 'setengah hari akhir', LAINNYA: 'cuti lainnya' };
 const WARNA = { '.': 'text-stone-400', L: 'text-amber-800 font-semibold', A: 'text-red-700 font-semibold', AS: 'text-red-700 font-semibold', '?': 'bg-brand text-brand-fg font-semibold rounded-sm' };
+
+const LABEL_SESI = Object.fromEntries(SESI.map(({ kunci, label }) => [kunci, label.toLowerCase()]));
+const LABEL_TELAT = { pagi: 'Telat pagi', siang: 'Telat siang', sore: 'Pulang cepat' };
+const lamaMenit = (m) => (m < 60 ? `${m} menit` : `${Math.floor(m / 60)} jam${m % 60 ? ` ${m % 60} menit` : ''}`);
 
 export default function RekapAbsenPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
@@ -45,11 +49,12 @@ export default function RekapAbsenPage() {
 
   const hitung = useMemo(() => {
     // Yang tampil: karyawan aktif di Master Gaji, atau yang punya nomor ID mesin tetapi gajinya belum diisi
-    const { hari, baris } = hitungBulan(data, bulan, data.orang.filter((o) => (o.punyaGaji ? o.aktif : !o.tanpaMesin)));
+    const hasil = hitungBulan(data, bulan, data.orang.filter((o) => (o.punyaGaji ? o.aktif : !o.tanpaMesin)));
+    const { hari, baris, catatan } = hasil;
     const periksa = baris.flatMap(({ o, kode }) => kode.map((h, i) => ({ o, h, tanggal: tanggal[i] })).filter((x) => x.h.periksa));
     // Satu sesi kosong pada 4 orang atau lebih biasanya satu kejadian (mesin mati, hujan, rapat): ditawarkan sekali untuk semua
     const massal = tanggal.flatMap((t) => SESI.map(({ kunci, label }) => ({ tanggal: t, kunci, label, jumlah: periksa.filter((x) => x.tanggal === t && !x.h.kosong && x.h[kunci] === '?').length }))).filter((m) => m.jumlah >= 4);
-    return { hari, baris, periksa, massal, total: baris.reduce((t, b) => t + b.n.total, 0) };
+    return { hari, baris, catatan, periksa, massal, telat: daftarTelat(hasil, bulan, data.jam), total: baris.reduce((t, b) => t + b.n.total, 0) };
   }, [data, bulan, tanggal]);
 
   const adaData = Object.keys(data.jam).length > 0;
@@ -127,6 +132,18 @@ export default function RekapAbsenPage() {
         </Modal>
       );
     }
+    if (form.jenis === 'telat') return (
+      <Modal judul={form.x.o.nama} keterangan={`${form.x.rincian.length} kali di ${labelBulan(bulan)}, potongan Rp ${formatRupiah(form.x.n.potTelat)}`} onTutup={tutupForm}>
+        <ul className="max-h-[55vh] overflow-y-auto ui-scroll-thin divide-y divide-stone-100">
+          {form.x.rincian.map((r) => (
+            <li key={`${r.tanggal}${r.kunci}`} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+              <p><span className="font-semibold text-stone-900">{labelTanggal(r.tanggal)}</span><span className="block text-xs text-stone-500">{LABEL_TELAT[r.kunci]}{r.jam ? <>, absen <span className="font-mono">{r.jam}</span> dari batas <span className="font-mono">{r.batas}</span></> : ', ditetapkan admin'}</span></p>
+              <p className="shrink-0 text-right tabular-nums text-stone-900">{r.menit ? lamaMenit(r.menit) : ''}{r.kunci !== 'sore' && r.menit >= 120 && <span className="block text-xs text-red-800">Mungkin izin setengah hari</span>}</p>
+            </li>
+          ))}
+        </ul>
+      </Modal>
+    );
     if (form.jenis === 'hari') return (
       <Modal {...umum} judul={labelTanggal(form.tanggal)} keterangan="Berlaku untuk semua karyawan">
         <div><label className="ui-label">Hari Kerja</label><PilihanDropdown value={form.libur} onChange={(v) => setForm({ ...form, libur: v })} options={[{ value: '', label: 'Otomatis (libur bila Minggu atau tidak ada absen)' }, { value: 'TIDAK', label: 'Hari kerja' }, { value: 'YA', label: 'Libur' }]} /></div>
@@ -163,6 +180,10 @@ export default function RekapAbsenPage() {
           {pesan && <div role="alert" className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {pesan}</div>}
           {!isLoading && data.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Koreksi di sini tidak mengubah gajinya sampai kuncinya dibuka di <Link to="/payroll/gaji" className="font-semibold underline underline-offset-2">Gaji Bulanan</Link>.</span></div>}
           {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya terlihat tidak masuk. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
+          {!isLoading && adaData && hitung.catatan.belumSelesai && <div className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {labelTanggal(hitung.catatan.belumSelesai)} ditarik sebelum jam pulang. Yang telat sudah terbaca, tetapi jam yang belum ada tidak dihitung. Unggah ulang setelah jam pulang.</span></div>}
+          {!isLoading && adaData && hitung.catatan.liburOtomatis.map((l) => (
+            <div key={l.tanggal} className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span className="mr-auto">{labelTanggal(l.tanggal)} dianggap libur karena {l.jumlah ? `hanya ${l.jumlah} dari ${hitung.catatan.jumlahOrang} orang yang absen` : 'tidak ada yang absen'}.</span><button type="button" onClick={() => bukaHari(l.tanggal)} className="ui-action shrink-0">Atur</button></div>
+          ))}
         </div>
 
         {isLoading ? (
@@ -203,6 +224,38 @@ export default function RekapAbsenPage() {
                       </li>
                     );
                   })}
+                </ul>
+              </div>
+            )}
+
+            {hitung.telat.orang.length > 0 && (
+              <div className="ui-card overflow-hidden">
+                <div className="ui-card-header"><div>
+                  <h3 className="ui-card-title"><AlarmClock className="w-4 h-4 text-stone-500" /> Terlambat dan Pulang Cepat <span className="font-normal text-stone-500 tabular-nums">({hitung.telat.orang.length} orang)</span></h3>
+                  <p className="mt-1 text-xs text-stone-500">Dihitung otomatis dari jam sidik jari dan batas di Jam Kerja. Tepat di batas belum telat.</p>
+                </div></div>
+                {hitung.telat.bersama.length > 0 && (
+                  <ul className="bg-stone-50 border-b border-stone-200 divide-y divide-stone-200">
+                    {hitung.telat.bersama.map((m) => (
+                      <li key={`${m.tanggal}${m.kunci}`} className="flex flex-col sm:flex-row sm:items-center gap-x-4 gap-y-2 px-5 py-3 text-sm">
+                        <p className="sm:mr-auto"><span className="font-semibold text-stone-900">{labelTanggal(m.tanggal)}, {LABEL_SESI[m.kunci]}</span> {m.kunci === 'sore' ? 'pulang cepat' : 'telat'} {m.telat} dari {m.hadir} orang<span className="block text-xs text-stone-500">Bila ada sebab bersama seperti hujan atau acara, beri toleransi supaya tidak dipotong</span></p>
+                        <button type="button" disabled={isSubmitting} aria-label={`Beri toleransi ${labelTanggal(m.tanggal)}, ${LABEL_SESI[m.kunci]}`} onClick={() => beriToleransi(m)} className="ui-btn-sm self-start sm:self-auto">Beri Toleransi</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ul className="max-h-[420px] overflow-y-auto ui-scroll-thin divide-y divide-stone-100">
+                  {hitung.telat.orang.map((x) => (
+                    <li key={x.o.id} className="flex items-center gap-4 px-5 py-3">
+                      <div className="mr-auto text-sm">
+                        <p className="font-semibold text-stone-900">{x.o.nama}</p>
+                        <p className="text-xs text-stone-500">{SESI.filter(({ kunci }) => x.n[kunci]).map(({ kunci }, i) => `${i ? LABEL_TELAT[kunci].toLowerCase() : LABEL_TELAT[kunci]} ${x.n[kunci]} dari ${x.hadir[kunci]} hari`).join(', ')}. Jumlahnya {lamaMenit(x.menit)}.</p>
+                        {x.selalu.length > 0 && <p className="text-xs text-red-800">Hampir setiap hari lewat batas {x.selalu.map((k) => LABEL_SESI[k]).join(' dan ')}. Pastikan batasnya cocok untuk {x.o.jabatan || 'jabatannya'}.</p>}
+                      </div>
+                      <p className="shrink-0 font-mono text-sm tabular-nums text-stone-900">{formatRupiah(x.n.potTelat)}</p>
+                      <button type="button" aria-label={`Rincian telat ${x.o.nama}`} onClick={() => setForm({ jenis: 'telat', x })} className="ui-action h-9">Rincian</button>
+                    </li>
+                  ))}
                 </ul>
               </div>
             )}

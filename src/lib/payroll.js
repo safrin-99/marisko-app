@@ -160,7 +160,7 @@ export async function muatGaji(bulan) {
   for (const l of lembur) upah[l.karyawan_id] = (upah[l.karyawan_id] || 0) + upahLembur(l);
   // Karyawan yang sudah berhenti tetap ikut bila bulan ini masih ada lembur, insentif, atau isian gajinya
   const orang = absen.orang.filter((o) => o.aktif || upah[o.id] || insentif.perKaryawan[o.id]?.total || isianOrang[o.id]);
-  const rekap = hitungBulan(absen, bulan, orang).baris;
+  const { baris: rekap, catatan } = hitungBulan(absen, bulan, orang);
   const baris = rekap.map(({ o, n, kode }) => {
     const otomatis = { gaji_pokok: o.gaji, lembur: upah[o.id] || 0, insentif_penjualan: insentif.perKaryawan[o.id]?.total || 0, pot_bpjs: o.bpjs, pot_izin: n.potIzin, pot_alpa: n.potAlpa, pot_telat: n.potTelat };
     const manual = isianOrang[o.id] || {};
@@ -181,6 +181,8 @@ export async function muatGaji(bulan) {
     bonusDanPokok.length > 0 && { teks: `Mendapat gaji pokok sekaligus gaji % atau bonus target: ${bonusDanPokok.join(', ')}. Pastikan gaji pokoknya bukan gaji % yang ditulis di slip lama, supaya tidak dibayar dua kali.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },
     !adaAbsen && { teks: `Absen ${labelBulan(bulan)} belum diunggah, jadi potongan izin, alpa, dan telat masih nol.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     adaAbsen && kurang.length > 0 && { teks: `Absen ${kurang.join(' dan ')} belum diunggah.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
+    catatan.belumSelesai && { teks: `Absen ${labelTanggal(catatan.belumSelesai)} ditarik sebelum jam pulang, jadi pulang cepat hari itu belum terhitung.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
+    catatan.belumAda.length > 0 && { teks: `Absen baru sampai ${labelTanggal(catatan.sampai)}. Unggah ulang setelah bulan selesai.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     periksa > 0 && { teks: `${periksa} absen kosong belum diputuskan dan belum dipotong.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
     tanpaGaji.length > 0 && { teks: `Tidak ikut dihitung karena gajinya belum diisi: ${tanpaGaji.join(', ')}.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },
     minus.length > 0 && { teks: `Potongan lebih besar dari penerimaan: ${minus.join(', ')}.` },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
-import { MESIN, daftarTanggal, hitungBulan, kunciHari, susunAturan } from './absensi';
+import { MESIN, akhirPerMesin, daftarTanggal, hitungBulan, kunciHari, susunAturan } from './absensi';
 import { hitungGaji, upahLembur } from './gaji';
 import { hitungInsentif } from './insentif';
 
@@ -83,6 +83,8 @@ export async function muatKunci(awal) {
   return data[0] || null;
 }
 
+export const teksBelumLengkap = (a) => { const m = MESIN.find((x) => x.value === a.mesin).label; return a.sore ? `Absen ${m} baru sampai ${labelTanggal(a.tanggal)}` : `Absen ${m} ${labelTanggal(a.tanggal)} ditarik sebelum jam pulang`; };
+
 // Semua bahan absen untuk satu rentang tanggal: dipakai Rekap Absen, Gaji Bulanan, dan Rekap Cuti
 export async function muatAbsen(awal, akhir) {
   const [karyawan, master, mesin, jam, koreksi, hari, cuti, dasar, kunci, jamKerja] = await Promise.all([
@@ -100,7 +102,8 @@ export async function muatAbsen(awal, akhir) {
 
   const gaji = Object.fromEntries(master.map((m) => [m.karyawan_id, m]));
   const pemilik = Object.fromEntries(mesin.map((m) => [`${m.mesin}-${m.id_mesin}`, m.karyawan_id]));
-  const punyaMesin = new Set(mesin.map((m) => m.karyawan_id).filter(Boolean));
+  const mesinOrang = {};
+  for (const m of mesin) if (m.karyawan_id) mesinOrang[m.karyawan_id] = [...(mesinOrang[m.karyawan_id] || []), m.mesin];
   const jamOrang = {};
   for (const j of jam) {
     const id = pemilik[`${j.mesin}-${j.id_mesin}`];
@@ -116,8 +119,10 @@ export async function muatAbsen(awal, akhir) {
     bulanan.filter((t) => t >= c.tglMulai && t <= c.tglSelesai).forEach((t) => { cutiOrang[kunciHari(id, t)] = c.jenisCuti; });
   }
   return {
-    orang: karyawan.map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !punyaMesin.has(k.id), aturan: susunAturan(jamKerja.kelompokUntuk(k.jabatan), gaji[k.id]?.status_kerja || 'TETAP') })),
+    orang: karyawan.map((k) => ({ ...k, punyaGaji: Boolean(gaji[k.id]), aktif: Boolean(gaji[k.id]?.aktif), status_kerja: gaji[k.id]?.status_kerja || 'TETAP', gaji: gaji[k.id]?.gaji_pokok || 0, bpjs: gaji[k.id]?.pot_bpjs || 0, tanpaMesin: !mesinOrang[k.id], aturan: susunAturan(jamKerja.kelompokUntuk(k.jabatan), gaji[k.id]?.status_kerja || 'TETAP') })),
     jam: jamOrang,
+    mesinOrang,
+    akhirMesin: akhirPerMesin(jam),
     mesinAda: [...new Set(jam.map((j) => j.mesin))],
     mesinTerpasang: [...new Set(mesin.filter((m) => m.karyawan_id).map((m) => m.mesin))],
     koreksi: Object.fromEntries(koreksi.map((k) => [kunciHari(k.karyawan_id, k.tanggal), k])),
@@ -181,7 +186,7 @@ export async function muatGaji(bulan) {
     bonusDanPokok.length > 0 && { teks: `Mendapat gaji pokok sekaligus gaji % atau bonus target: ${bonusDanPokok.join(', ')}. Pastikan gaji pokoknya bukan gaji % yang ditulis di slip lama, supaya tidak dibayar dua kali.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },
     !adaAbsen && { teks: `Absen ${labelBulan(bulan)} belum diunggah, jadi potongan izin, alpa, dan telat masih nol.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     adaAbsen && kurang.length > 0 && { teks: `Absen ${kurang.join(' dan ')} belum diunggah.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
-    catatan.belumSelesai && { teks: `Absen ${labelTanggal(catatan.belumSelesai)} ditarik sebelum jam pulang, jadi pulang cepat hari itu belum terhitung.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
+    ...catatan.belumLengkap.map((a) => ({ teks: `${teksBelumLengkap(a)}, jadi sisanya belum terhitung.`, ke: '/payroll/absensi', tautan: 'Unggah absen' })),
     catatan.belumAda.length > 0 && { teks: `Absen baru sampai ${labelTanggal(catatan.sampai)}. Unggah ulang setelah bulan selesai.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     periksa > 0 && { teks: `${periksa} absen kosong belum diputuskan dan belum dipotong.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
     tanpaGaji.length > 0 && { teks: `Tidak ikut dihitung karena gajinya belum diisi: ${tanpaGaji.join(', ')}.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },

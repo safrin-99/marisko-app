@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat, KODE_HARI, KODE_SESI } from './absensi.js';
+import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat, akhirPerMesin, KODE_HARI, KODE_SESI } from './absensi.js';
 import { bacaSlipGaji } from './slipGaji.js';
 
 // Semua nama dan angka di sini karangan.
@@ -111,10 +111,12 @@ test('jam 00:00 dari mesin bukan absen pagi', () => {
 });
 
 // Data satu bulan: jam yang sama untuk semua orang pada tanggal yang disebut
-const bulanUji = (jumlah, perTanggal, hari = {}) => {
+const bulanUji = (jumlah, perTanggal, hari = {}, mesin = () => 'INDUK') => {
   const orang = Array.from({ length: jumlah }, (_, i) => ({ id: `o${i}`, gaji: 0 })), jam = {};
   for (const [t, isi] of Object.entries(perTanggal)) orang.forEach((o, i) => { const j = isi(i); if (j) jam[`${o.id}|2026-06-${t}`] = j; });
-  const data = { jam, koreksi: {}, hari, cuti: {}, dasar: {} };
+  const mesinOrang = Object.fromEntries(orang.map((o, i) => [o.id, [mesin(i)]]));
+  const akhirMesin = akhirPerMesin(Object.entries(jam).map(([k, j]) => ({ mesin: mesinOrang[k.split('|')[0]][0], tanggal: k.split('|')[1], jam: j })));
+  const data = { jam, koreksi: {}, hari, cuti: {}, dasar: {}, mesinOrang, akhirMesin };
   return { data, orang, hasil: hitungBulan(data, '2026-06', orang) };
 };
 const TEPAT = ['08:00', '13:00', '17:00'];
@@ -132,11 +134,22 @@ test('satu orang absen di tanggal merah tidak menjadikannya hari kerja', () => {
 
 test('absen yang ditarik sebelum jam pulang: telat tetap terbaca, yang belum ada tidak ditanyakan', () => {
   const { hasil } = bulanUji(10, { '01': () => TEPAT, '02': (i) => (i === 0 ? ['08:30', '13:00'] : i === 1 ? null : ['08:00']) });
-  assert.equal(hasil.catatan.belumSelesai, '2026-06-02');
+  assert.deepEqual(hasil.catatan.belumLengkap, [{ mesin: 'INDUK', tanggal: '2026-06-02', sore: false }]);
   assert.equal(hasil.baris[0].n.pagi, 1);
   assert.equal(hasil.baris.reduce((t, b) => t + b.n.periksa, 0), 0);
   assert.equal(hasil.catatan.belumAda[0], '2026-06-03');
-  assert.equal(bulanUji(10, { '01': () => TEPAT }).hasil.catatan.belumSelesai, null);
+  assert.deepEqual(bulanUji(10, { '01': () => TEPAT }).hasil.catatan.belumLengkap, []);
+});
+
+test('dua mesin yang ditarik di waktu berbeda tidak saling mengganggu', () => {
+  const mesin = (i) => (i < 6 ? 'INDUK' : 'POS');
+  // Tanggal 2: Induk ditarik siang, Pos sudah lengkap. Tanggal 3: baru ada dari Pos, dan orang ke-9 tidak masuk
+  const { hasil } = bulanUji(10, { '01': () => TEPAT, '02': (i) => (i < 6 ? ['08:00'] : TEPAT), '03': (i) => (i < 6 || i === 9 ? null : TEPAT) }, {}, mesin);
+  assert.deepEqual(hasil.baris.map((b) => b.n.periksa), [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(hasil.catatan.belumLengkap, [{ mesin: 'INDUK', tanggal: '2026-06-02', sore: false }]);
+  // Mesin yang filenya belum diunggah sama sekali: belum dihitung, bukan dianggap bolos
+  const tanpaPos = bulanUji(10, { '01': (i) => (i < 6 ? TEPAT : null) }, {}, mesin).hasil;
+  assert.equal(tanpaPos.baris[9].n.periksa, 0);
 });
 
 test('daftar telat: menit, telat bersama, dan yang hampir selalu lewat batas', () => {

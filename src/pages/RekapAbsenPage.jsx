@@ -241,7 +241,7 @@ export default function RekapAbsenPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. L telat, ? belum diputuskan, C cuti, S sakit, I izin, IS izin setengah hari, A alpa, AS alpa setengah hari, IJK izin jam kerja, PD perjalanan dinas, CML cuti melahirkan. Garis di atas kotak berarti sudah dikoreksi.</p>
+              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. L telat, ? belum diputuskan, C cuti, S sakit, I izin, IS izin setengah hari, A alpa, AS alpa setengah hari, IJK izin jam kerja, PD perjalanan dinas, CML cuti melahirkan. Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</p>
             </div>
 
             <div className="ui-card overflow-hidden">

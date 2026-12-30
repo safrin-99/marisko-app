@@ -2,12 +2,22 @@
 export const MESIN = [{ value: 'INDUK', label: 'Mesin Induk' }, { value: 'POS', label: 'Mesin Pos' }];
 export const SESI = [{ kunci: 'pagi', label: 'Pagi' }, { kunci: 'siang', label: 'Siang' }, { kunci: 'sore', label: 'Sore' }];
 
-export const ATURAN = {
+// Dipakai bila kelompok jam kerja belum ada. Aturan sebenarnya diatur admin di Pengaturan Jam Kerja (SQL 23).
+const ATURAN = {
   pagi: { batas: '08:15', potongan: 10000 },
   siang: { batas: '13:30', potongan: 5000 },
   sore: { batas: '17:00', potongan: 10000 },
-  persenAlpa: 10, // setengah hari = separuhnya
 };
+const PERSEN_ALPA = 10; // setengah hari = separuhnya
+const AWAL_HARI = '04:00'; // jam sebelum ini (mis. 00:00) catatan keliru dari mesin, bukan absen pagi
+
+// Aturan satu orang dari baris jam_kerja. Sesi yang batasnya kosong = null: tidak absen di sesi itu.
+export const susunAturan = (kelompok, status) => (kelompok
+  ? Object.fromEntries(SESI.map(({ kunci }) => {
+    const batas = kelompok[`${kunci}_batas`];
+    return [kunci, batas ? { batas: batas.slice(0, 5), potongan: kelompok.hanya_kontrak && status !== 'KONTRAK' ? 0 : kelompok[`${kunci}_potongan`] } : null];
+  }))
+  : ATURAN);
 
 export const KODE_HARI = [
   { value: 'C', label: 'Cuti' },
@@ -100,7 +110,7 @@ export function bacaLaporanMesin(baris) {
 
 // ---------- Kode per hari ----------
 export function jamPerSesi(jam = []) {
-  const urut = [...jam].sort();
+  const urut = jam.filter((j) => j >= AWAL_HARI).sort();
   return {
     pagi: urut.find((j) => j < '12:00') || null,
     siang: urut.find((j) => j >= '12:30' && j < '15:30') || null,
@@ -110,12 +120,13 @@ export function jamPerSesi(jam = []) {
 
 const KOSONG = { pagi: '', siang: '', sore: '' };
 
+// aturan: hasil susunAturan
 // hari: { libur, toleransi_pagi, toleransi_siang, toleransi_sore }; cuti: jenisCuti yang disetujui pada tanggal itu
-export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false }) {
+export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false, aturan = ATURAN }) {
   if (hari.libur) return { ...KOSONG, libur: true, periksa: false };
   if (koreksi.kode_hari) return { ...KOSONG, pagi: koreksi.kode_hari, penuh: true, periksa: false, dikoreksi: true };
 
-  const ada = jam.length > 0;
+  const ada = jam.some((j) => j >= AWAL_HARI);
   const adaKoreksi = SESI.some(({ kunci }) => koreksi[kunci]);
   if (!ada && !adaKoreksi && KODE_CUTI[cuti]) return { ...KOSONG, pagi: KODE_CUTI[cuti], penuh: true, periksa: false, dariCuti: true };
   if (!ada && !adaKoreksi && !tanpaMesin) return { pagi: '?', siang: '?', sore: '?', kosong: true, periksa: true };
@@ -126,16 +137,17 @@ export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpa
   for (const { kunci } of SESI) {
     const t = waktu[kunci];
     if (koreksi[kunci]) hasil[kunci] = koreksi[kunci];
+    else if (!aturan[kunci]) hasil[kunci] = '';
     else if (tanpaMesin && !ada) hasil[kunci] = '.';
     else if (hari[`toleransi_${kunci}`]) hasil[kunci] = '.';
     else if (!t) hasil[kunci] = setengah ? '' : '?'; // bagian hari yang sudah dijelaskan AS/IS tidak ditanyakan lagi
-    else hasil[kunci] = (kunci === 'sore' ? t < ATURAN.sore.batas : t > ATURAN[kunci].batas) ? 'L' : '.';
+    else hasil[kunci] = (kunci === 'sore' ? t < aturan.sore.batas : t > aturan[kunci].batas) ? 'L' : '.';
   }
   return { ...hasil, dikoreksi: adaKoreksi, periksa: SESI.some(({ kunci }) => hasil[kunci] === '?') };
 }
 
 // ---------- Rekap sebulan ----------
-export function hitungRekap(daftarHari, dasar, hariSebulan) {
+export function hitungRekap(daftarHari, dasar, hariSebulan, aturan = ATURAN) {
   const n = { C: 0, S: 0, I: 0, IS: 0, A: 0, AS: 0, pagi: 0, siang: 0, sore: 0, periksa: 0 };
   for (const h of daftarHari) {
     if (h.libur) continue;
@@ -148,15 +160,15 @@ export function hitungRekap(daftarHari, dasar, hariSebulan) {
     }
   }
   const potIzin = Math.round((dasar / hariSebulan) * (n.I + n.IS / 2));
-  const potAlpa = Math.round((dasar * ATURAN.persenAlpa * (n.A + n.AS / 2)) / 100);
-  const potTelat = SESI.reduce((t, { kunci }) => t + n[kunci] * ATURAN[kunci].potongan, 0);
+  const potAlpa = Math.round((dasar * PERSEN_ALPA * (n.A + n.AS / 2)) / 100);
+  const potTelat = SESI.reduce((t, { kunci }) => t + n[kunci] * (aturan[kunci]?.potongan || 0), 0);
   return { ...n, potIzin, potAlpa, potTelat, total: potIzin + potAlpa + potTelat };
 }
 
 // ---------- Satu bulan untuk semua orang (dipakai Rekap Absen dan Gaji Bulanan) ----------
 export const kunciHari = (id, tanggal) => `${id}|${tanggal}`;
 
-// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin }]
+// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan }]
 export function hitungBulan(data, bulan, orang) {
   const tanggal = daftarTanggal(bulan);
   const adaAbsen = new Set(Object.keys(data.jam).map((k) => k.split('|')[1]));
@@ -165,10 +177,10 @@ export function hitungBulan(data, bulan, orang) {
     return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || !adaAbsen.has(t)) }];
   }));
   const baris = orang.map((o) => {
-    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: hari[t], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin }); });
+    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: hari[t], cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
     const khusus = data.dasar[o.id];
     const dasar = khusus ? khusus.dasar : o.gaji;
-    return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length) };
+    return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length, o.aturan) };
   });
   return { hari, baris };
 }

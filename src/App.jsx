@@ -49,6 +49,7 @@ const InsentifPage = muatHalaman(() => import('./pages/InsentifPage'));
 const TarifInsentifPage = muatHalaman(() => import('./pages/TarifInsentifPage'));
 const MasterGajiPage = muatHalaman(() => import('./pages/MasterGajiPage'));
 const AbsensiPage = muatHalaman(() => import('./pages/AbsensiPage'));
+const JamKerjaPage = muatHalaman(() => import('./pages/JamKerjaPage'));
 const RekapAbsenPage = muatHalaman(() => import('./pages/RekapAbsenPage'));
 const LemburPage = muatHalaman(() => import('./pages/LemburPage'));
 const RekapCutiPage = muatHalaman(() => import('./pages/RekapCutiPage'));
@@ -269,6 +270,7 @@ export default function App() {
                 {/* Modul Payroll: hanya ADMIN (database juga menolak peran lain, lihat SQL 18 & 19) */}
                 <Route path="/payroll/master" element={<AdminRoute><MasterGajiPage /></AdminRoute>} />
                 <Route path="/payroll/absensi" element={<AdminRoute><AbsensiPage /></AdminRoute>} />
+                <Route path="/payroll/jam" element={<AdminRoute><JamKerjaPage /></AdminRoute>} />
                 <Route path="/payroll/rekap" element={<AdminRoute><RekapAbsenPage /></AdminRoute>} />
                 <Route path="/payroll/lembur" element={<AdminRoute><LemburPage /></AdminRoute>} />
                 <Route path="/payroll/cuti" element={<AdminRoute><RekapCutiPage /></AdminRoute>} />

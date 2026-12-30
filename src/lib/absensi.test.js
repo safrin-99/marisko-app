@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat } from './absensi.js';
+import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat, KODE_HARI, KODE_SESI } from './absensi.js';
 import { bacaSlipGaji } from './slipGaji.js';
 
 // Semua nama dan angka di sini karangan.
@@ -58,6 +58,22 @@ test('koreksi, toleransi, cuti, dan libur', () => {
   assert.equal(kodeHari({ koreksi: { siang: 'AS' }, jam: ['08:00'] }).periksa, false);
   assert.equal(kodeHari({ hari: { libur: true }, koreksi: { kode_hari: 'A' } }).libur, true);
   assert.equal(kodeHari({ tanpaMesin: true }).sore, '.');
+});
+
+test('keterangan PD, CM, CML, ID, dan IJK tidak dipotong', () => {
+  for (const kode_hari of ['PD', 'CM', 'CML', 'ID', 'C', 'S']) {
+    const h = kodeHari({ koreksi: { kode_hari } });
+    assert.deepEqual([h.pagi, h.periksa, hitungRekap([h], 3100000, 31).total], [kode_hari, false, 0]);
+  }
+  for (const kode of ['PD', 'IJK']) {
+    const kosong = kodeHari({ jam: ['08:00'], koreksi: { siang: kode, sore: kode } }); // pagi absen, lalu bertugas di luar
+    assert.deepEqual([kosong.pagi, kosong.siang, kosong.sore, kosong.periksa, hitungRekap([kosong], 3100000, 31).total], ['.', kode, kode, false, 0]);
+    const telat = kodeHari({ jam: ['10:00', '13:00', '17:00'], koreksi: { pagi: kode } }); // jam telatnya sudah dijelaskan
+    assert.equal(hitungRekap([telat], 3100000, 31).total, 0);
+  }
+  assert.equal(kodeHari({ cuti: 'MENIKAH' }).pagi, 'CM');
+  assert.equal(kodeHari({ cuti: 'DUKA' }).pagi, 'ID');
+  assert.deepEqual([...KODE_HARI, ...KODE_SESI].filter((k) => k.potong).map((k) => k.value), ['I', 'A', 'L', 'IS', 'AS']);
 });
 
 test('potongan sama dengan rumus Excel', () => {

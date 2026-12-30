@@ -19,22 +19,26 @@ export const susunAturan = (kelompok, status) => (kelompok
   }))
   : ATURAN);
 
+// SAKTI: Hanya kode dengan potong: true yang mengurangi gaji (hitungannya di hitungRekap). Sisanya keterangan resmi dealer.
 export const KODE_HARI = [
-  { value: 'C', label: 'Cuti' },
-  { value: 'S', label: 'Sakit' },
-  { value: 'I', label: 'Izin' },
-  { value: 'A', label: 'Alpa' },
   { value: 'PD', label: 'Perjalanan dinas' },
+  { value: 'C', label: 'Cuti' },
+  { value: 'CM', label: 'Cuti menikah' },
   { value: 'CML', label: 'Cuti melahirkan' },
+  { value: 'ID', label: 'Izin kedukaan' },
+  { value: 'S', label: 'Sakit' },
+  { value: 'I', label: 'Izin', potong: true },
+  { value: 'A', label: 'Alpa', potong: true },
 ];
 export const KODE_SESI = [
   { value: '.', label: 'Hadir' },
-  { value: 'L', label: 'Telat / pulang cepat' },
+  { value: 'PD', label: 'Perjalanan dinas' },
   { value: 'IJK', label: 'Izin jam kerja' },
-  { value: 'IS', label: 'Izin setengah hari' },
-  { value: 'AS', label: 'Alpa setengah hari' },
+  { value: 'L', label: 'Telat / pulang cepat', potong: true },
+  { value: 'IS', label: 'Izin setengah hari', potong: true },
+  { value: 'AS', label: 'Alpa setengah hari', potong: true },
 ];
-const KODE_CUTI = { TAHUNAN: 'C', MELAHIRKAN: 'CML' };
+const KODE_CUTI = { TAHUNAN: 'C', MENIKAH: 'CM', MELAHIRKAN: 'CML', DUKA: 'ID' };
 
 // ---------- Tanggal (teks YYYY-MM-DD, tanpa zona waktu) ----------
 const dua = (n) => String(n).padStart(2, '0');

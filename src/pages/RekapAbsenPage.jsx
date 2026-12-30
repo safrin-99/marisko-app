@@ -17,6 +17,10 @@ const DATA_KOSONG = { orang: [], jam: {}, mesinAda: [], mesinTerpasang: [], kore
 const LABEL_CUTI = { TAHUNAN: 'cuti tahunan', MENIKAH: 'cuti menikah', MELAHIRKAN: 'cuti melahirkan', DUKA: 'cuti duka', SETENGAH_HARI_AWAL: 'setengah hari awal', SETENGAH_HARI_AKHIR: 'setengah hari akhir', LAINNYA: 'cuti lainnya' };
 const WARNA = { '.': 'text-stone-400', L: 'text-amber-800 font-semibold', A: 'text-red-700 font-semibold', AS: 'text-red-700 font-semibold', '?': 'bg-brand text-brand-fg font-semibold rounded-sm' };
 
+// Isi dropdown keterangan: kode, artinya, dan apakah memotong gaji
+const opsiKode = (daftar) => daftar.map((k) => ({ value: k.value, label: k.value === '.' ? k.label : `${k.value}: ${k.label}`, keterangan: k.potong ? 'Dipotong' : 'Tidak dipotong' }));
+const sebutKode = (potong) => Object.entries(Object.fromEntries([...KODE_HARI, ...KODE_SESI].filter((k) => k.value !== '.' && Boolean(k.potong) === potong).map((k) => [k.value, k.label.toLowerCase()]))).map(([kode, arti]) => `${kode} ${arti}`).join(', ');
+
 const LABEL_SESI = Object.fromEntries(SESI.map(({ kunci, label }) => [kunci, label.toLowerCase()]));
 const LABEL_TELAT = { pagi: 'Telat pagi', siang: 'Telat siang', sore: 'Pulang cepat' };
 const lamaMenit = (m) => (m < 60 ? `${m} menit` : `${Math.floor(m / 60)} jam${m % 60 ? ` ${m % 60} menit` : ''}`);
@@ -131,11 +135,11 @@ export default function RekapAbsenPage() {
         <Modal {...umum} judul={form.o.nama} keterangan={labelTanggal(form.tanggal)}>
           <p className="ui-alert-neutral">{jam.length ? <span>Jam sidik jari: <span className="font-mono">{jam.join(', ')}</span></span> : 'Tidak ada sidik jari pada tanggal ini'}</p>
           {petunjuk && <p className="text-sm text-stone-700">{petunjuk}</p>}
-          <div><label className="ui-label">Sepanjang Hari</label><PilihanDropdown value={form.kode_hari} onChange={(v) => setForm({ ...form, kode_hari: v })} options={[{ value: '', label: 'Masuk, ikuti jam per sesi' }, ...KODE_HARI.map((k) => ({ value: k.value, label: `${k.value}: ${k.label}` }))]} /></div>
+          <div><label className="ui-label">Sepanjang Hari</label><PilihanDropdown value={form.kode_hari} onChange={(v) => setForm({ ...form, kode_hari: v })} options={[{ value: '', label: 'Masuk, ikuti jam per sesi' }, ...opsiKode(KODE_HARI)]} /></div>
           {!form.kode_hari && SESI.map(({ kunci, label }) => (
-            <div key={kunci}><label className="ui-label">{label}</label><PilihanDropdown value={form[kunci]} onChange={(v) => setForm({ ...form, [kunci]: v })} options={[{ value: '', label: 'Otomatis dari jam' }, ...KODE_SESI.map((k) => ({ value: k.value, label: k.value === '.' ? k.label : `${k.value}: ${k.label}` }))]} /></div>
+            <div key={kunci}><label className="ui-label">{label}</label><PilihanDropdown value={form[kunci]} onChange={(v) => setForm({ ...form, [kunci]: v })} options={[{ value: '', label: 'Otomatis dari jam' }, ...opsiKode(KODE_SESI)]} /></div>
           ))}
-          <div><label htmlFor="koreksi-catatan" className="ui-label">Catatan (Opsional)</label><input id="koreksi-catatan" value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} autoComplete="off" className="ui-input" /></div>
+          <div><label htmlFor="koreksi-catatan" className="ui-label">Catatan (Opsional)</label><input id="koreksi-catatan" value={form.catatan} onChange={(e) => setForm({ ...form, catatan: e.target.value })} autoComplete="off" placeholder="Contoh: pameran di Lakea" className="ui-input" /></div>
         </Modal>
       );
     }
@@ -169,8 +173,8 @@ export default function RekapAbsenPage() {
   };
 
   const tombolCepat = (x) => (x.h.kosong
-    ? [['Hadir', { pagi: '.', siang: '.', sore: '.' }], ['Izin', { kode_hari: 'I' }], ['Sakit', { kode_hari: 'S' }], ['Cuti', { kode_hari: 'C' }], ['Alpa', { kode_hari: 'A' }]]
-    : [['Hadir', isiTandaTanya(x.h, '.')], ['Telat', isiTandaTanya(x.h, 'L')]]);
+    ? [['Hadir', { pagi: '.', siang: '.', sore: '.' }], ['PD', { kode_hari: 'PD' }], ['Izin', { kode_hari: 'I' }], ['Sakit', { kode_hari: 'S' }], ['Cuti', { kode_hari: 'C' }], ['Alpa', { kode_hari: 'A' }]]
+    : [['Hadir', isiTandaTanya(x.h, '.')], ['PD', isiTandaTanya(x.h, 'PD')], ['IJK', isiTandaTanya(x.h, 'IJK')], ['Telat', isiTandaTanya(x.h, 'L')]]);
 
   return (
     <>
@@ -207,7 +211,7 @@ export default function RekapAbsenPage() {
               <div className="ui-card overflow-hidden">
                 <div className="ui-card-header"><div>
                   <h3 className="ui-card-title"><ListChecks className="w-4 h-4 text-stone-500" /> Perlu Diputuskan <span className="font-normal text-stone-500 tabular-nums">({tampil.periksa.length})</span></h3>
-                  <p className="mt-1 text-xs text-stone-500">Jamnya kosong di mesin. Belum dipotong sampai Anda memilih.</p>
+                  <p className="mt-1 text-xs text-stone-500">Jamnya kosong di mesin. Belum dipotong sampai Anda memilih. PD (perjalanan dinas) dan IJK (izin jam kerja) tidak dipotong. CM, CML, dan ID ada di Rincian.</p>
                 </div></div>
                 {!mencari && hitung.massal.length > 0 && (
                   <ul className="bg-stone-50 border-b border-stone-200 divide-y divide-stone-200">
@@ -293,7 +297,7 @@ export default function RekapAbsenPage() {
                         {kode.map((h, i) => (
                           <td key={tanggal[i]} className={`p-0 ${h.libur ? 'bg-stone-100' : ''}`}>
                             {!h.libur && (
-                              <button type="button" onClick={() => bukaOrang(o, tanggal[i])} aria-label={`${o.nama} ${labelTanggal(tanggal[i])}: ${h.penuh ? h.pagi : SESI.map(({ kunci, label }) => `${label} ${h[kunci] === '.' ? 'hadir' : h[kunci] || 'kosong'}`).join(', ')}`} className={`flex flex-col items-stretch justify-center w-9 h-14 px-1 text-center font-mono leading-4 hover:bg-stone-100 ${h.dikoreksi ? 'shadow-[inset_0_2px_0_var(--color-stone-400)]' : ''}`}>
+                              <button type="button" title={data.koreksi[kunciHari(o.id, tanggal[i])]?.catatan || undefined} onClick={() => bukaOrang(o, tanggal[i])} aria-label={`${o.nama} ${labelTanggal(tanggal[i])}: ${h.penuh ? h.pagi : SESI.map(({ kunci, label }) => `${label} ${h[kunci] === '.' ? 'hadir' : h[kunci] || 'kosong'}`).join(', ')}`} className={`flex flex-col items-stretch justify-center w-9 h-14 px-1 text-center font-mono leading-4 hover:bg-stone-100 ${h.dikoreksi ? 'shadow-[inset_0_2px_0_var(--color-stone-400)]' : ''}`}>
                                 {h.penuh ? <span className={WARNA[h.pagi] || 'text-stone-900 font-semibold'}>{h.pagi}</span> : SESI.map(({ kunci }) => <span key={kunci} className={WARNA[h[kunci]] || 'text-stone-900 font-semibold'}>{h[kunci] === '.' ? '·' : h[kunci] || '\u00a0'}</span>)}
                               </button>
                             )}
@@ -304,7 +308,7 @@ export default function RekapAbsenPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. L telat, ? belum diputuskan, C cuti, S sakit, I izin, IS izin setengah hari, A alpa, AS alpa setengah hari, IJK izin jam kerja, PD perjalanan dinas, CML cuti melahirkan. Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</p>
+              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. Titik berarti hadir, ? belum diputuskan. <span className="block mt-1">Tidak dipotong: {sebutKode(false)}.</span><span className="block">Dipotong: {sebutKode(true)}.</span><span className="block mt-1">Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</span></p>
             </div>
 
             <div className="ui-card overflow-hidden">

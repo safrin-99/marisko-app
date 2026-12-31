@@ -213,7 +213,7 @@ export default function Layout({ children }) {
 
         <div className="h-18 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
-            <img src="/logo-64.png" alt="" width="40" height="40" className="w-10 h-10 mr-3 rounded-full ring-1 ring-white/15" />
+            <img src="/logo-192.png" alt="" width="44" height="44" className="w-11 h-11 mr-3 flex-shrink-0 rounded-full ring-2 ring-white" />
             <div>
               <h1 className="text-[15px] font-extrabold text-white tracking-tight leading-tight">MARISKO.APP</h1>
               <p className="text-xs font-medium text-stone-400 mt-0.5">CV. Marisko Perkasa</p>
@@ -294,7 +294,7 @@ export default function Layout({ children }) {
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">
-            <img src="/logo-64.png" alt="" width="32" height="32" className="w-8 h-8 mr-2.5 rounded-full ring-1 ring-white/15" />
+            <img src="/logo-192.png" alt="" width="36" height="36" className="w-9 h-9 mr-3 flex-shrink-0 rounded-full ring-2 ring-white" />
             <div>
               <h1 className="text-sm font-extrabold text-white tracking-tight leading-none">MARISKO.APP</h1>
             </div>

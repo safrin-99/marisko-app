@@ -72,7 +72,7 @@ export default function LoginPage() {
 
           {/* SISI KIRI - BRANDING */}
           <div className="w-full md:w-[46%] bg-stone-900 p-10 lg:p-12 flex-col justify-between relative overflow-hidden hidden md:flex">
-            <img src="/logo-192.png" alt="Logo Marisko Perkasa" width="112" height="112" className="w-28 h-28 rounded-full ring-1 ring-white/15" />
+            <img src="/logo-192.png" alt="Logo Marisko Perkasa" width="112" height="112" className="w-28 h-28 rounded-full ring-3 ring-white" />
             <div>
               <p className="text-4xl lg:text-[44px] font-extrabold text-white tracking-[-0.03em] leading-[1.08] text-balance">Semua urusan dealer di satu tempat</p>
               <p className="text-stone-300 mt-5 text-[15px] leading-relaxed max-w-sm">Penjualan, dokumen, kwitansi, absensi, dan gaji CV. Marisko Perkasa.</p>

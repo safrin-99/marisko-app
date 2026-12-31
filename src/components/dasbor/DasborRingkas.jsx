@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Receipt, Banknote, Activity, ScrollText, RefreshCw, AlertCircle, CalendarDays, ClipboardSignature, TrendingUp, TrendingDown, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import AksesCepat from './AksesCepat';
+import Hitung from './Hitung';
 import { GrafikBatang, Kartu } from './Bagian';
 
 // SAKTI: Dasbor untuk KEUANGAN, POS, dan KARYAWAN: kwitansi, aktivitas terbaru, dan akses cepat. Data penjualan tidak ada di sini
@@ -16,41 +17,15 @@ const KARTU = [
   { kunci: 'indent', label: 'Kwitansi Indent' },
 ];
 
-const kurangiGerak = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const formatAngka = (n) => Number(n || 0).toLocaleString('id-ID');
-
-// Angka bergerak dari nilai yang sedang tampil ke nilai barunya: dari 0 saat halaman dibuka,
-// dari angka lama saat Refresh (langsung nilai akhir bila "kurangi gerak")
-function useHitungNaik(target) {
-  const [nilai, setNilai] = useState(0);
-  const terakhir = useRef(0);
-  useEffect(() => {
-    if (kurangiGerak()) { terakhir.current = target; return undefined; }
-    const dari = terakhir.current;
-    let mulai = null;
-    let id;
-    const langkah = (waktu) => {
-      if (mulai === null) mulai = waktu;
-      const p = Math.min(1, (waktu - mulai) / 900);
-      const v = Math.round(dari + (target - dari) * (1 - (1 - p) ** 3));
-      terakhir.current = v;
-      setNilai(v);
-      if (p < 1) id = requestAnimationFrame(langkah);
-    };
-    id = requestAnimationFrame(langkah);
-    return () => cancelAnimationFrame(id);
-  }, [target]);
-  return kurangiGerak() ? target : nilai;
-}
 
 // bulanIni = tanggal 1 s.d. hari ini; pembanding = tanggal yang sama di bulan lalu (adil untuk bulan yang masih berjalan)
 function KartuAngka({ label, total, bulanIni, pembanding, labelPembanding, tanpaData }) {
-  const tampil = useHitungNaik(tanpaData ? 0 : total);
   const persen = pembanding > 0 ? Math.round(((bulanIni - pembanding) / pembanding) * 100) : null;
   return (
     <div className="ui-card p-5 sm:p-6">
       <p className="text-[13px] font-medium text-stone-600">{label}</p>
-      <p className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-stone-900 tabular-nums">{tanpaData ? '-' : formatAngka(tampil)}</p>
+      <p className="mt-2 text-3xl sm:text-4xl font-extrabold tracking-[-0.03em] text-stone-900 tabular-nums">{tanpaData ? '-' : <Hitung nilai={total} />}</p>
       <div className="mt-2 flex flex-col gap-1 text-xs text-stone-500">
         <span className="tabular-nums">{tanpaData ? '\u00a0' : `${formatAngka(bulanIni)} bulan ini`}</span>
         {!tanpaData && persen !== null && (

@@ -9,6 +9,7 @@ import { useLeasing } from '../../lib/leasing';
 import { bulanAwal, bulanMundur, hitungDasbor, judulKata, modelMotor, rupiahPendek, trenBulanan } from '../../lib/dasbor';
 import PilihBulan from '../PilihBulan';
 import AksesCepat from './AksesCepat';
+import Hitung from './Hitung';
 import { DaftarUrut, GrafikBatang, Kartu, Saklar } from './Bagian';
 import { persen, useTumbuh } from './alat';
 
@@ -55,20 +56,20 @@ function Utama({ D, lokasi, saring, sebutLeasing }) {
     <section className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)] gap-x-10 gap-y-8 p-6 sm:p-8 rounded-3xl bg-stone-900 text-white">
       <div className="flex flex-col">
         <p className="text-sm font-medium text-stone-300">Unit terjual{lokasi && `, ${lokasi}`}</p>
-        <p className="mt-1 text-7xl sm:text-[88px] leading-none font-extrabold tracking-[-0.05em] tabular-nums">{formatRupiah(D.unit)}</p>
+        <p className="mt-1 text-7xl sm:text-[88px] leading-none font-extrabold tracking-[-0.05em] tabular-nums"><Hitung nilai={D.unit} /></p>
         {P && <p className="mt-4 text-sm text-stone-300"><Selisih gelap sekarang={D.unit} lalu={P.unit} /> {P.unit > 0 ? 'dari' : 'Belum ada di'} {P.penuh ? labelBulan(P.bulan) : `1 sampai ${P.sampai} ${labelBulan(P.bulan)}`}{P.unit > 0 && ` (${formatRupiah(P.unit)} unit)`}</p>}
         <dl className="my-6 divide-y divide-white/10 border-y border-white/10">
           {teratas.map(([label, x, sebut]) => (
             <div key={label} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
               <dt className="flex-shrink-0 text-stone-300">{label}</dt>
-              <dd className="min-w-0 text-right font-bold">{sebut(x.kunci) || 'Belum diisi'}<span className="ml-2 font-medium text-stone-300 tabular-nums whitespace-nowrap">{formatRupiah(x.unit)} unit</span></dd>
+              <dd className="min-w-0 text-right font-bold">{sebut(x.kunci) || 'Belum diisi'}<span className="ml-2 font-medium text-stone-300 tabular-nums whitespace-nowrap"><Hitung nilai={x.unit} /> unit</span></dd>
             </div>
           ))}
         </dl>
         <div className="mt-auto">
           {D.target > 0 ? (
             <>
-              <p className="flex items-baseline justify-between gap-3 text-sm"><span className="text-stone-300">Target {formatRupiah(D.target)} unit</span><b className="tabular-nums">{capai}%</b></p>
+              <p className="flex items-baseline justify-between gap-3 text-sm"><span className="text-stone-300">Target {formatRupiah(D.target)} unit</span><b className="tabular-nums"><Hitung nilai={capai} />%</b></p>
               <span aria-hidden="true" className="block mt-2 h-2.5 rounded-full bg-white/12 overflow-hidden"><span className="block h-full rounded-full bg-brand transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: tumbuh ? `${Math.min(100, capai)}%` : 0 }}></span></span>
               <p className="mt-2 text-[13px] text-stone-400">{D.unit >= D.target ? 'Target tercapai' : `Kurang ${formatRupiah(D.target - D.unit)} unit lagi`}</p>
               {D.targetDari !== D.bulan && <p className="mt-1 text-[13px] text-stone-300">Masih memakai target {labelBulan(D.targetDari)}. <Link to="/penjualan/laporan" onClick={() => simpanBulan(D.bulan)} className="font-semibold text-white underline underline-offset-4 decoration-stone-500 hover:decoration-white">Atur target</Link></p>}
@@ -86,6 +87,7 @@ function Utama({ D, lokasi, saring, sebutLeasing }) {
   );
 }
 
+const keRupiah = (n) => `Rp${rupiahPendek(n)}`, kePersen = (n) => `${Math.round(n)}%`, keRata = (n) => `${n.toLocaleString('id-ID', { maximumFractionDigits: 1 })} unit`;
 function Angka({ label, nilai, keterangan }) {
   return (
     <div className="min-w-0 px-5 sm:px-6 py-5">
@@ -111,7 +113,7 @@ function Leasing({ daftar, total, sebut, dipilih, onPilih }) {
             <li key={l.kunci} className="py-0.5">
               <button type="button" aria-pressed={aktif} onClick={() => onPilih(aktif ? undefined : l.kunci)} className={`w-full grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 px-2 py-2.5 rounded-xl text-left transition-colors ${aktif ? 'bg-brand/15 hover:bg-brand/20' : 'hover:bg-stone-100'}`}>
                 <span className="flex items-center gap-2.5 min-w-0 text-sm font-semibold text-stone-900"><span aria-hidden="true" className={`w-3 h-3 flex-shrink-0 rounded-[4px] ${warnaLeasing(l.kunci)}`}></span><span className="truncate">{sebut(l.kunci)}</span></span>
-                <span className="text-sm text-right tabular-nums"><b className="text-stone-900">{formatRupiah(l.unit)}</b> <span className="inline-block w-9 text-[13px] text-stone-500">{persen(l.unit, total)}%</span></span>
+                <span className="text-sm text-right tabular-nums"><b className="text-stone-900"><Hitung nilai={l.unit} /></b> <span className="inline-block w-9 text-[13px] text-stone-500"><Hitung nilai={persen(l.unit, total)} />%</span></span>
                 <span className="col-span-2 pl-5.5 mt-0.5 text-[13px] text-stone-500">OTR Rp{rupiahPendek(l.otr)}{l.angsuran > 0 && `, angsuran rata-rata Rp${rupiahPendek(l.angsuran)}`}{l.tenor > 0 && `, paling sering ${l.tenor} bulan`}</span>
               </button>
             </li>
@@ -198,10 +200,10 @@ export default function DasborPenjualan({ adminName }) {
         <Utama D={D} lokasi={LOKASI[saring.kategori]} saring={saring} sebutLeasing={sebutLeasing} />
 
         <dl className="ui-card grid grid-cols-2 xl:grid-cols-4 max-xl:[&>*:nth-child(n+3)]:border-t xl:divide-x divide-stone-200/80 border-stone-200/80 [&>*]:border-stone-200/80">
-          <Angka label="Nilai OTR" nilai={`Rp${rupiahPendek(D.otr)}`} keterangan={D.unit ? `Rata-rata Rp${rupiahPendek(D.otr / D.unit)} per unit` : '-'} />
-          <Angka label="Lewat kredit" nilai={`${persen(D.kredit, D.unit)}%`} keterangan={`${formatRupiah(D.kredit)} kredit, ${formatRupiah(D.cash)} cash`} />
-          <Angka label="Rata-rata per hari" nilai={`${D.rataHari.toLocaleString('id-ID', { maximumFractionDigits: 1 })} unit`} keterangan={`Selama ${D.hariLewat} hari${D.berjalan ? ' berjalan' : ''}`} />
-          <Angka label="Angsuran rata-rata" nilai={D.angsuran ? `Rp${rupiahPendek(D.angsuran)}` : '-'} keterangan={D.tenorSering ? `Paling sering ${D.tenorSering} bulan` : 'Tidak ada kredit'} />
+          <Angka label="Nilai OTR" nilai={<Hitung nilai={D.otr} tampil={keRupiah} />} keterangan={D.unit ? `Rata-rata Rp${rupiahPendek(D.otr / D.unit)} per unit` : '-'} />
+          <Angka label="Lewat kredit" nilai={<Hitung nilai={persen(D.kredit, D.unit)} tampil={kePersen} />} keterangan={`${formatRupiah(D.kredit)} kredit, ${formatRupiah(D.cash)} cash`} />
+          <Angka label="Rata-rata per hari" nilai={<Hitung nilai={D.rataHari} tampil={keRata} />} keterangan={`Selama ${D.hariLewat} hari${D.berjalan ? ' berjalan' : ''}`} />
+          <Angka label="Angsuran rata-rata" nilai={D.angsuran ? <Hitung nilai={D.angsuran} tampil={keRupiah} /> : '-'} keterangan={D.tenorSering ? `Paling sering ${D.tenorSering} bulan` : 'Tidak ada kredit'} />
         </dl>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">

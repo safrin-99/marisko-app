@@ -13,11 +13,13 @@ import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import KolomCari from '../components/KolomCari';
 import { cocokCari } from '../lib/cari';
+import { sudahKeluar } from '../lib/karyawan';
+import { XLSX, unduhBerkas } from '../lib/unduh';
 
 // SAKTI: Insentif tidak disimpan. Dihitung dari Data SPA, dan angka yang sama dipakai Gaji Bulanan (muatInsentif).
 async function muatHalaman(bulan) {
   const [insentif, karyawan, kunci] = await Promise.all([muatInsentif(bulan), muatKaryawan(), muatKunci(`${bulan}-01`)]);
-  return { ...insentif, karyawan, terkunci: Boolean(kunci) };
+  return { ...insentif, karyawan, keluar: new Set(karyawan.filter((k) => sudahKeluar(k, `${bulan}-01`)).map((k) => k.id)), terkunci: Boolean(kunci) };
 }
 
 export default function InsentifPage() {
@@ -42,11 +44,7 @@ export default function InsentifPage() {
       const hariIni = new Date().toLocaleDateString('en-CA'), [t, b] = bulan.split('-').map(Number);
       const hari = hariIni.startsWith(bulan) ? Number(hariIni.slice(8)) : new Date(t, b, 0).getDate();
       const buku = buatBuku(ExcelJS, { rekap: susunRekap({ insentif: data, karyawan: data.karyawan, lokasiLain }), tarif: data.tarif, aturan: data.aturan, periode: teksPeriode(labelBulan(bulan), hari) });
-      const alamat = URL.createObjectURL(new Blob([await buku.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      const link = document.createElement('a');
-      link.href = alamat; link.download = `Rekap Insentif Penjualan ${labelBulan(bulan)}.xlsx`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(alamat), 10000);
+      unduhBerkas(new Blob([await buku.xlsx.writeBuffer()], { type: XLSX }), `Rekap Insentif Penjualan ${labelBulan(bulan)}.xlsx`);
     } catch { setPesan({ jenis: 'gagal', teks: 'File Excel belum bisa dibuat. Periksa koneksi internet lalu coba lagi.' }); }
     setMengekspor(false);
   };

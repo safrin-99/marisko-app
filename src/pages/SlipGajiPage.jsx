@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Receipt, Printer, Download } from 'lucide-react';
 import { formatRupiah } from '../lib/angka';
 import { bulanTersimpan, labelBulan, muatKunci, useMuat } from '../lib/payroll';
-import { buatSlipPdf } from '../lib/slipPdf';
+import { buatSlipPdf, muatLogo } from '../lib/slipPdf';
+import { unduhBerkas } from '../lib/unduh';
 import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan, panaskanPenampilPdf } from '../lib/cetakLangsung';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
@@ -11,14 +12,6 @@ import KolomCari from '../components/KolomCari';
 
 // SAKTI: Slip hanya dari gaji yang sudah dikunci, supaya angka di kertas sama dengan yang tersimpan.
 const muatSlip = async (bulan) => (await muatKunci(`${bulan}-01`))?.rincian || null;
-
-function unduh(blob, nama) {
-  const tautan = document.createElement('a');
-  tautan.href = URL.createObjectURL(blob);
-  tautan.download = nama;
-  tautan.click();
-  setTimeout(() => URL.revokeObjectURL(tautan.href), 60000);
-}
 
 export default function SlipGajiPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
@@ -36,8 +29,9 @@ export default function SlipGajiPage() {
   const kerjakan = async (daftar, cara) => {
     setPesan(null);
     try {
-      const blob = buatSlipPdf(daftar, labelBulan(bulan));
-      if (cara === 'unduh') { unduh(blob, namaBerkas(daftar)); return; }
+      // Unduh: satu slip per halaman seperti contoh dealer. Cetak: dua slip per lembar F4, supaya hemat kertas.
+      const blob = buatSlipPdf(daftar, labelBulan(bulan), { logo: await muatLogo(), duaPerLembar: cara === 'cetak' });
+      if (cara === 'unduh') { unduhBerkas(blob, namaBerkas(daftar)); return; }
       setMencetak(true);
       if (await cetakPdfLangsung(siapkanCetak(blob)) === 'gagal') bukaPdfCadangan(blob, namaBerkas(daftar));
     } catch { setPesan({ jenis: 'gagal', teks: 'Slip gagal dibuat. Coba lagi.' }); }
@@ -55,7 +49,7 @@ export default function SlipGajiPage() {
           <div className="ui-card-header">
             <div>
               <h3 className="ui-card-title"><Receipt className="w-4 h-4 text-stone-500" /> Daftar Slip <span className="font-normal text-stone-500 tabular-nums">({slip.length})</span></h3>
-              <p className="mt-1 text-xs text-stone-500">Kertas F4, dua slip per lembar.</p>
+              <p className="mt-1 text-xs text-stone-500">Unduh: satu slip per halaman. Cetak: kertas F4, dua slip per lembar.</p>
             </div>
             <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
           </div>

@@ -26,7 +26,7 @@ karyawan yang ikut masuk ke repositori.
 | Siang | sidik jari pertama 12:30–15:29 | lewat 13:30 | 5.000 |
 | Sore | sidik jari terakhir mulai 15:30 | sebelum 17:00 | 10.000 |
 
-- Izin (I) = dasar / jumlah hari bulan itu; izin setengah hari (IS) = separuhnya.
+- Izin (I) = dasar / 30 (selalu 30, sesuai Excel dealer); izin setengah hari (IS) = separuhnya.
 - Alpa (A) = 10% dasar; alpa setengah hari (AS) = 5%.
 - S, C, CML, PD, IJK tidak dipotong. Cuti (C) mengurangi jatah 12 hari per tahun.
 - Dasar potongan = gaji pokok, bisa diganti per bulan (CS yang tidak target memakai insentif).

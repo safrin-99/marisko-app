@@ -8,6 +8,8 @@ const ATURAN = {
   siang: { batas: '13:30', potongan: 5000 },
   sore: { batas: '17:00', potongan: 10000 },
 };
+// SAKTI: Izin selalu dibagi 30, bukan jumlah hari di bulan itu. Sama dengan judul kolom di Excel dealer: "Gaji : 30 Hari = Pot. Perhari".
+export const PEMBAGI_IZIN = 30;
 const PERSEN_ALPA = 10; // setengah hari = separuhnya
 const AWAL_HARI = '04:00'; // jam sebelum ini (mis. 00:00) catatan keliru dari mesin, bukan absen pagi
 
@@ -127,7 +129,7 @@ const KOSONG = { pagi: '', siang: '', sore: '' };
 
 // aturan: hasil susunAturan
 // hari.belumSelesai = absen mesinnya belum sampai jam pulang tanggal itu: yang belum ada tidak ditanyakan dulu
-// hari.belumMasuk = sebelum tanggal mulai kerja orang itu. Bila ternyata ada sidik jari atau koreksi, harinya tetap dihitung
+// hari.belumMasuk = di luar masa kerja orang itu (sebelum mulai kerja atau sesudah keluar). Bila ternyata ada sidik jari atau koreksi, harinya tetap dihitung
 // hari: { libur, toleransi_pagi, toleransi_siang, toleransi_sore }; cuti: jenisCuti yang disetujui pada tanggal itu
 export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpaMesin = false, aturan = ATURAN }) {
   if (hari.libur) return { ...KOSONG, libur: true, periksa: false };
@@ -156,7 +158,7 @@ export function kodeHari({ jam = [], koreksi = {}, hari = {}, cuti = null, tanpa
 }
 
 // ---------- Rekap sebulan ----------
-export function hitungRekap(daftarHari, dasar, hariSebulan, aturan = ATURAN) {
+export function hitungRekap(daftarHari, dasar, aturan = ATURAN) {
   const n = { C: 0, S: 0, I: 0, IS: 0, A: 0, AS: 0, pagi: 0, siang: 0, sore: 0, periksa: 0 };
   for (const h of daftarHari) {
     if (h.libur) continue;
@@ -168,7 +170,7 @@ export function hitungRekap(daftarHari, dasar, hariSebulan, aturan = ATURAN) {
       if (h[kunci] === '?') n.periksa += 1;
     }
   }
-  const potIzin = Math.round((dasar / hariSebulan) * (n.I + n.IS / 2));
+  const potIzin = Math.round((dasar / PEMBAGI_IZIN) * (n.I + n.IS / 2));
   const potAlpa = Math.round((dasar * PERSEN_ALPA * (n.A + n.AS / 2)) / 100);
   const potTelat = SESI.reduce((t, { kunci }) => t + n[kunci] * (aturan[kunci]?.potongan || 0), 0);
   return { ...n, potIzin, potAlpa, potTelat, total: potIzin + potAlpa + potTelat };
@@ -206,7 +208,7 @@ export function akhirPerMesin(jam) {
 
 // SAKTI: Mesin Induk dan Pos ditarik di waktu yang berbeda. Batas "belum ada absennya" mengikuti mesin orangnya,
 // supaya file Pos yang lebih baru tidak membuat karyawan Induk terlihat tidak masuk.
-// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan, tanggal_masuk }]
+// data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan, tanggal_masuk, tanggal_keluar }]
 export function hitungBulan(data, bulan, orang) {
   const tanggal = daftarTanggal(bulan);
   const hadir = hitungHadir(data.jam);
@@ -225,10 +227,10 @@ export function hitungBulan(data, bulan, orang) {
     jumlahOrang: hadir.perBulan[bulan]?.size || 0,
   };
   const baris = orang.map((o) => {
-    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: { ...hari[t], belumSelesai: belumSelesai(o.id, t), belumMasuk: t < (o.tanggal_masuk || '') }, cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
+    const kode = tanggal.map((t) => { const k = kunciHari(o.id, t); return kodeHari({ jam: data.jam[k], koreksi: data.koreksi[k], hari: { ...hari[t], belumSelesai: belumSelesai(o.id, t), belumMasuk: t < (o.tanggal_masuk || '') || Boolean(o.tanggal_keluar && t > o.tanggal_keluar) }, cuti: data.cuti[k], tanpaMesin: o.tanpaMesin, aturan: o.aturan }); });
     const khusus = data.dasar[o.id];
     const dasar = khusus ? khusus.dasar : o.gaji;
-    return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, tanggal.length, o.aturan) };
+    return { o, kode, dasar, khusus, n: hitungRekap(kode, dasar, o.aturan) };
   });
   return { hari, baris, catatan };
 }

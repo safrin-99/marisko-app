@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { CalendarRange, ChevronLeft, ChevronRight, Edit, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
-import { ambilSemua, bulanTersimpan, muatAbsen, pesanGagal, useMuat } from '../lib/payroll';
-import { hitungCutiSetahun } from '../lib/absensi';
-import { JATAH_CUTI, sisaCuti } from '../lib/gaji';
+import { bulanTersimpan, muatCutiSetahun, pesanGagal, useMuat } from '../lib/payroll';
+import { sudahKeluar } from '../lib/karyawan';
 import Modal from '../components/Modal';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import KolomCari from '../components/KolomCari';
@@ -15,22 +14,9 @@ import { cocokCari } from '../lib/cari';
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 async function muatHalaman(tahun) {
-  const [absen, atur] = await Promise.all([
-    muatAbsen(`${tahun}-01-01`, `${tahun}-12-31`),
-    ambilSemua(() => supabase.from('payroll_cuti').select('karyawan_id, jatah, dipakai_lain, keterangan').eq('tahun', tahun).order('karyawan_id')),
-  ]);
-  const khusus = Object.fromEntries(atur.map((a) => [a.karyawan_id, a]));
-  const orang = absen.orang.filter((o) => o.aktif);
-  const cuti = hitungCutiSetahun(absen, tahun, orang);
-  return {
-    cutiTanpaOrang: absen.cutiTanpaOrang,
-    baris: orang.map((o) => {
-      // Di rekap Excel hanya karyawan tetap yang punya jatah; kontrak mulai dari 0 dan bisa diubah per orang
-      const { jatah, dipakai_lain, keterangan } = khusus[o.id] || { jatah: o.status_kerja === 'TETAP' ? JATAH_CUTI : 0, dipakai_lain: 0, keterangan: '' };
-      const dipakai = cuti[o.id].reduce((t, n) => t + n, 0) + dipakai_lain;
-      return { ...o, perBulan: cuti[o.id], jatah, dipakai_lain, keterangan, dipakai, ...sisaCuti({ jatah, dipakai, gaji: o.gaji }) };
-    }),
-  };
+  const { cutiTanpaOrang, baris } = await muatCutiSetahun(tahun);
+  // Yang sudah keluar di tahun ini tidak ikut: sisa cutinya tidak dibayarkan di akhir tahun
+  return { cutiTanpaOrang, baris: baris.filter((o) => o.aktif && !sudahKeluar(o, `${tahun}-12-31`)) };
 }
 
 export default function RekapCutiPage() {

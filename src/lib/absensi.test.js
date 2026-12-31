@@ -44,8 +44,8 @@ test('jam kosong tidak ditebak dan belum dipotong', () => {
   const h = kodeHari({ jam: ['08:00', '17:00'] });
   assert.equal(h.siang, '?');
   assert.ok(h.periksa);
-  assert.equal(hitungRekap([h, kodeHari({})], 3000000, 31).total, 0);
-  assert.equal(hitungRekap([h, kodeHari({})], 3000000, 31).periksa, 2);
+  assert.equal(hitungRekap([h, kodeHari({})], 3000000).total, 0);
+  assert.equal(hitungRekap([h, kodeHari({})], 3000000).periksa, 2);
 });
 
 test('koreksi, toleransi, cuti, dan libur', () => {
@@ -63,13 +63,13 @@ test('koreksi, toleransi, cuti, dan libur', () => {
 test('keterangan PD, CM, CML, ID, dan IJK tidak dipotong', () => {
   for (const kode_hari of ['PD', 'CM', 'CML', 'ID', 'C', 'S']) {
     const h = kodeHari({ koreksi: { kode_hari } });
-    assert.deepEqual([h.pagi, h.periksa, hitungRekap([h], 3100000, 31).total], [kode_hari, false, 0]);
+    assert.deepEqual([h.pagi, h.periksa, hitungRekap([h], 3100000).total], [kode_hari, false, 0]);
   }
   for (const kode of ['PD', 'IJK']) {
     const kosong = kodeHari({ jam: ['08:00'], koreksi: { siang: kode, sore: kode } }); // pagi absen, lalu bertugas di luar
-    assert.deepEqual([kosong.pagi, kosong.siang, kosong.sore, kosong.periksa, hitungRekap([kosong], 3100000, 31).total], ['.', kode, kode, false, 0]);
+    assert.deepEqual([kosong.pagi, kosong.siang, kosong.sore, kosong.periksa, hitungRekap([kosong], 3100000).total], ['.', kode, kode, false, 0]);
     const telat = kodeHari({ jam: ['10:00', '13:00', '17:00'], koreksi: { pagi: kode } }); // jam telatnya sudah dijelaskan
-    assert.equal(hitungRekap([telat], 3100000, 31).total, 0);
+    assert.equal(hitungRekap([telat], 3100000).total, 0);
   }
   assert.equal(kodeHari({ cuti: 'MENIKAH' }).pagi, 'CM');
   assert.equal(kodeHari({ cuti: 'DUKA' }).pagi, 'ID');
@@ -78,12 +78,12 @@ test('keterangan PD, CM, CML, ID, dan IJK tidak dipotong', () => {
 
 test('potongan sama dengan rumus Excel', () => {
   const L = { pagi: 'L', siang: 'L', sore: 'L' };
-  const r = hitungRekap([L, L, { pagi: 'A', penuh: true }, { pagi: 'AS', siang: '.', sore: '.' }, { pagi: 'I', penuh: true }, { pagi: 'IS', siang: '.', sore: '.' }, { pagi: 'C', penuh: true }], 3100000, 31);
+  const r = hitungRekap([L, L, { pagi: 'A', penuh: true }, { pagi: 'AS', siang: '.', sore: '.' }, { pagi: 'I', penuh: true }, { pagi: 'IS', siang: '.', sore: '.' }, { pagi: 'C', penuh: true }], 3100000);
   assert.equal(r.potTelat, 50000);
   assert.equal(r.potAlpa, 310000 + 155000);
-  assert.equal(r.potIzin, 100000 + 50000);
+  assert.equal(r.potIzin, 155000); // 3.100.000 / 30 x 1,5, bukan / 31
   assert.equal(r.C, 1);
-  assert.equal(r.total, 50000 + 465000 + 150000);
+  assert.equal(r.total, 50000 + 465000 + 155000);
 });
 
 const KELOMPOK = { pagi_batas: '08:30:00', pagi_potongan: 7000, siang_batas: null, siang_potongan: 5000, sore_batas: '16:30:00', sore_potongan: 3000, hanya_kontrak: false };
@@ -93,16 +93,16 @@ test('jam kerja per kelompok: sesi tanpa batas tidak ditanyakan dan tidak dipoto
   const h = kodeHari({ jam: ['08:31', '16:29'], aturan });
   assert.deepEqual([h.pagi, h.siang, h.sore, h.periksa], ['L', '', 'L', false]);
   assert.equal(kodeHari({ jam: ['08:30', '14:50', '16:30'], aturan }).siang, '');
-  assert.equal(hitungRekap([h], 0, 31, aturan).potTelat, 10000);
+  assert.equal(hitungRekap([h], 0, aturan).potTelat, 10000);
   assert.equal(kodeHari({ jam: [], aturan }).kosong, true); // tidak masuk seharian tetap ditanyakan
   assert.equal(kodeHari({ tanpaMesin: true, aturan }).siang, '');
 });
 
 test('potongan khusus kontrak: karyawan tetap dicatat telat tanpa dipotong', () => {
   const k = { ...KELOMPOK, hanya_kontrak: true }, h = [{ pagi: 'L', siang: '', sore: '.' }];
-  const tetap = hitungRekap(h, 0, 31, susunAturan(k, 'TETAP'));
+  const tetap = hitungRekap(h, 0, susunAturan(k, 'TETAP'));
   assert.deepEqual([tetap.pagi, tetap.potTelat], [1, 0]);
-  assert.equal(hitungRekap(h, 0, 31, susunAturan(k, 'KONTRAK')).potTelat, 7000);
+  assert.equal(hitungRekap(h, 0, susunAturan(k, 'KONTRAK')).potTelat, 7000);
 });
 
 test('jam 00:00 dari mesin bukan absen pagi', () => {

@@ -58,13 +58,16 @@ const SlipGajiPage = muatHalaman(() => import('./pages/SlipGajiPage'));
 const MarketingPage = muatHalaman(() => import('./pages/MarketingPage'));
 const QlolaPage = muatHalaman(() => import('./pages/QlolaPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
+const PenjualanSayaPage = muatHalaman(() => import('./pages/PenjualanSayaPage'));
+const SlipSayaPage = muatHalaman(() => import('./pages/SlipSayaPage'));
+const GantiSandiPage = muatHalaman(() => import('./pages/GantiSandiPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
 // Komponen Sakti untuk Memblokir Akses (Protected Route)
 // Berbasis sesi Supabase Auth: mengisi localStorage secara manual tidak membuka halaman.
 const ProtectedRoute = ({ children }) => {
   const location = useLocation();
-  const [status, setStatus] = useState('checking'); // checking | ok | denied
+  const [status, setStatus] = useState('checking'); // checking | ok | denied | sandi
   const idAkun = useRef(null); // akun yang menu & halamannya sedang ditampilkan di tab ini
 
   useEffect(() => {
@@ -83,7 +86,8 @@ const ProtectedRoute = ({ children }) => {
       if (!active) return;
       if (profile) {
         idAkun.current = session.user.id;
-        setStatus('ok');
+        // Akun yang dibuatkan ADMIN wajib mengganti kata sandi awalnya dulu (SQL 32)
+        setStatus(session.user.user_metadata?.ganti_sandi ? 'sandi' : 'ok');
         return;
       }
 
@@ -118,6 +122,8 @@ const ProtectedRoute = ({ children }) => {
 
   if (status === 'checking') return null;
 
+  if (status === 'sandi') return <Suspense fallback={null}><div className="min-h-dvh bg-latar p-4 flex items-center justify-center"><GantiSandiPage pertama onSelesai={() => setStatus('ok')} /></div></Suspense>;
+
   if (status === 'denied') {
     // Melempar kembali ke login jika belum login
     return <Navigate to="/login" state={{ from: location }} replace />;
@@ -131,10 +137,10 @@ const ProtectedRoute = ({ children }) => {
 const peranSaatIni = () => localStorage.getItem('adminRole')?.toUpperCase() || '';
 const PERAN_STAF_CETAK = ['MARKETING', 'CS'];
 
-// Beranda per peran: Marketing/CS belum punya dashboard sendiri, jadi langsung ke Print Station
+// Beranda per peran: Marketing/CS langsung ke penjualannya sendiri
 const BerandaRoute = ({ children }) => {
   if (PERAN_STAF_CETAK.includes(peranSaatIni())) {
-    return <Navigate to="/print/kirim" replace />;
+    return <Navigate to="/saya/penjualan" state={{ beranda: true }} replace />;
   }
   return children;
 };
@@ -156,6 +162,9 @@ const PrintStationRoute = ({ children }) => {
 
   return children;
 };
+
+// Penjualan dan slip gaji milik sendiri: MARKETING dan CS. Isinya disaring database menurut akun yang login (SQL 32)
+const SayaRoute = ({ children }) => (PERAN_STAF_CETAK.includes(peranSaatIni()) ? children : <Navigate to="/dashboard" replace />);
 
 // SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN; POS dan peran lain ditolak walau dibuka lewat URL.
 const TanpaPosRoute = ({ children }) => {
@@ -280,6 +289,11 @@ export default function App() {
                 <Route path="/payroll/gaji" element={<AdminRoute><GajiBulananPage /></AdminRoute>} />
                 <Route path="/payroll/slip" element={<AdminRoute><SlipGajiPage /></AdminRoute>} />
                 <Route path="/payroll/qlola" element={<AdminRoute><QlolaPage /></AdminRoute>} />
+
+                {/* ROUTING MILIK SENDIRI (Marketing & CS) */}
+                <Route path="/saya/penjualan" element={<SayaRoute><PenjualanSayaPage /></SayaRoute>} />
+                <Route path="/saya/slip" element={<SayaRoute><SlipSayaPage /></SayaRoute>} />
+                <Route path="/saya/sandi" element={<SayaRoute><GantiSandiPage /></SayaRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

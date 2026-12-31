@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, ChevronDown, Search, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags, Landmark, AlarmClock, MapPin } from 'lucide-react';
+import { LayoutDashboard, KeyRound, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, ChevronDown, Search, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags, Landmark, AlarmClock, MapPin } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 import { useNotifikasi } from '../lib/notifikasi';
@@ -61,10 +61,18 @@ export default function Layout({ children }) {
     }, LAMA_KELUAR);
   };
 
-  // SAKTI: Marketing & CS hanya melihat Print Station (belum punya dashboard sendiri); ADMIN & POS melihatnya di samping menu lain
+  // SAKTI: Marketing & CS melihat penjualan dan slip gajinya sendiri, dan Print Station; ADMIN & POS melihat Print Station di samping menu lain
   const adalahStafCetak = ['MARKETING', 'CS'].includes(userRole);
 
   let menuSections = adalahStafCetak ? [
+    {
+      title: "Milik Saya",
+      items: [
+        { path: '/saya/penjualan', icon: ChartColumn, label: 'Penjualan Saya' },
+        { path: '/saya/slip', icon: FileCheck, label: 'Slip Gaji Saya' },
+        { path: '/saya/sandi', icon: KeyRound, label: 'Ganti Kata Sandi' }
+      ]
+    },
     {
       title: "Print Station",
       items: [
@@ -199,7 +207,7 @@ export default function Layout({ children }) {
         </div>, document.body
       )}
 
-      {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
+      {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : adalahStafCetak ? 'Belum ada kabar tentang berkas, cuti, atau slip gaji Anda.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
       {!panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
 
       {/* Selalu terpasang supaya memudar bersamaan dengan menu yang bergeser, bukan hilang mendadak */}

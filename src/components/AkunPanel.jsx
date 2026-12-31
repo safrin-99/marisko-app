@@ -14,8 +14,8 @@ const DAFTAR_PERAN = [
   { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Modul Penjualan, Cuti & Izin, dan Pengaturan. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
   { value: 'KEUANGAN', label: 'KEUANGAN', ket: 'Hanya Dashboard, BASTK, Buku Servis (cetak stiker), Modul Keuangan, dan Print Station: kirim berkas dan cetak antrean Induk.' },
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
-  { value: 'MARKETING', label: 'MARKETING', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
-  { value: 'CS', label: 'CS', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
+  { value: 'MARKETING', label: 'MARKETING', ket: 'Print Station, serta penjualan dan slip gaji miliknya sendiri.' },
+  { value: 'CS', label: 'CS', ket: 'Print Station, serta penjualan dan slip gaji miliknya sendiri.' },
 ];
 const labelPeran = (role) => DAFTAR_PERAN.find((p) => p.value === role)?.label || 'Belum ada role';
 

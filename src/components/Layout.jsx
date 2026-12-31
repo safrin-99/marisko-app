@@ -70,14 +70,14 @@ export default function Layout({ children }) {
       items: [
         ...(userRole !== 'KARYAWAN' ? [{ path: '/bastk', icon: FileText, label: 'Dokumen BASTK' }] : []),
         ...(userRole !== 'KARYAWAN' ? [{ path: '/buku-servis', icon: BookOpen, label: 'Buku Servis' }] : []),
-        // SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN (POS tidak)
-        ...(userRole !== 'POS BUOL' ? [{ path: '/cuti', icon: CalendarDays, label: 'Cuti & Izin' }] : []),
+        // SAKTI: Cuti & Izin hanya untuk ADMIN dan KARYAWAN (POS dan KEUANGAN tidak)
+        ...(!['POS BUOL', 'KEUANGAN'].includes(userRole) ? [{ path: '/cuti', icon: CalendarDays, label: 'Cuti & Izin' }] : []),
         ...(userRole === 'ADMIN' ? [{ path: '/karyawan', icon: Users, label: 'Data Karyawan' }] : [])
       ]
     }
   ];
 
-  if (['ADMIN', 'POS BUOL'].includes(userRole)) {
+  if (['ADMIN', 'POS BUOL', 'KEUANGAN'].includes(userRole)) {
     menuSections.push(
       {
         title: "Modul Keuangan",

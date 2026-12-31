@@ -137,18 +137,18 @@ const BerandaRoute = ({ children }) => {
   return children;
 };
 
-// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN & POS
+// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN, POS, dan KEUANGAN
 const NonKaryawanRoute = ({ children }) => {
-  if (!['ADMIN', 'POS BUOL'].includes(peranSaatIni())) {
+  if (!['ADMIN', 'POS BUOL', 'KEUANGAN'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 
   return children;
 };
 
-// Print Station: ADMIN, POS (Buol/Lakea), MARKETING, CS
+// Print Station: ADMIN, POS (Buol/Lakea), KEUANGAN, MARKETING, CS
 const PrintStationRoute = ({ children }) => {
-  if (!['ADMIN', 'POS BUOL', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
+  if (!['ADMIN', 'POS BUOL', 'KEUANGAN', ...PERAN_STAF_CETAK].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
 

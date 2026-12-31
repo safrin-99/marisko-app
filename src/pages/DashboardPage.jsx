@@ -382,8 +382,8 @@ export default function DashboardPage() {
               </Link>
             )}
 
-            {/* Cuti & Izin untuk ADMIN dan KARYAWAN (akun POS tidak punya menu Cuti) */}
-            {userRole !== 'POS BUOL' && (
+            {/* Cuti & Izin untuk ADMIN dan KARYAWAN (akun POS dan KEUANGAN tidak punya menu Cuti) */}
+            {!['POS BUOL', 'KEUANGAN'].includes(userRole) && (
               <Link to="/cuti" className="w-full flex items-center justify-between h-11 px-3 rounded-lg text-stone-700 hover:bg-stone-100 hover:text-stone-900 transition-colors group/btn">
                 <div className="flex items-center gap-2.5">
                   <CalendarDays className="w-4 h-4 text-stone-500" />

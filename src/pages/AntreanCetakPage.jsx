@@ -81,7 +81,7 @@ function KunciCetak({ baris }) {
 export default function AntreanCetakPage() {
   const peran = (localStorage.getItem('adminRole') || '').toUpperCase();
   const isAdmin = peran === 'ADMIN';
-  const bolehCetak = isAdmin || peran === 'POS BUOL';
+  const bolehCetak = isAdmin || ['POS BUOL', 'KEUANGAN'].includes(peran);
   const [pos, setPos] = useState('INDUK'); // hanya ADMIN yang memilih pos; akun lain dibatasi database
   const [jumlahAktif, setJumlahAktif] = useState({}); // pos -> jumlah antrean yang belum dicetak
   const [tab, setTab] = useState('AKTIF');

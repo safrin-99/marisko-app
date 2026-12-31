@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Receipt, Printer, Download } from 'lucide-react';
 import { formatRupiah } from '../lib/angka';
 import { bulanTersimpan, labelBulan, muatKunci, useMuat } from '../lib/payroll';
-import { buatSlipPdf, muatLogo } from '../lib/slipPdf';
+import { buatSlipPdf, muatHuruf, muatLogo } from '../lib/slipPdf';
 import { unduhBerkas } from '../lib/unduh';
 import { siapkanCetak, cetakPdfLangsung, bukaPdfCadangan, panaskanPenampilPdf } from '../lib/cetakLangsung';
 import PilihBulan from '../components/PilihBulan';
@@ -30,7 +30,8 @@ export default function SlipGajiPage() {
     setPesan(null);
     try {
       // Unduh: satu slip per halaman seperti contoh dealer. Cetak: dua slip per lembar F4, supaya hemat kertas.
-      const blob = buatSlipPdf(daftar, labelBulan(bulan), { logo: await muatLogo(), duaPerLembar: cara === 'cetak' });
+      const [logo, huruf] = await Promise.all([muatLogo(), muatHuruf()]);
+      const blob = buatSlipPdf(daftar, labelBulan(bulan), { logo, huruf, duaPerLembar: cara === 'cetak' });
       if (cara === 'unduh') { unduhBerkas(blob, namaBerkas(daftar)); return; }
       setMencetak(true);
       if (await cetakPdfLangsung(siapkanCetak(blob)) === 'gagal') bukaPdfCadangan(blob, namaBerkas(daftar));

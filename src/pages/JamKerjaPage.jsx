@@ -7,6 +7,7 @@ import { muatJamKerja, muatKaryawan, pesanGagal, rapiJabatan, useMuat } from '..
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import Modal from '../components/Modal';
 import PilihanDropdown from '../components/PilihanDropdown';
+import InputJam from '../components/InputJam';
 import KolomCari from '../components/KolomCari';
 import { cocokCari } from '../lib/cari';
 
@@ -76,7 +77,7 @@ export default function JamKerjaPage() {
               <label className="flex items-center gap-2.5 text-sm font-medium text-stone-900"><input type="checkbox" checked={form.pakai[kunci]} onChange={(e) => setForm({ ...form, pakai: { ...form.pakai, [kunci]: e.target.checked } })} className="w-4 h-4 accent-stone-900" /> Absen {label.toLowerCase()}</label>
               {form.pakai[kunci] && (
                 <div className="grid grid-cols-2 gap-3">
-                  <div><label htmlFor={`jam-${kunci}`} className="ui-label">{kunci === 'sore' ? 'Pulang Paling Cepat' : 'Batas Jam'}</label><input id={`jam-${kunci}`} type="time" required value={form[`${kunci}_batas`]} onChange={(e) => setForm({ ...form, [`${kunci}_batas`]: e.target.value })} className="ui-input" /></div>
+                  <div><label htmlFor={`jam-${kunci}`} className="ui-label">{kunci === 'sore' ? 'Pulang Paling Cepat' : 'Batas Jam'}</label><InputJam id={`jam-${kunci}`} value={form[`${kunci}_batas`]} onChange={(jam) => setForm((f) => f && ({ ...f, [`${kunci}_batas`]: jam }))} placeholder={`Contoh: ${AWAL[`${kunci}_batas`]}`} /></div>
                   <div><label htmlFor={`potongan-${kunci}`} className="ui-label">Potongan (Rp)</label><input id={`potongan-${kunci}`} type="text" inputMode="numeric" autoComplete="off" value={formatRupiah(form[`${kunci}_potongan`])} onChange={(e) => setForm({ ...form, [`${kunci}_potongan`]: Math.min(parseNumber(e.target.value), 1e6) })} className="ui-input-number" /></div>
                 </div>
               )}

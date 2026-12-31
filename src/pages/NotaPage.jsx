@@ -11,6 +11,7 @@ import KolomCari from '../components/KolomCari';
 import TanggalSaring from '../components/TanggalSaring';
 
 export default function NotaPage() {
+  const isAdmin = (localStorage.getItem('adminRole') || '').toUpperCase() === 'ADMIN'; // hapus hanya untuk ADMIN (SQL 34)
   const [kategoriNota, setKategoriNota] = useState('PEMASUKAN');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoBase64, setLogoBase64] = useState('');
@@ -615,7 +616,7 @@ export default function NotaPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button onClick={() => generatePDF(row)} className="ui-action"><FileText className="w-3.5 h-3.5" /> PDF</button>
                             <button onClick={() => handleEdit(row)} className="ui-action"><Edit className="w-3.5 h-3.5" /> Edit</button>
-                            <button onClick={() => handleDeleteRequest(row.id)} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>
+                            {isAdmin && (<button onClick={() => handleDeleteRequest(row.id)} className="ui-action-danger"><Trash2 className="w-3.5 h-3.5" /> Del</button>)}
                           </div>
                         </td>
                       </tr>

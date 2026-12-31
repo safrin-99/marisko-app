@@ -11,6 +11,7 @@ import KolomCari from '../components/KolomCari';
 import TanggalSaring from '../components/TanggalSaring';
 
 export default function KwitansiIndentPage() {
+  const isAdmin = (localStorage.getItem('adminRole') || '').toUpperCase() === 'ADMIN'; // hapus hanya untuk ADMIN (SQL 34)
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [logoBase64, setLogoBase64] = useState('');
 
@@ -539,9 +540,9 @@ export default function KwitansiIndentPage() {
                             <button onClick={() => handleEdit(row)} className="ui-action">
                               <Edit className="w-3.5 h-3.5" /> Edit
                             </button>
-                            <button onClick={() => handleDeleteRequest(row.noInvoice)} className="ui-action-danger">
+                            {isAdmin && (<button onClick={() => handleDeleteRequest(row.noInvoice)} className="ui-action-danger">
                               <Trash2 className="w-3.5 h-3.5" /> Del
-                            </button>
+                            </button>)}
                           </div>
                         </td>
                       </tr>

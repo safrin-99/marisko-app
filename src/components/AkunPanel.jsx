@@ -8,7 +8,7 @@ import { LAMA_KELUAR } from '../lib/animasiKeluar';
 import KolomCari from './KolomCari';
 import { cocokCari } from '../lib/cari';
 
-// Nilai role di database: ADMIN / POS BUOL / KEUANGAN / KARYAWAN / MARKETING / CS; role POS dipakai juga untuk cabang Lakea
+// Nilai role di database: ADMIN / POS BUOL / KEUANGAN / KARYAWAN / MARKETING / CS / KEPALA POS; role POS dipakai juga untuk cabang Lakea
 const DAFTAR_PERAN = [
   { value: 'ADMIN', label: 'ADMIN (Induk)', ket: 'Semua menu, termasuk Pengaturan.' },
   { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Modul Penjualan, Cuti & Izin, dan Pengaturan. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
@@ -16,6 +16,7 @@ const DAFTAR_PERAN = [
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
   { value: 'MARKETING', label: 'MARKETING', ket: 'Print Station, serta penjualan dan slip gaji miliknya sendiri.' },
   { value: 'CS', label: 'CS', ket: 'Print Station, serta penjualan dan slip gaji miliknya sendiri.' },
+  { value: 'KEPALA POS', label: 'KEPALA POS', ket: 'Hanya penjualan pos yang dipimpinnya dan slip gajinya sendiri. Posnya mengikuti jabatan di Data Karyawan, mis. KEPALA POS BUOL.' },
 ];
 const labelPeran = (role) => DAFTAR_PERAN.find((p) => p.value === role)?.label || 'Belum ada role';
 

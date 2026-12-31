@@ -59,6 +59,7 @@ const MarketingPage = muatHalaman(() => import('./pages/MarketingPage'));
 const QlolaPage = muatHalaman(() => import('./pages/QlolaPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
 const PenjualanSayaPage = muatHalaman(() => import('./pages/PenjualanSayaPage'));
+const TimPage = muatHalaman(() => import('./pages/TimPage'));
 const SlipSayaPage = muatHalaman(() => import('./pages/SlipSayaPage'));
 const GantiSandiPage = muatHalaman(() => import('./pages/GantiSandiPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
@@ -139,6 +140,7 @@ const PERAN_STAF_CETAK = ['MARKETING', 'CS'];
 
 // Beranda per peran: Marketing/CS langsung ke penjualannya sendiri
 const BerandaRoute = ({ children }) => {
+  if (peranSaatIni() === 'KEPALA POS') return <Navigate to="/tim" replace />;
   if (PERAN_STAF_CETAK.includes(peranSaatIni())) {
     return <Navigate to="/saya/penjualan" state={{ beranda: true }} replace />;
   }
@@ -163,6 +165,10 @@ const PrintStationRoute = ({ children }) => {
   return children;
 };
 
+// Dasbor tim: KEPALA POS, dan Koordinator Marketing/CS (SQL 33)
+const TimRoute = ({ children }) => (localStorage.getItem('adminPantau') === 'YA' ? children : <Navigate to="/dashboard" replace />);
+// Slip gaji dan kata sandi: juga untuk KEPALA POS
+const AkunSayaRoute = ({ children }) => ([...PERAN_STAF_CETAK, 'KEPALA POS'].includes(peranSaatIni()) ? children : <Navigate to="/dashboard" replace />);
 // Penjualan dan slip gaji milik sendiri: MARKETING dan CS. Isinya disaring database menurut akun yang login (SQL 32)
 const SayaRoute = ({ children }) => (PERAN_STAF_CETAK.includes(peranSaatIni()) ? children : <Navigate to="/dashboard" replace />);
 
@@ -291,9 +297,10 @@ export default function App() {
                 <Route path="/payroll/qlola" element={<AdminRoute><QlolaPage /></AdminRoute>} />
 
                 {/* ROUTING MILIK SENDIRI (Marketing & CS) */}
+                <Route path="/tim" element={<TimRoute><TimPage /></TimRoute>} />
                 <Route path="/saya/penjualan" element={<SayaRoute><PenjualanSayaPage /></SayaRoute>} />
-                <Route path="/saya/slip" element={<SayaRoute><SlipSayaPage /></SayaRoute>} />
-                <Route path="/saya/sandi" element={<SayaRoute><GantiSandiPage /></SayaRoute>} />
+                <Route path="/saya/slip" element={<AkunSayaRoute><SlipSayaPage /></AkunSayaRoute>} />
+                <Route path="/saya/sandi" element={<AkunSayaRoute><GantiSandiPage /></AkunSayaRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

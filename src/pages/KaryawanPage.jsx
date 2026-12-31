@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import PilihanDropdown from '../components/PilihanDropdown';
 import Modal from '../components/Modal';
 import { KeadaanMuat } from '../components/KepalaPayroll';
+import BuatAkunSales from '../components/BuatAkunSales';
 import SaringKaryawan from '../components/SaringKaryawan';
 import { labelTanggal } from '../lib/payroll';
 import { SARING_KOSONG, STATUS_KERJA, bagiKaryawan, cocokSaring, hariIni, labelStatus, sedangMenyaring } from '../lib/karyawan';
@@ -217,6 +218,8 @@ export default function KaryawanPage() {
           <SaringKaryawan saring={saring} onChange={setSaring} orang={rows} />
           <button type="button" onClick={muatData} disabled={isLoading} className="ui-btn-sm w-full sm:w-auto"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>
         </div>
+
+        {!gagal && <BuatAkunSales orang={bagi.aktif} onSelesai={muatData} />}
 
         {(isLoading && !rows.length) || gagal ? <KeadaanMuat gagal={gagal} />
           : !kelompok.length && !tidakAktif.length && <div className="ui-card ui-empty">{menyaring ? 'Tidak ada karyawan yang cocok.' : 'Belum ada karyawan. Isi nama dan jabatan di atas untuk menambahkan yang pertama.'}</div>}

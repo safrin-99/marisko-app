@@ -38,3 +38,20 @@ export async function signOutLocal() {
   }
   clearLocalLogin();
 }
+
+// SAKTI: Akun Marketing dan CS masuk dengan nama pengguna, mis. "budi". Di database disimpan sebagai budi@marisko.internal (SQL 32).
+export const emailMasuk = (teks) => { const t = teks.trim(); return t.includes('@') ? t : `${t.toLowerCase().replace(/\s+/g, '')}@marisko.internal`; };
+
+// Mengganti kata sandi akun yang sedang login. Hasil: teks kesalahan, atau kosong bila berhasil
+export async function gantiSandi(lama, baru) {
+  const { error } = await supabase.rpc('ganti_sandi_saya', { p_lama: lama, p_baru: baru });
+  if (error) {
+    if (!navigator.onLine) return 'Tidak ada koneksi internet. Periksa koneksi lalu coba lagi.';
+    if (error.message?.includes('SANDI_LAMA_SALAH')) return 'Kata sandi lama salah.';
+    if (error.message?.includes('SANDI_SAMA')) return 'Kata sandi baru harus berbeda dari yang lama.';
+    if (error.message?.includes('Kata sandi')) return `${error.message}.`;
+    return 'Kata sandi belum berubah. Coba lagi.';
+  }
+  await supabase.auth.refreshSession(); // penanda wajib ganti sandi ikut diperbarui
+  return '';
+}

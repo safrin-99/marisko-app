@@ -11,3 +11,9 @@ export function periodeBulan(bulan, atur = {}) {
   const tutupBulan = (b) => atur[b] || tutupBawaan(b), lalu = geserHari(`${bulan}-01`, -1).slice(0, 7);
   return { bulan, tutup: tutupBulan(bulan), jualAwal: geserHari(tutupBulan(lalu), 1), diubah: Boolean(atur[bulan]) };
 }
+
+// Bulan yang sedang berjalan untuk insentif: setelah tutup buku, penjualan sudah masuk bulan berikutnya
+export function bulanBerjalan(hariIni, atur = {}) {
+  const bulan = hariIni.slice(0, 7);
+  return hariIni > periodeBulan(bulan, atur).tutup ? geserHari(`${bulan}-28`, 4).slice(0, 7) : bulan;
+}

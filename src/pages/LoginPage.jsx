@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, ShieldCheck, RefreshCw, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { loadProfile, signOutLocal } from '../lib/auth';
+import { emailMasuk, loadProfile, signOutLocal } from '../lib/auth';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -29,21 +29,21 @@ export default function LoginPage() {
     try {
       // SAKTI: Kata sandi dicek oleh Supabase Auth (tersimpan ter-hash), bukan dicocokkan di tabel
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: emailMasuk(email),
         password,
       });
 
       if (isAuthRetryableFetchError(error)) {
         setErrorMsg('Gagal terhubung ke server database.');
       } else if (error || !data?.user) {
-        setErrorMsg('Email atau Kata Sandi salah.');
+        setErrorMsg('Email, nama pengguna, atau kata sandi salah.');
       } else {
         const profile = await loadProfile(data.user.id);
 
         if (!profile) {
           // Akun Auth tanpa profil (mis. daftar sendiri) tidak boleh masuk
           await signOutLocal();
-          setErrorMsg('Email atau Kata Sandi salah.');
+          setErrorMsg('Email, nama pengguna, atau kata sandi salah.');
         } else {
           localStorage.setItem('isLoggedIn', 'true');
 
@@ -88,7 +88,7 @@ export default function LoginPage() {
                 <img src="/logo-192.png" alt="Logo Marisko Perkasa" width="88" height="88" className="w-22 h-22 rounded-full" />
               </div>
               <h2 className="text-2xl lg:text-[30px] font-extrabold text-stone-900 tracking-[-0.025em]">Masuk ke MARISKO.APP</h2>
-              <p className="text-stone-600 mt-1 text-[15px]">Gunakan email dan kata sandi akun Anda</p>
+              <p className="text-stone-600 mt-1 text-[15px]">Gunakan email atau nama pengguna, dan kata sandi Anda</p>
             </div>
 
             {errorMsg && (
@@ -110,11 +110,13 @@ export default function LoginPage() {
                     <Mail className="h-[18px] w-[18px] text-stone-400 group-focus-within:text-stone-900 transition-colors" />
                   </div>
                   <input
-                    type="email"
+                    type="text"
+                    autoCapitalize="none"
+                    autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Alamat Email"
-                    aria-label="Alamat Email"
+                    placeholder="Email atau Nama Pengguna"
+                    aria-label="Email atau Nama Pengguna"
                     required
                     className="ui-input h-12 pl-11 pr-4"
                   />

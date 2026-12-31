@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, Printer, CalendarDays, RefreshCw, AlertCircle, X } from 'lucide-react';
+import { Bell, Printer, CalendarDays, FileCheck, RefreshCw, AlertCircle, X } from 'lucide-react';
 
 // SAKTI: Tampilan notifikasi: tombol lonceng, panel daftar, dan pemberitahuan yang muncul saat ada yang baru.
 // Datanya dari lib/notifikasi.js. Tombol dipasang dua kali di Layout (menu samping & bilah atas HP), panelnya satu.
-const IKON = { berkas: Printer, cuti: CalendarDays };
+const IKON = { berkas: Printer, cuti: CalendarDays, slip: FileCheck };
 const LAMA_MUNCUL = 10 * 1000;
 const TOMBOL_TUTUP = 'inline-flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900';
 

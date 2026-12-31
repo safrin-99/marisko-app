@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 // SAKTI: Notifikasi di lonceng.
 //   ADMIN      : pekerjaan yang menunggu — berkas Induk yang antri dicetak & permohonan cuti yang belum diputuskan.
 //                Yang sudah ditangani otomatis hilang. Berkas POS tidak ikut karena POS mencetak antreannya sendiri.
-//   Akun lain  : kabar miliknya sendiri — berkasnya selesai/dibatalkan, cutinya disetujui/ditolak (30 hari terakhir).
+//   Akun lain  : kabar miliknya sendiri — berkasnya selesai/dibatalkan, cutinya disetujui/ditolak, slip gajinya siap (30 hari terakhir).
 //                Disaring di database oleh fungsi notifikasi_saya() (SQL 17), bukan di sini.
 const JEDA_PERIKSA = 45 * 1000;
 const MAKS_PER_JENIS = 10;
@@ -37,17 +37,18 @@ const ambilUntukAdmin = async () => {
   ].sort((a, b) => b.waktu - a.waktu);
 };
 
-const JUDUL_KABAR = { SELESAI: 'Berkas selesai dicetak', BATAL: 'Berkas dibatalkan', DISETUJUI: 'Cuti disetujui', DITOLAK: 'Cuti ditolak' };
+const JUDUL_KABAR = { SELESAI: 'Berkas selesai dicetak', BATAL: 'Berkas dibatalkan', DISETUJUI: 'Cuti disetujui', DITOLAK: 'Cuti ditolak', SIAP: 'Slip gaji sudah bisa dilihat' };
+const namaBulan = (t) => new Date(`${t}T00:00:00Z`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 const ambilUntukAkun = async (peran) => {
   const { data, error } = await supabase.rpc('notifikasi_saya');
   if (error) throw error;
   return data.map((r) => {
-    const adalahBerkas = r.jenis === 'berkas';
-    const ringkas = adalahBerkas ? `#${r.nomor} ${r.kategori || ''}`.trim() : `${r.nama}, ${rentang(r.tgl_mulai, r.tgl_selesai)}`;
+    const adalahBerkas = r.jenis === 'berkas', adalahSlip = r.jenis === 'slip';
+    const ringkas = adalahBerkas ? `#${r.nomor} ${r.kategori || ''}`.trim() : adalahSlip ? `Slip gaji ${namaBulan(r.tgl_mulai)}` : `${r.nama}, ${rentang(r.tgl_mulai, r.tgl_selesai)}`;
     const judul = JUDUL_KABAR[r.status];
     // Halaman Cuti hanya terbuka untuk KARYAWAN; akun lain cukup membaca kabarnya
-    const tujuan = adalahBerkas ? '/print/antrean' : peran === 'KARYAWAN' ? '/cuti' : null;
+    const tujuan = adalahBerkas ? '/print/antrean' : adalahSlip ? '/saya/slip' : peran === 'KARYAWAN' ? '/cuti' : null;
     return { id: `${r.id}-${r.status}`, jenis: r.jenis, utama: judul, ringkas, judul, isi: ringkas, waktu: Date.parse(r.waktu), tujuan };
   });
 };

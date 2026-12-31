@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hitungBulan, daftarTanggal } from './absensi.js';
-import { periodeBulan, tutupBawaan } from './periode.js';
+import { bulanBerjalan, periodeBulan, tutupBawaan } from './periode.js';
 
 const p = (bulan, atur) => { const { jualAwal, tutup } = periodeBulan(bulan, atur); return [jualAwal, tutup]; };
 
@@ -16,6 +16,10 @@ test('tanggal tutup yang diubah menggeser awal bulan berikutnya', () => {
   assert.deepEqual(p('2026-12', { '2026-12': '2026-12-31' }), ['2026-12-01', '2026-12-31']);
   assert.deepEqual(p('2027-01', { '2026-12': '2026-12-31' }), ['2027-01-01', '2027-01-31']);
   assert.deepEqual(p('2027-04', { '2027-03': '2027-03-28' }), ['2027-03-29', '2027-04-30']);
+});
+
+test('setelah tutup buku, bulan berjalan sudah bulan berikutnya', () => {
+  assert.deepEqual(['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-31', '2027-02-28'].map((t) => bulanBerjalan(t)), ['2026-12', '2027-01', '2027-01', '2027-01', '2027-02']);
 });
 
 test('setiap tanggal masuk tepat satu periode', () => {

@@ -1,8 +1,9 @@
 import React from 'react';
-import { BookOpen, Printer, AlertCircle, RefreshCw, X, Download } from 'lucide-react';
+import { BookOpen, Printer, AlertCircle, RefreshCw, Download } from 'lucide-react';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import KolomCari from '../components/KolomCari';
+import TanggalSaring from '../components/TanggalSaring';
 
 export default function BukuServisPage() {
   // SAKTI: Daftar BASTK diambil per halaman (50 baris) dari server; pencarian & filter tanggal di server, lihat lib/riwayat.js
@@ -288,35 +289,9 @@ export default function BukuServisPage() {
         <div className="border-b border-stone-200 px-5 py-3.5 flex flex-col sm:flex-row items-center gap-3 w-full">
           <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari nama atau No. BASTK..." className="w-full sm:w-1/3" />
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="ui-filter-label">Dari:</span>
-            <input
-              type="date"
-              value={riwayat.startDate}
-              onChange={(e) => riwayat.setStartDate(e.target.value)}
-              className="ui-filter-date"
-            />
-          </div>
+          <TanggalSaring label="Dari" value={riwayat.startDate} onChange={riwayat.setStartDate} />
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="ui-filter-label">Sampai:</span>
-            <input
-              type="date"
-              value={riwayat.endDate}
-              onChange={(e) => riwayat.setEndDate(e.target.value)}
-              className="ui-filter-date"
-            />
-          </div>
-
-          {riwayat.adaFilter && (
-            <button
-              onClick={riwayat.resetFilter}
-              className="ui-btn-icon ml-auto sm:ml-0"
-              title="Reset Filter"
-            >
-               <X className="w-4 h-4" />
-            </button>
-          )}
+          <TanggalSaring label="Sampai" value={riwayat.endDate} onChange={riwayat.setEndDate} />
         </div>
 
         <div className="overflow-auto max-h-[600px] ui-scroll-thin">

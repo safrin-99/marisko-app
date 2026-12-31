@@ -10,6 +10,7 @@ import { useRiwayatHalaman, ambilSemuaBaris, terapkanFilter } from '../lib/riway
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { jsPDF } from "jspdf";
 import KolomCari from '../components/KolomCari';
+import TanggalSaring from '../components/TanggalSaring';
 import { hariIni } from '../lib/karyawan';
 
 export default function CutiPage() {
@@ -609,9 +610,8 @@ export default function CutiPage() {
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
                 <KolomCari value={rekapSearchTerm} onChange={setRekapSearchTerm} placeholder="Cari Nama Pegawai..." className="w-full sm:w-1/3" />
-                <div className="flex items-center gap-2 w-full sm:w-auto"><span className="ui-filter-label">Dari:</span><input type="date" value={rekapStartDate} onChange={(e) => setRekapStartDate(e.target.value)} className="ui-filter-date" /></div>
-                <div className="flex items-center gap-2 w-full sm:w-auto"><span className="ui-filter-label">Sampai:</span><input type="date" value={rekapEndDate} onChange={(e) => setRekapEndDate(e.target.value)} className="ui-filter-date" /></div>
-                {(rekapSearchTerm || rekapStartDate || rekapEndDate) && (<button onClick={() => { setRekapSearchTerm(''); setRekapStartDate(''); setRekapEndDate(''); }} className="ui-btn-icon" title="Reset Filter"><X className="w-4 h-4" /></button>)}
+                <TanggalSaring label="Dari" value={rekapStartDate} onChange={setRekapStartDate} />
+                <TanggalSaring label="Sampai" value={rekapEndDate} onChange={setRekapEndDate} />
               </div>
             </div>
             <div className="ui-table-wrap ui-scroll-thin">

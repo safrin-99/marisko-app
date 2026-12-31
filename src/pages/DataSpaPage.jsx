@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen, Table2, RefreshCw, X, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FolderOpen, Table2, RefreshCw, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLeasing } from '../lib/leasing';
 import { formatRupiah } from '../lib/angka';
@@ -113,7 +113,6 @@ export default function DataSpaPage() {
     ...[...new Set([...daftarLeasing.opsi().map((o) => o.value), ...pilihan.leasing])].map((v) => ({ value: v, label: daftarLeasing.sebut(v) })),
   ];
   const opsiSales = [{ value: '', label: 'Semua Sales' }, ...pilihan.sales.map((v) => ({ value: v, label: v }))];
-  const adaFilter = leasing || sales || ketikCari;
   const dari = total === 0 ? 0 : halaman * PER_HALAMAN + 1;
   const sampai = Math.min(total, (halaman + 1) * PER_HALAMAN);
   const adaSebelumnya = halaman > 0;
@@ -168,14 +167,9 @@ export default function DataSpaPage() {
           <div className="ui-card-header">
             <h3 className="ui-card-title shrink-0"><Table2 className="w-4 h-4 text-stone-500" /> Daftar SPA Tersimpan</h3>
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 w-full sm:w-auto min-w-0">
-              <PilihanDropdown ukuran="filter" value={leasing} onChange={(v) => { setLeasing(v); setHalaman(0); }} options={opsiLeasing} placeholder="Semua Leasing" className="w-full sm:w-48" />
-              <PilihanDropdown ukuran="filter" value={sales} onChange={(v) => { setSales(v); setHalaman(0); }} options={opsiSales} placeholder="Semua Sales" className="w-full sm:w-40" />
+              <PilihanDropdown ukuran="filter" value={leasing} onChange={(v) => { setLeasing(v); setHalaman(0); }} bisaDihapus options={opsiLeasing} placeholder="Semua Leasing" className="w-full sm:w-48" />
+              <PilihanDropdown ukuran="filter" value={sales} onChange={(v) => { setSales(v); setHalaman(0); }} bisaDihapus options={opsiSales} placeholder="Semua Sales" className="w-full sm:w-40" />
               <KolomCari value={ketikCari} onChange={setKetikCari} placeholder="Cari pemohon, BASTK..." className="w-full sm:w-56" />
-              {adaFilter && (
-                <button onClick={() => { setLeasing(''); setSales(''); setKetikCari(''); setHalaman(0); }} className="ui-btn-icon" title="Reset Filter">
-                  <X className="w-4 h-4" />
-                </button>
-              )}
             </div>
           </div>
 

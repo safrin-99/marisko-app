@@ -55,6 +55,7 @@ const LemburPage = muatHalaman(() => import('./pages/LemburPage'));
 const RekapCutiPage = muatHalaman(() => import('./pages/RekapCutiPage'));
 const GajiBulananPage = muatHalaman(() => import('./pages/GajiBulananPage'));
 const SlipGajiPage = muatHalaman(() => import('./pages/SlipGajiPage'));
+const MarketingPage = muatHalaman(() => import('./pages/MarketingPage'));
 const QlolaPage = muatHalaman(() => import('./pages/QlolaPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
@@ -275,6 +276,7 @@ export default function App() {
                 <Route path="/payroll/rekap" element={<AdminRoute><RekapAbsenPage /></AdminRoute>} />
                 <Route path="/payroll/lembur" element={<AdminRoute><LemburPage /></AdminRoute>} />
                 <Route path="/payroll/cuti" element={<AdminRoute><RekapCutiPage /></AdminRoute>} />
+                <Route path="/payroll/marketing" element={<AdminRoute><MarketingPage /></AdminRoute>} />
                 <Route path="/payroll/gaji" element={<AdminRoute><GajiBulananPage /></AdminRoute>} />
                 <Route path="/payroll/slip" element={<AdminRoute><SlipGajiPage /></AdminRoute>} />
                 <Route path="/payroll/qlola" element={<AdminRoute><QlolaPage /></AdminRoute>} />

@@ -5,6 +5,7 @@ import { JATAH_CUTI, gajiSejakMasuk, hitungGaji, sisaCuti, upahLembur } from './
 import { hitungInsentif } from './insentif';
 import { sudahKeluar } from './karyawan';
 import { periodeBulan } from './periode';
+import { ATURAN_MARKETING, hitungCanvasing, hitungMarketing } from './marketing';
 
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 export const labelBulan = (bulan) => { const [t, b] = bulan.split('-'); return `${NAMA_BULAN[Number(b) - 1]} ${t}`; };
@@ -163,6 +164,31 @@ export async function muatInsentif(bulan) {
   return { ...hitungInsentif({ baris, sales, tarif, aturan: tingkat }), adaPenjualan: baris.length > 0, periode, baris, sales, tarif, aturan: tingkat };
 }
 
+// Nominal dan jadwal Marketing satu periode. Canvasing setelah tutup buku ikut bulan berikutnya, sama dengan penjualan
+export async function muatJadwalMarketing(periode) {
+  const [aturan, jadwal] = await Promise.all([
+    supabase.from('marketing_aturan').select('reward, minimal_unit, pot_tanpa_ktp, pot_tidak_ikut, tambah_pengganti, minimal_poin').maybeSingle(),
+    ambilSemua(() => supabase.from('marketing_jadwal').select('id, jenis, tanggal, tempat, peserta:marketing_jadwal_peserta(urut, karyawan_id, nama_lain, hasil, pengganti_id, pengganti_hasil, keterangan)').gte('tanggal', periode.jualAwal).lte('tanggal', periode.tutup).order('tanggal').order('tempat').order('id')),
+  ]);
+  if (aturan.error) throw aturan.error;
+  return { aturan: { ...ATURAN_MARKETING, ...aturan.data }, jadwal: jadwal.map((j) => ({ ...j, peserta: [...j.peserta].sort((a, b) => a.urut - b.urut) })) };
+}
+
+// Semua bahan menu Marketing dan ekspornya
+export async function muatMarketing(bulan) {
+  const tgl = daftarTanggal(bulan), awal = tgl[0], insentif = await muatInsentif(bulan);
+  const [absen, { aturan, jadwal }, poin, karyawan] = await Promise.all([
+    muatAbsen(awal, tgl.at(-1)), muatJadwalMarketing(insentif.periode),
+    ambilSemua(() => supabase.from('marketing_poin').select('karyawan_id, poin').eq('bulan', awal).order('karyawan_id')),
+    muatKaryawan(),
+  ]);
+  const { hari, baris, catatan } = hitungBulan(absen, bulan, absen.orang.filter((o) => !o.keluar));
+  const kanvas = hitungCanvasing(jadwal, aturan);
+  // Nama panggilan di Data SPA dipakai di laporan, seperti di Excel dealer
+  const panggilan = Object.fromEntries(insentif.sales.filter((s) => s.karyawan_id).map((s) => [s.karyawan_id, s.nama]));
+  return { periode: insentif.periode, aturan, jadwal, kanvas, hari, catatan, karyawan, panggilan, terkunci: absen.terkunci, adaAbsen: Object.keys(absen.jam).length > 0, poin: Object.fromEntries(poin.map((p) => [p.karyawan_id, p.poin])), baris: hitungMarketing({ baris, insentif: insentif.perKaryawan, kanvas, aturan }) };
+}
+
 // Lokasi sales yang belum menjual bulan ini: penjualan terakhirnya, lalu mesin absennya. { nama: kategori }
 export async function muatLokasiSales(sales) {
   if (!sales.length) return {};
@@ -212,18 +238,21 @@ export async function muatGaji(bulan) {
   if (kunci) return { kunci, baris: kunci.rincian.map((r) => ({ ...r, otomatis: {}, isian: {} })), peringatan: [], periode: insentif.periode };
 
   const { periode } = insentif, tglGaji = tgl.filter((t) => t <= periode.tutup);
+  const { aturan: aturanMkt, jadwal } = await muatJadwalMarketing(periode), kanvas = hitungCanvasing(jadwal, aturanMkt);
   const isianOrang = Object.fromEntries(isian.map((g) => [g.karyawan_id, g]));
   const upah = {};
   for (const l of lembur) upah[l.karyawan_id] = (upah[l.karyawan_id] || 0) + upahLembur(l);
   // Karyawan yang sudah berhenti tetap ikut bila bulan ini masih ada lembur, insentif, atau isian gajinya
-  const orang = absen.orang.filter((o) => o.aktif || upah[o.id] || insentif.perKaryawan[o.id]?.total || isianOrang[o.id]);
+  const orang = absen.orang.filter((o) => o.aktif || upah[o.id] || insentif.perKaryawan[o.id]?.total || kanvas[o.id] || isianOrang[o.id]);
   const { baris: rekap, catatan } = hitungBulan(absen, bulan, orang);
+  const mkt = Object.fromEntries(hitungMarketing({ baris: rekap, insentif: insentif.perKaryawan, kanvas, aturan: aturanMkt }).map((m) => [m.o.id, m]));
   const baris = rekap.map(({ o, n, kode }) => {
-    const otomatis = { gaji_pokok: gajiSejakMasuk(o.gaji, tglGaji, o.tanggal_masuk, o.tanggal_keluar).gaji, lembur: upah[o.id] || 0, insentif_penjualan: insentif.perKaryawan[o.id]?.total || 0, pot_bpjs: o.bpjs, pot_izin: n.potIzin, pot_alpa: n.potAlpa, pot_telat: n.potTelat };
+    const otomatis = { gaji_pokok: gajiSejakMasuk(o.gaji, tglGaji, o.tanggal_masuk, o.tanggal_keluar).gaji, lembur: upah[o.id] || 0, insentif_penjualan: insentif.perKaryawan[o.id]?.total || 0, reward_kehadiran: mkt[o.id]?.reward.nilai || 0, uang_canvasing: kanvas[o.id]?.tambah || 0, pot_lain: kanvas[o.id]?.potong || 0, pot_bpjs: o.bpjs, pot_izin: n.potIzin, pot_alpa: n.potAlpa, pot_telat: n.potTelat };
     const manual = isianOrang[o.id] || {};
     return { karyawan_id: o.id, nama: o.nama, jabatan: o.jabatan, status_kerja: o.status_kerja, ...hitungGaji(otomatis, manual), otomatis, isian: manual, periksa: kode.filter((h) => h.periksa).length };
   });
 
+  const rewardTunda = Object.values(mkt).filter((m) => m.reward.status === 'BELUM PASTI').map((m) => m.o.nama);
   const adaAbsen = Object.keys(absen.jam).length > 0;
   const kurang = MESIN.filter((m) => absen.mesinTerpasang.includes(m.value) && !absen.mesinAda.includes(m.value)).map((m) => m.label);
   const periksa = baris.reduce((t, b) => t + b.periksa, 0);
@@ -241,6 +270,7 @@ export async function muatGaji(bulan) {
     adaAbsen && kurang.length > 0 && { teks: `Absen ${kurang.join(' dan ')} belum diunggah.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     ...catatan.belumLengkap.map((a) => ({ teks: `${teksBelumLengkap(a)}, jadi sisanya belum terhitung.`, ke: '/payroll/absensi', tautan: 'Unggah absen' })),
     catatan.belumAda.length > 0 && { teks: `Absen baru sampai ${labelTanggal(catatan.sampai)}. Unggah ulang setelah bulan selesai.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
+    rewardTunda.length > 0 && { teks: `Reward kehadiran belum dihitung karena absennya belum diputuskan: ${rewardTunda.join(', ')}.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
     periksa > 0 && { teks: `${periksa} absen kosong belum diputuskan dan belum dipotong.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
     tengahBulan.length > 0 && { teks: `Gaji pokok dihitung selama masa kerja: ${tengahBulan.join('; ')}. Ubah lewat Isi bila dibayar berbeda.` },
     tanpaGaji.length > 0 && { teks: `Tidak ikut dihitung karena gajinya belum diisi: ${tanpaGaji.join(', ')}.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },

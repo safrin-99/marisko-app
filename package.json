@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/insentifExcel.test.js src/lib/cari.test.js src/lib/karyawan.test.js src/lib/periode.test.js src/lib/qlola.test.js src/lib/laporanExcel.test.js"
+    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/insentifExcel.test.js src/lib/cari.test.js src/lib/karyawan.test.js src/lib/periode.test.js src/lib/qlola.test.js src/lib/marketing.test.js src/lib/marketingExcel.test.js src/lib/laporanExcel.test.js"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",

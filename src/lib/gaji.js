@@ -3,17 +3,17 @@ export const TARIF_LEMBUR = 20000; // rupiah per jam
 export const JATAH_CUTI = 12; // hari per tahun
 const HARI_CUTI_DIBAYAR = 30; // sisa cuti dibayar gaji / 30 per hari
 
-// Urutan dan nama kolom sama dengan slip gaji. `sumber`: angkanya otomatis; isian admin menimpanya.
+// Urutan dan nama kolom sama dengan slip gaji Excel Desember 2026 milik dealer. `sumber`: angkanya otomatis; isian admin menimpanya.
 export const PENERIMAAN = [
   { kunci: 'gaji_pokok', label: 'Gaji Pokok', sumber: 'Master Gaji' },
-  { kunci: 'lembur', label: 'Lembur', sumber: 'Lembur', terkunci: true },
-  { kunci: 'insentif_stnk', label: 'Insentif Pendaftaran STNK' },
-  { kunci: 'insentif_penjualan', label: 'Insentif Penjualan', sumber: 'menu Insentif' },
+  { kunci: 'lembur', label: 'Gaji Lembur', sumber: 'Lembur', terkunci: true },
+  { kunci: 'insentif_stnk', label: 'Gaji Pendaftaran STNK' },
+  { kunci: 'insentif_penjualan', label: 'Gaji Penjualan Unit', sumber: 'menu Insentif' },
   { kunci: 'uang_canvasing', label: 'Uang Canvasing Pengganti Mkt', sumber: 'menu Marketing' },
-  { kunci: 'bonus_makeup', label: 'Bonus Make Up / Sepatu CS & Mkt' },
-  { kunci: 'reward_kehadiran', label: 'Reward Kehadiran Mkt', sumber: 'menu Marketing' },
-  { kunci: 'bonus_bbm', label: 'Bonus BBM utk Mkt (Training)' },
-  { kunci: 'terima_lain', label: 'Penerimaan Lain-lain' },
+  { kunci: 'bonus_makeup', label: 'Gaji Make Up / Sepatu CS & Mkt' },
+  { kunci: 'reward_kehadiran', label: 'Gaji Kehadiran Mkt', sumber: 'menu Marketing' },
+  { kunci: 'sisa_cuti', label: 'Gaji Sisa Cuti', sumber: 'Rekap Cuti', terkunci: true },
+  { kunci: 'terima_lain', label: 'Gaji Lain-lain' },
 ];
 export const POTONGAN = [
   { kunci: 'cashbon', label: 'Cashbon Opa' },

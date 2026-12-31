@@ -66,7 +66,7 @@ export default function RekapCutiPage() {
           <div className="ui-card overflow-hidden">
             <div className="ui-card-header"><div>
               <h3 className="ui-card-title"><CalendarRange className="w-4 h-4 text-stone-500" /> Cuti {tahun} <span className="font-normal text-stone-500 tabular-nums">({tampil.length} orang)</span></h3>
-              <p className="mt-1 text-xs text-stone-500">Nilai sisa cuti = gaji pokok dibagi 30, dikali sisa hari. Tidak masuk ke gaji otomatis; bila dibayar, isi di Penerimaan Lain-lain.</p>
+              <p className="mt-1 text-xs text-stone-500">Nilai sisa cuti = gaji pokok dibagi 30, dikali sisa hari. Masuk otomatis ke gaji Desember sebagai Gaji Sisa Cuti.</p>
             </div><KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" /></div>
             <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
               <table className="ui-table">

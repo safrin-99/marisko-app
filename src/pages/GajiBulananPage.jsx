@@ -9,6 +9,7 @@ import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import SaringKaryawan from '../components/SaringKaryawan';
+import TutupBuku from '../components/TutupBuku';
 import TombolLaporan from '../components/TombolLaporan';
 import { SARING_KOSONG, cocokSaring, sedangMenyaring } from '../lib/karyawan';
 
@@ -115,6 +116,7 @@ export default function GajiBulananPage() {
           tombol={!gagal && baris.length > 0 && <><TombolLaporan bulan={bulan} disabled={isLoading} onGagal={(teks) => setPesan(teks ? { jenis: 'gagal', teks } : null)} />{data.kunci
             ? <><Link to="/payroll/slip" className="ui-btn-primary"><Receipt className="w-4 h-4" /> Slip Gaji</Link><button type="button" onClick={() => { setPesan(null); setTanya({ jenis: 'buka' }); }} className="ui-btn-secondary"><LockOpen className="w-4 h-4" /> Buka Kunci</button></>
             : <button type="button" disabled={isLoading} onClick={() => { setPesan(null); setTanya({ jenis: 'kunci' }); }} className="ui-btn-primary"><Lock className="w-4 h-4" /> Kunci Gaji</button>}</>}>
+          {data && !gagal && <TutupBuku key={bulan} periode={data.periode} terkunci={Boolean(data.kunci)} onTersimpan={muatUlang} />}
           {data?.kunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /> Dikunci {new Date(data.kunci.dikunci_pada).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Angkanya tidak berubah walau master gaji atau absen diubah.</div>}
           {!gagal && baris.length > 0 && data.peringatan.length > 0 && (
             <div className="ui-alert-danger items-start mt-5"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /><ul className="space-y-1.5">{data.peringatan.map((p) => <li key={p.teks}>{p.teks}{p.ke && <> <Link to={p.ke} className="font-semibold underline underline-offset-2">{p.tautan}</Link></>}</li>)}</ul></div>

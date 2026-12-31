@@ -270,4 +270,5 @@ export function buatBuku(ExcelJS, { rekap, tarif, aturan, periode }) {
   return buku;
 }
 
-export const teksPeriode = (labelBulan, hari) => `PER TANGGAL 1 - ${hari} ${labelBulan.toUpperCase()}`;
+// awal: tanggal pertama, atau '31 Desember 2026' bila penjualannya dimulai dari bulan sebelumnya (setelah tutup buku)
+export const teksPeriode = (labelBulan, hari, awal = '1') => `PER TANGGAL ${awal.toUpperCase()} - ${hari} ${labelBulan.toUpperCase()}`;

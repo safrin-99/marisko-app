@@ -4,7 +4,7 @@ import { Clock, Edit, Trash2, Plus, Lock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, muatKunci, muatLembur, pesanGagal, useMuat } from '../lib/payroll';
-import { daftarTanggal } from '../lib/absensi';
+import { tutupBawaan } from '../lib/periode';
 import { TARIF_LEMBUR, labelDurasi, menitLembur, upahLembur } from '../lib/gaji';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
@@ -59,7 +59,7 @@ export default function LemburPage() {
 
   const tutup = useCallback(() => { setForm(null); setHapus(null); }, []);
   const gantiBulan = (b) => { setPesan(null); setBulan(b); };
-  const tambah = () => { setPesan(null); setCariOrang(''); setForm({ orang: [], tanggal: daftarTanggal(bulan).at(-1), mulai: '17:00', selesai: '', tarif: TARIF_LEMBUR, keterangan: '' }); };
+  const tambah = () => { setPesan(null); setCariOrang(''); setForm({ orang: [], tanggal: tutupBawaan(bulan), mulai: '17:00', selesai: '', tarif: TARIF_LEMBUR, keterangan: '' }); };
   const ubah = (l) => { setPesan(null); setForm({ ...l, orang: [l.karyawan_id] }); };
   const centang = (id) => setForm((f) => ({ ...f, orang: f.orang.includes(id) ? f.orang.filter((x) => x !== id) : [...f.orang, id] }));
 

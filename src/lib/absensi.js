@@ -208,22 +208,24 @@ export function akhirPerMesin(jam) {
 
 // SAKTI: Mesin Induk dan Pos ditarik di waktu yang berbeda. Batas "belum ada absennya" mengikuti mesin orangnya,
 // supaya file Pos yang lebih baru tidak membuat karyawan Induk terlihat tidak masuk.
+// data.tutup = tanggal tutup buku (kosong = akhir bulan). Hari sesudahnya diperlakukan seperti libur: tidak dihitung dan tidak ditanyakan.
 // data: hasil muatAbsen (payroll.js); orang: [{ id, gaji, tanpaMesin, aturan, tanggal_masuk, tanggal_keluar }]
 export function hitungBulan(data, bulan, orang) {
-  const tanggal = daftarTanggal(bulan);
+  const tanggal = daftarTanggal(bulan), tutup = data.tutup || tanggal.at(-1), dihitung = tanggal.filter((t) => t <= tutup);
   const hadir = hitungHadir(data.jam);
-  const sampai = tanggal.filter((t) => hadir.perHari[t]).at(-1) || null;
+  const sampai = dihitung.filter((t) => hadir.perHari[t]).at(-1) || null;
   const belumSelesai = (id, t) => (data.mesinOrang[id] || []).every((m) => { const a = data.akhirMesin[m]; return !a || t > a.tanggal || (t === a.tanggal && !a.sore); });
   const hari = Object.fromEntries(tanggal.map((t) => {
     const h = data.hari[t] || {};
+    if (t > tutup) return [t, { keterangan: 'Setelah tutup buku', libur: true, lewatTutup: true }];
     return [t, { ...h, libur: h.libur ?? (hariMinggu(t) || sepi(hadir, t)) }];
   }));
   const belumDiatur = (t) => !hariMinggu(t) && data.hari[t]?.libur == null;
   const catatan = {
     sampai,
-    belumLengkap: Object.entries(data.akhirMesin).filter(([, a]) => !a.sore || a.tanggal < sampai).map(([mesin, a]) => ({ mesin, ...a })),
-    belumAda: sampai ? tanggal.filter((t) => t > sampai && belumDiatur(t)) : [],
-    liburOtomatis: sampai ? tanggal.filter((t) => t <= sampai && belumDiatur(t) && hari[t].libur).map((t) => ({ tanggal: t, jumlah: hadir.perHari[t] || 0 })) : [],
+    belumLengkap: Object.entries(data.akhirMesin).filter(([, a]) => a.tanggal <= tutup && (!a.sore || a.tanggal < sampai)).map(([mesin, a]) => ({ mesin, ...a })),
+    belumAda: sampai ? dihitung.filter((t) => t > sampai && belumDiatur(t)) : [],
+    liburOtomatis: sampai ? dihitung.filter((t) => t <= sampai && belumDiatur(t) && hari[t].libur).map((t) => ({ tanggal: t, jumlah: hadir.perHari[t] || 0 })) : [],
     jumlahOrang: hadir.perBulan[bulan]?.size || 0,
   };
   const baris = orang.map((o) => {

@@ -11,6 +11,7 @@ import AturSales from '../components/AturSales';
 import IsiTarif from '../components/IsiTarif';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
+import TutupBuku from '../components/TutupBuku';
 import KolomCari from '../components/KolomCari';
 import { cocokCari } from '../lib/cari';
 import { sudahKeluar } from '../lib/karyawan';
@@ -41,9 +42,10 @@ export default function InsentifPage() {
     setMengekspor(true); setPesan(null);
     try {
       const [{ default: ExcelJS }, lokasiLain] = await Promise.all([import('exceljs'), muatLokasiSales(salesTanpaJual(data))]);
-      const hariIni = new Date().toLocaleDateString('en-CA'), [t, b] = bulan.split('-').map(Number);
-      const hari = hariIni.startsWith(bulan) ? Number(hariIni.slice(8)) : new Date(t, b, 0).getDate();
-      const buku = buatBuku(ExcelJS, { rekap: susunRekap({ insentif: data, karyawan: data.karyawan, lokasiLain }), tarif: data.tarif, aturan: data.aturan, periode: teksPeriode(labelBulan(bulan), hari) });
+      const hariIni = new Date().toLocaleDateString('en-CA'), { tutup: akhir, jualAwal } = data.periode;
+      const hari = Number((hariIni.startsWith(bulan) && hariIni < akhir ? hariIni : akhir).slice(8));
+      const awal = jualAwal.startsWith(bulan) ? String(Number(jualAwal.slice(8))) : `${Number(jualAwal.slice(8))} ${labelBulan(jualAwal.slice(0, 7))}`;
+      const buku = buatBuku(ExcelJS, { rekap: susunRekap({ insentif: data, karyawan: data.karyawan, lokasiLain }), tarif: data.tarif, aturan: data.aturan, periode: teksPeriode(labelBulan(bulan), hari, awal) });
       unduhBerkas(new Blob([await buku.xlsx.writeBuffer()], { type: XLSX }), `Rekap Insentif Penjualan ${labelBulan(bulan)}.xlsx`);
     } catch { setPesan({ jenis: 'gagal', teks: 'File Excel belum bisa dibuat. Periksa koneksi internet lalu coba lagi.' }); }
     setMengekspor(false);
@@ -83,6 +85,7 @@ export default function InsentifPage() {
               {[['Insentif per unit', data.perUnit], ['Gaji % dan bonus target', data.bonus], ['Total insentif', data.total]].map(([label, n]) => <div key={label}><dt className="text-[13px] text-stone-600">{label}</dt><dd className="mt-1 text-xl sm:text-2xl font-semibold text-stone-900 tabular-nums">Rp {formatRupiah(n)}</dd></div>)}
             </dl>
           )}
+          {data && !gagal && <TutupBuku key={bulan} periode={data.periode} terkunci={data.terkunci} onTersimpan={muatUlang} />}
           {data?.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Yang dibayar adalah angka di <Link to="/payroll/gaji" className="font-semibold text-stone-900 underline underline-offset-2">Gaji Bulanan</Link>, walau hitungan di sini berubah.</span></div>}
           {bedaTarget.length > 0 && <div className="ui-alert-neutral mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-800" /><span>Bonus counter sales dihitung mulai {syaratCs} unit, padahal target di Laporan Penjualan berbeda untuk {bedaTarget.join(', ')}.</span></div>}
         </KepalaPayroll>

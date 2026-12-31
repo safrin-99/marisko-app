@@ -53,7 +53,7 @@ export const urutLaporan = (a, b) => urutan(a) - urutan(b) || a.nama.localeCompa
 const tanggalPendek = (t) => t.split('-').reverse().join('/');
 const ketKerja = (o, tgl) => [o.tanggal_masuk > tgl[0] && `MULAI ${tanggalPendek(o.tanggal_masuk)}`, o.tanggal_keluar && o.tanggal_keluar <= tgl.at(-1) && `KELUAR ${tanggalPendek(o.tanggal_keluar)}`].filter(Boolean);
 
-function sheetAbsen(buku, { nama, warna, judul, baris, tgl, hari, lemburOrang, sisa, ket, periksa }) {
+function sheetAbsen(buku, { nama, warna, judul, baris, tgl, hari, lemburOrang, sisa, ket, periksa, tutup }) {
   // Tarif ditulis di judul bila sama untuk semua yang dipotong di lembar ini (yang Rp0 ditulis di KET.), seperti "Rp. 10.000" di Excel dealer
   const tarifUmum = (s) => { const t = [...new Set(baris.map(({ o }) => o.aturan[s]?.potongan).filter(Boolean))]; return t.length === 1 ? ` --- Rp. ${t[0].toLocaleString('id-ID')}` : ''; };
   const n = tgl.length, H = 4, K = (i) => kolom(H + n + i); // K(0) = kolom pertama setelah tanggal
@@ -115,6 +115,7 @@ function sheetAbsen(buku, { nama, warna, judul, baris, tgl, hari, lemburOrang, s
   isi(ws, `${K(14)}${no}`, undefined, { fill: W.kuning });
   bingkai(ws, no, no, 1, H + n + 14);
   no += 2;
+  if (tutup < tgl.at(-1)) no = catat(ws, no, kolom(H + n - 1), [`Dihitung s/d ${tanggalPendek(tutup)} (tutup buku)`]) + 1;
   if (periksa) no = catat(ws, no, kolom(H + n - 1), ['BELUM FINAL', `${periksa} absen bertanda ? belum diputuskan dan belum dipotong.`]) + 1;
   [['* NOTE :'], ['.', 'Hadir'], ['L', 'Lambat / Pulang Cepat'], ['C', 'Cuti'], ['S', 'Sakit'], ['I / IS', 'Izin / Izin Setengah Hari'], ['A / AS', 'Alpa / Alpa Setengah Hari'], ['PD', 'Perjalanan Dinas'], ['CM', 'Cuti Menikah'], ['CML', 'Cuti Melahirkan'], ['ID', 'Izin Kedukaan'], ['IJK', 'Izin Jam Kerja'], ['LMB', 'Lembur']]
     .forEach(([k, arti], i) => gabung(ws, `A${no + i}`, `C${no + i}`, arti ? `${k} = ${arti}` : k, { border: {}, fill: W.hitam, font: huruf({ color: { argb: 'FFFFFFFF' } }), alignment: { vertical: 'middle', horizontal: 'left', indent: 1 } }));
@@ -254,7 +255,7 @@ export function buatLaporan(ExcelJS, { data, bulan, judul }) {
   };
   // Marketing punya hitungan sendiri, jadi tidak dicampur dengan rekap utama. Koordinatornya ikut rekap utama seperti di Excel dealer.
   const marketing = ({ o }) => /^MARKETING/.test((o.jabatan || '').toUpperCase());
-  const umum = { judul, tgl, hari, lemburOrang, sisa, ket }, hitungPeriksa = (b) => b.reduce((t, x) => t + x.kode.filter((h) => h.periksa).length, 0);
+  const umum = { tutup: absen.tutup, judul, tgl, hari, lemburOrang, sisa, ket }, hitungPeriksa = (b) => b.reduce((t, x) => t + x.kode.filter((h) => h.periksa).length, 0);
   const utama = baris.filter((b) => !marketing(b)), mkt = baris.filter(marketing);
   sheetAbsen(buku, { ...umum, nama: 'Rekap Absen', warna: 'FFFF0000', baris: utama, periksa: hitungPeriksa(utama) });
   if (mkt.length) sheetAbsen(buku, { ...umum, nama: 'Absen Marketing', warna: 'FF00B0F0', baris: mkt, periksa: hitungPeriksa(mkt) });

@@ -43,9 +43,8 @@ export default function MarketingPage() {
   const ekspor = async () => {
     setSibuk('ekspor'); setPesan(null);
     try {
-      const [{ default: ExcelJS }, { buatMarketing }] = await Promise.all([import('exceljs'), import('../lib/marketingExcel')]);
-      const buku = buatMarketing(ExcelJS, { data, bulan, judul: labelBulan(bulan).toUpperCase() });
-      unduhBerkas(new Blob([await buku.xlsx.writeBuffer()], { type: XLSX }), `Absen Marketing ${labelBulan(bulan)}.xlsx`);
+      const [{ default: ExcelJS }, { default: JSZip }, { berkasMarketing }] = await Promise.all([import('exceljs'), import('jszip'), import('../lib/marketingExcel')]);
+      unduhBerkas(new Blob([await berkasMarketing(ExcelJS, JSZip, { data, bulan })], { type: XLSX }), `Laporan Marketing ${labelBulan(bulan)}.xlsx`);
     } catch { setPesan({ jenis: 'gagal', teks: 'File Excel belum bisa dibuat. Periksa koneksi internet lalu coba lagi.' }); }
     setSibuk('');
   };

@@ -10,6 +10,7 @@ import { BAGIAN, LOKASI, LEASING_SINGKAT, hitungLaporan } from '../lib/penjualan
 import { useLeasing } from '../lib/leasing';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import AturSales from '../components/AturSales';
+import TombolEksporSpa from '../components/TombolEksporSpa';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import KolomCari from '../components/KolomCari';
@@ -128,7 +129,7 @@ export default function LaporanPenjualanPage() {
         <KepalaPayroll
           judul="Laporan Penjualan" keterangan="Dihitung langsung dari Data SPA" isLoading={isLoading} onSegarkan={muatUlang}
           pilihan={<PilihBulan bulan={bulan} onChange={setBulan} />}
-          tombol={<button type="button" disabled={!data} onClick={() => setForm({ target: Object.fromEntries(L.lokasi.map((x) => [x.kategori, x.target])) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button>}
+          tombol={<><TombolEksporSpa bulan={bulan} disabled={!data || !L.unit} /><button type="button" disabled={!data} onClick={() => setForm({ target: Object.fromEntries(L.lokasi.map((x) => [x.kategori, x.target])) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button></>}
         >
           {L && (
             <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">

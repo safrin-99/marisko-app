@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
-import { formatRupiah } from '../../lib/angka';
+import Hitung from './Hitung';
 import { persen, useTumbuh } from './alat';
 
 export function Kartu({ judul, keterangan, kanan, children, className = '' }) {
@@ -48,8 +48,8 @@ export function DaftarUrut({ baris, total, awal = 8, dipilih, onPilih, peringkat
                 <span className="flex items-baseline gap-2.5 text-sm">
                   {peringkat && <span className="w-5 flex-shrink-0 text-right text-[13px] tabular-nums text-stone-500">{baris.indexOf(b) + 1}</span>}
                   <span className={`flex-1 min-w-0 truncate font-semibold ${redup ? 'text-stone-500' : 'text-stone-900'}`} title={b.nama}>{b.nama}{aktif && <Check aria-hidden="true" className="inline w-3.5 h-3.5 ml-1.5 -mt-0.5" />}</span>
-                  <span className={`tabular-nums font-bold ${redup ? 'text-stone-500' : 'text-stone-900'}`}>{formatRupiah(b.unit)}</span>
-                  <span className="w-10 flex-shrink-0 text-right text-[13px] tabular-nums text-stone-500">{b.kanan ?? `${persen(b.unit, total)}%`}</span>
+                  <span className={`tabular-nums font-bold ${redup ? 'text-stone-500' : 'text-stone-900'}`}><Hitung nilai={b.unit} /></span>
+                  <span className="w-10 flex-shrink-0 text-right text-[13px] tabular-nums text-stone-500">{b.kanan ?? <><Hitung nilai={persen(b.unit, total)} />%</>}</span>
                 </span>
                 <span className={`block mt-1.5 ${peringkat ? 'pl-7.5' : ''}`}>
                   <span aria-hidden="true" className="block h-2 rounded-full bg-stone-100 overflow-hidden">

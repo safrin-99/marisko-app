@@ -7,6 +7,7 @@ import { useLeasing } from '../lib/leasing';
 import { formatRupiah } from '../lib/angka';
 import PilihanDropdown from '../components/PilihanDropdown';
 import KolomCari from '../components/KolomCari';
+import TombolEksporSpa from '../components/TombolEksporSpa';
 
 // SAKTI: Modul Penjualan — Data SPA. Data diambil per halaman dari server agar tetap ringan
 // walau nanti berisi ribuan baris dari Excel tahun-tahun sebelumnya.
@@ -155,9 +156,12 @@ export default function DataSpaPage() {
             <h2 className="ui-page-title"><FolderOpen className="w-6 h-6 text-stone-500" /> Database Penjualan SPA</h2>
             <p className="ui-page-subtitle">Pantau dan kelola seluruh riwayat data penjualan yang telah diinput</p>
           </div>
-          <button onClick={segarkan} disabled={isLoading} className="ui-btn-sm w-full md:w-auto">
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data
-          </button>
+          <div className="flex flex-wrap items-center gap-2 max-md:[&>button]:flex-1">
+            <button onClick={segarkan} disabled={isLoading} className="ui-btn-sm">
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data
+            </button>
+            <TombolEksporSpa />
+          </div>
         </div>
 
         <div className="ui-card">

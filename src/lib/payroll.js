@@ -186,7 +186,9 @@ export async function muatMarketing(bulan) {
   const kanvas = hitungCanvasing(jadwal, aturan);
   // Nama panggilan di Data SPA dipakai di laporan, seperti di Excel dealer
   const panggilan = Object.fromEntries(insentif.sales.filter((s) => s.karyawan_id).map((s) => [s.karyawan_id, s.nama]));
-  return { periode: insentif.periode, aturan, jadwal, kanvas, hari, catatan, karyawan, panggilan, terkunci: absen.terkunci, adaAbsen: Object.keys(absen.jam).length > 0, poin: Object.fromEntries(poin.map((p) => [p.karyawan_id, p.poin])), baris: hitungMarketing({ baris, insentif: insentif.perKaryawan, kanvas, aturan }) };
+  const target = {};
+  for (const s of insentif.sales) if (s.karyawan_id && s.target) target[s.karyawan_id] = Math.max(target[s.karyawan_id] || 0, s.target);
+  return { periode: insentif.periode, aturan, jadwal, kanvas, hari, catatan, karyawan, panggilan, target, terkunci: absen.terkunci, adaAbsen: Object.keys(absen.jam).length > 0, poin: Object.fromEntries(poin.map((p) => [p.karyawan_id, p.poin])), baris: hitungMarketing({ baris, insentif: insentif.perKaryawan, kanvas, aturan }) };
 }
 
 // Lokasi sales yang belum menjual bulan ini: penjualan terakhirnya, lalu mesin absennya. { nama: kategori }

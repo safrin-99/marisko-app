@@ -4,6 +4,14 @@ import { bulanAwal, hitungDasbor, judulKata, modelMotor, rupiahPendek, trenBulan
 import { hitungLaporan } from './penjualan.js';
 
 let id = 0;
+// Penjualan setelah tutup buku Desember (30) masuk target Januari; yang belum menjual tetap tampil bila anggota tim
+test('target sales memakai periode insentif dan anggota tanpa penjualan ikut tampil', () => {
+  const isi = { sales: [{ nama: 'ANI', target: 7, anggota: true }, { nama: 'NOL', target: 5, anggota: true }, { nama: 'LAIN', target: 5 }], baris: [jual('2026-12-05'), jual('2026-12-31', { unit: 2 }), jual('2027-01-02')] };
+  const des = hitungDasbor({ ...isi, bulan: '2026-12', hariIni: '2027-01-10' }), jan = hitungDasbor({ ...isi, bulan: '2027-01', hariIni: '2027-01-10' });
+  assert.deepEqual([des.unit, des.sales.map((s) => [s.kunci, s.unit, s.unitTarget])], [3, [['ANI', 3, 1], ['NOL', 0, 0]]]);
+  assert.deepEqual(jan.sales.map((s) => [s.kunci, s.unit, s.unitTarget]), [['ANI', 1, 3], ['NOL', 0, 0]]);
+});
+
 const jual = (tanggal_bastk, isi = {}) => ({ id: ++id, tanggal_bastk, kategori: 'BASTK INDUK', leasing: 'FIF', jenis_motor: 'BEAT SPORTY CBS', kecamatan: 'BIAU', nama_sales: 'ANI', unit: 1, otr: 20000000, dp_stor: 1000000, tenor: 36, angsuran: 900000, ...isi });
 const BARIS = [
   jual('2026-12-01'),

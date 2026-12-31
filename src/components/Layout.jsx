@@ -8,7 +8,7 @@ import { LAMA_KELUAR } from '../lib/animasiKeluar';
 import { usePasangAplikasi, pasangAplikasi } from '../lib/pasangAplikasi';
 import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './Lonceng';
 
-const NAMA_PERAN = { ADMIN: 'Admin', KEUANGAN: 'Keuangan', 'POS BUOL': 'Pos Buol', MARKETING: 'Marketing', CS: 'Counter Sales', KARYAWAN: 'Karyawan' };
+const NAMA_PERAN = { ADMIN: 'Admin', KEUANGAN: 'Keuangan', 'POS BUOL': 'Pos Buol', MARKETING: 'Marketing', CS: 'Counter Sales', KARYAWAN: 'Karyawan', 'KEPALA POS': 'Kepala Pos' };
 const MENU_PANJANG = 14; // menu sepanjang ini dilipat per kelompok dan diberi kotak cari
 const lipatanTersimpan = () => { try { return JSON.parse(localStorage.getItem('menuTerbuka')) || {}; } catch { return {}; } };
 
@@ -64,13 +64,19 @@ export default function Layout({ children }) {
   // SAKTI: Marketing & CS melihat penjualan dan slip gajinya sendiri, dan Print Station; ADMIN & POS melihat Print Station di samping menu lain
   const adalahStafCetak = ['MARKETING', 'CS'].includes(userRole);
 
-  let menuSections = adalahStafCetak ? [
+  const adalahKepalaPos = userRole === 'KEPALA POS', memantau = localStorage.getItem('adminPantau') === 'YA';
+  const AKUN_SAYA = [{ path: '/saya/slip', icon: FileCheck, label: 'Slip Gaji Saya' }, { path: '/saya/sandi', icon: KeyRound, label: 'Ganti Kata Sandi' }];
+
+  let menuSections = adalahKepalaPos ? [
+    { title: 'Tim Saya', items: [{ path: '/tim', icon: LayoutDashboard, label: 'Penjualan Pos' }] },
+    { title: 'Milik Saya', items: AKUN_SAYA }
+  ] : adalahStafCetak ? [
+    ...(memantau ? [{ title: 'Tim Saya', items: [{ path: '/tim', icon: LayoutDashboard, label: 'Penjualan Tim' }] }] : []),
     {
       title: "Milik Saya",
       items: [
         { path: '/saya/penjualan', icon: ChartColumn, label: 'Penjualan Saya' },
-        { path: '/saya/slip', icon: FileCheck, label: 'Slip Gaji Saya' },
-        { path: '/saya/sandi', icon: KeyRound, label: 'Ganti Kata Sandi' }
+        ...AKUN_SAYA
       ]
     },
     {
@@ -207,7 +213,7 @@ export default function Layout({ children }) {
         </div>, document.body
       )}
 
-      {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : adalahStafCetak ? 'Belum ada kabar tentang berkas, cuti, atau slip gaji Anda.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
+      {panelNotif && <PanelNotifikasi notif={notif} kosong={userRole === 'ADMIN' ? 'Tidak ada berkas atau permohonan cuti yang menunggu.' : adalahKepalaPos ? 'Belum ada kabar tentang cuti atau slip gaji Anda.' : adalahStafCetak ? 'Belum ada kabar tentang berkas, cuti, atau slip gaji Anda.' : 'Belum ada kabar tentang berkas atau cuti Anda.'} onTutup={tutupPanel} />}
       {!panelNotif && <NotifikasiMasuk masuk={notif.masuk} onTutup={notif.tutupMasuk} />}
 
       {/* Selalu terpasang supaya memudar bersamaan dengan menu yang bergeser, bukan hilang mendadak */}

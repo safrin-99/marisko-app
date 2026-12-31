@@ -2,6 +2,7 @@
 // Angkanya harus selalu sama dengan Laporan Penjualan: sumbernya Data SPA, per bulan kalender dari tanggal BASTK.
 import { DAFTAR_KATEGORI } from './pilihanBastk.js';
 import { TARGET_MARKETING } from './penjualan.js';
+import { periodeBulan } from './periode.js';
 
 const besar = (x) => { const t = String(x ?? '').replace(/\s+/g, ' ').trim().toUpperCase(); return t === '-' || t === '0' ? '' : t; };
 const unit = (r) => r.unit ?? 1;
@@ -49,8 +50,9 @@ export function bulanAwal(baris, hariIni) {
   return ada.reduce((x, b) => (b > x ? b : x), '') || ini;
 }
 
+// tutup: { 'YYYY-MM': tanggal tutup buku yang diubah }. sales[].anggota: ikut tampil walau belum menjual.
 // baris: Data SPA beberapa bulan. target: [{ kategori, target }] yang berlaku. sales: [{ nama, target, bagian }]. hariIni: 'YYYY-MM-DD'.
-export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [], hariIni }) {
+export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [], tutup = {}, hariIni }) {
   const perBulan = (b) => baris.filter((r) => r.tanggal_bastk.startsWith(b));
   const sebulan = perBulan(bulan), hasil = saringBaris(sebulan, saring);
   const daftar = (...dimensi) => kelompokkan(saringBaris(sebulan, saring, dimensi), DIMENSI[dimensi[0]]);
@@ -68,7 +70,12 @@ export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [
   const hanyaLokasi = Object.entries(saring).every(([d, nilai]) => d === 'kategori' || nilai === undefined);
   const targetBulan = !hanyaLokasi ? 0 : saring.kategori ? targetLokasi(saring.kategori) : DAFTAR_KATEGORI.reduce((n, k) => n + targetLokasi(k), 0);
   const marketing = new Set(sales.filter((s) => s.bagian === 'MARKETING').map((s) => s.nama)), induk = saringBaris(sebulan, saring, ['kategori']).filter((r) => r.kategori === 'BASTK INDUK');
-  const targetSales = new Map(sales.map((s) => [s.nama, s.target || 0]));
+  // SAKTI: Target sales memakai periode insentif, bukan bulan kalender: penjualan setelah tutup buku Desember ikut target Januari.
+  // Jumlah unit yang tampil tetap per bulan kalender.
+  const targetSales = new Map(sales.map((s) => [s.nama, s.target || 0])), periode = periodeBulan(bulan, tutup), unitTarget = new Map();
+  for (const r of saringBaris(baris, saring, ['sales'])) if (r.tanggal_bastk >= periode.jualAwal && r.tanggal_bastk <= periode.tutup) unitTarget.set(DIMENSI.sales(r), (unitTarget.get(DIMENSI.sales(r)) || 0) + unit(r));
+  const menjual = daftar('sales'), ada = new Set(menjual.map((s) => s.kunci));
+  const daftarSales = [...menjual, ...sales.filter((s) => s.anggota && !ada.has(s.nama)).map((s) => ({ kunci: s.nama, unit: 0, otr: 0, isi: [] })).sort((a, z) => a.kunci.localeCompare(z.kunci))];
 
   const kredit = hasil.filter((r) => DIMENSI.leasing(r) !== 'CASH');
   const harian = Array.from({ length: jumlahHari }, (_, i) => ({ tanggal: `${bulan}-${String(i + 1).padStart(2, '0')}`, unit: 0, otr: 0, nanti: i + 1 > hariLewat }));
@@ -86,7 +93,7 @@ export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [
     motor: daftar('motor', 'model'), model: daftar('model', 'motor'),
     leasing: daftar('leasing').map((l) => ({ ...l, tenor: tenorTersering(l.isi), angsuran: rata(l.isi, 'angsuran'), dp: rata(l.isi.filter((r) => r.tenor > 0), 'dp_stor') })),
     kecamatan: daftar('kecamatan').map((k) => ({ ...k, terlaris: kelompokkan(k.isi, DIMENSI.motor)[0]?.kunci || '' })),
-    sales: daftar('sales').map((s) => ({ ...s, target: targetSales.get(s.kunci) || 0 })),
+    periode, sales: daftarSales.map((s) => ({ ...s, target: targetSales.get(s.kunci) || 0, unitTarget: unitTarget.get(s.kunci) || 0 })),
     lokasi: DAFTAR_KATEGORI.map((k) => { const isi = saringBaris(sebulan, saring, ['kategori']).filter((r) => r.kategori === k); return { kunci: k, unit: jumlah(isi), otr: jumlahOtr(isi), target: hanyaLokasi ? targetLokasi(k) : 0 }; }),
     pekerjaan: kelompokkan(hasil, (r) => besar(r.pekerjaan)),
     warna: kelompokkan(hasil, (r) => besar(r.warna)),

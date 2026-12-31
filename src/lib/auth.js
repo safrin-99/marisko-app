@@ -8,6 +8,11 @@ export async function loadProfile(userId) {
 
   localStorage.setItem('adminName', data.nama);
   localStorage.setItem('adminRole', data.role);
+  // Koordinator tetap berperan MARKETING atau CS; yang membedakannya jabatan di Data Karyawan (SQL 33)
+  if (data.role === 'MARKETING' || data.role === 'CS') {
+    const { data: pantau, error: gagal } = await supabase.rpc('pantauan_saya');
+    if (!gagal) localStorage.setItem('adminPantau', pantau?.length ? 'YA' : '');
+  } else localStorage.setItem('adminPantau', data.role === 'KEPALA POS' ? 'YA' : '');
   return data;
 }
 
@@ -25,6 +30,7 @@ export function clearLocalLogin() {
   localStorage.removeItem('isLoggedIn');
   localStorage.removeItem('adminName');
   localStorage.removeItem('adminRole');
+  localStorage.removeItem('adminPantau');
 }
 
 // SAKTI: scope 'local' agar perangkat lain yang memakai akun yang sama tidak ikut ter-logout

@@ -631,9 +631,9 @@ export default function BastkPage() {
                             <button onClick={() => handleEdit(row)} className="ui-action">
                               <Edit className="w-3.5 h-3.5" /> Edit
                             </button>
-                            <button onClick={() => handleDeleteRequest(row)} className="ui-action-danger">
+                            {isAdmin && (<button onClick={() => handleDeleteRequest(row)} className="ui-action-danger">
                               <Trash2 className="w-3.5 h-3.5" /> Del
-                            </button>
+                            </button>)}
                           </div>
                         </td>
                       </tr>

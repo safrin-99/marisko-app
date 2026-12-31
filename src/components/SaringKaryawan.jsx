@@ -11,7 +11,7 @@ export default function SaringKaryawan({ saring, onChange, orang }) {
   return (
     <div className="flex gap-2 w-full sm:w-auto">
       <KolomCari value={saring.cari} onChange={(cari) => onChange({ ...saring, cari })} placeholder="Cari nama / jabatan..." label="Cari karyawan" className="flex-1 min-w-0 sm:flex-none sm:w-64" />
-      <PilihanDropdown ukuran="filter" label="Saring jabatan" value={saring.jabatan} onChange={(jabatan) => onChange({ ...saring, jabatan })} options={opsi} className="w-40 shrink-0 sm:w-52" />
+      <PilihanDropdown ukuran="filter" bisaDihapus label="Saring jabatan" value={saring.jabatan} onChange={(jabatan) => onChange({ ...saring, jabatan })} options={opsi} className="w-40 shrink-0 sm:w-52" />
     </div>
   );
 }

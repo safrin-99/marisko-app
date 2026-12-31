@@ -8,6 +8,7 @@ import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { getLogosSignedUrl } from '../lib/storage';
 import { jsPDF } from "jspdf";
 import KolomCari from '../components/KolomCari';
+import TanggalSaring from '../components/TanggalSaring';
 
 export default function NotaPage() {
   const [kategoriNota, setKategoriNota] = useState('PEMASUKAN');
@@ -555,35 +556,9 @@ export default function NotaPage() {
             <div className="flex flex-col sm:flex-row items-center gap-3 w-full">
               <KolomCari value={riwayat.searchTerm} onChange={riwayat.setSearchTerm} placeholder="Cari No / Penerima / Kasir..." className="w-full sm:w-1/3" />
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="ui-filter-label">Dari:</span>
-                <input
-                  type="date"
-                  value={riwayat.startDate}
-                  onChange={(e) => riwayat.setStartDate(e.target.value)}
-                  className="ui-filter-date"
-                />
-              </div>
+              <TanggalSaring label="Dari" value={riwayat.startDate} onChange={riwayat.setStartDate} />
 
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <span className="ui-filter-label">Sampai:</span>
-                <input
-                  type="date"
-                  value={riwayat.endDate}
-                  onChange={(e) => riwayat.setEndDate(e.target.value)}
-                  className="ui-filter-date"
-                />
-              </div>
-
-              {riwayat.adaFilter && (
-                <button
-                  onClick={riwayat.resetFilter}
-                  className="ui-btn-icon"
-                  title="Reset Filter"
-                >
-                   <X className="w-4 h-4" />
-                </button>
-              )}
+              <TanggalSaring label="Sampai" value={riwayat.endDate} onChange={riwayat.setEndDate} />
             </div>
 
           </div>

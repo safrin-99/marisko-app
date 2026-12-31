@@ -9,7 +9,7 @@ const BUTUH_CARI = 9; // daftar sepanjang ini diberi kotak cari
 // Dropdown tunggal untuk seluruh aplikasi. options: [{ value, label, keterangan? }]
 // ukuran="form" untuk isian formulir (tinggi 44px), ukuran="filter" untuk baris filter tabel (36px).
 // SAKTI: Daftar digambar di luar popup dan tabel (portal), supaya tidak terpotong dan tidak mengubah tinggi popup.
-export default function PilihanDropdown({ value, onChange, options, placeholder, ukuran = 'form', className = '', id, label, disabled = false, salah = false }) {
+export default function PilihanDropdown({ value, onChange, options, placeholder, ukuran = 'form', className = '', id, label, disabled = false, salah = false, bisaDihapus = false }) {
   const [terbuka, setTerbuka] = useState(false);
   const [cari, setCari] = useState('');
   const [sorot, setSorot] = useState(0);
@@ -59,16 +59,19 @@ export default function PilihanDropdown({ value, onChange, options, placeholder,
     else if (e.key === 'Tab') tutup();
   };
 
+  // bisaDihapus: untuk saringan tabel, panahnya berganti tombol X selama ada yang dipilih
+  const hapus = bisaDihapus && Boolean(value) && !disabled;
   const gaya = ukuran === 'filter' ? 'ui-filter-date' : 'ui-input';
   const aria = { role: 'combobox', 'aria-haspopup': 'listbox', 'aria-expanded': terbuka, 'aria-controls': idDaftar, 'aria-activedescendant': terbuka && tampil[sorot] ? `${idDaftar}-${sorot}` : undefined };
 
   return (
     <div className={`relative ${className}`}>
       <button ref={pemicu} id={id} type="button" disabled={disabled} aria-label={label} {...aria} onClick={() => (terbuka ? tutup() : buka())} onKeyDown={tekan}
-        className={`${gaya} flex items-center justify-between gap-2 text-left cursor-pointer select-none disabled:cursor-not-allowed disabled:bg-stone-100 ${terbuka ? '!border-brand' : salah ? 'border-red-700' : ''}`}>
+        className={`${gaya} ${hapus ? 'pr-9' : ''} flex items-center justify-between gap-2 text-left cursor-pointer select-none disabled:cursor-not-allowed disabled:bg-stone-100 ${terbuka ? '!border-brand' : salah ? 'border-red-700' : ''}`}>
         <span className={`truncate ${terpilih ? 'text-stone-900 font-medium' : 'text-stone-500'}`}>{terpilih ? terpilih.label : placeholder}</span>
-        <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 flex-shrink-0 ${terbuka ? 'rotate-180' : ''}`} />
+        {!hapus && <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 flex-shrink-0 ${terbuka ? 'rotate-180' : ''}`} />}
       </button>
+      {hapus && <TombolHapusIsi label={`Hapus ${label || terpilih?.label || 'pilihan'}`} onClick={() => { onChange(''); pemicu.current?.focus(); }} />}
       {terbuka && createPortal(
         <>
           <div className="fixed inset-0 z-[100000]" onClick={(e) => { e.stopPropagation(); tutup(); }}></div>

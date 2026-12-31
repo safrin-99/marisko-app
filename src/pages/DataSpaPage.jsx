@@ -168,14 +168,9 @@ export default function DataSpaPage() {
           <div className="ui-card-header">
             <h3 className="ui-card-title shrink-0"><Table2 className="w-4 h-4 text-stone-500" /> Daftar SPA Tersimpan</h3>
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 w-full sm:w-auto min-w-0">
-              <PilihanDropdown ukuran="filter" value={leasing} onChange={(v) => { setLeasing(v); setHalaman(0); }} options={opsiLeasing} placeholder="Semua Leasing" className="w-full sm:w-48" />
-              <PilihanDropdown ukuran="filter" value={sales} onChange={(v) => { setSales(v); setHalaman(0); }} options={opsiSales} placeholder="Semua Sales" className="w-full sm:w-40" />
+              <PilihanDropdown ukuran="filter" value={leasing} onChange={(v) => { setLeasing(v); setHalaman(0); }} bisaDihapus options={opsiLeasing} placeholder="Semua Leasing" className="w-full sm:w-48" />
+              <PilihanDropdown ukuran="filter" value={sales} onChange={(v) => { setSales(v); setHalaman(0); }} bisaDihapus options={opsiSales} placeholder="Semua Sales" className="w-full sm:w-40" />
               <KolomCari value={ketikCari} onChange={setKetikCari} placeholder="Cari pemohon, BASTK..." className="w-full sm:w-56" />
-              {adaFilter && (
-                <button onClick={() => { setLeasing(''); setSales(''); setKetikCari(''); setHalaman(0); }} className="ui-btn-icon" title="Reset Filter">
-                  <X className="w-4 h-4" />
-                </button>
-              )}
             </div>
           </div>
 

@@ -71,7 +71,7 @@ function KartuAngka({ label, total, bulanIni, pembanding, labelPembanding, seriB
   );
 }
 
-function GrafikTren({ bulan, isLoading, catatanBulanIni }) {
+function GrafikTren({ bulan, isLoading, catatanBulanIni, tanpaBastk }) {
   // Batang tumbuh dari bawah setelah data tiba (langsung penuh bila "kurangi gerak")
   const [tumbuh, setTumbuh] = useState(false);
   useEffect(() => {
@@ -82,7 +82,7 @@ function GrafikTren({ bulan, isLoading, catatanBulanIni }) {
 
   const tertinggi = Math.max(1, ...bulan.flatMap((b) => [b.bastk, b.kwitansi]));
   const kosong = bulan.every((b) => !b.bastk && !b.kwitansi);
-  const ringkasan = bulan.map((b) => `${b.label}: ${formatAngka(b.bastk)} BASTK, ${formatAngka(b.kwitansi)} kwitansi`).join('; ');
+  const ringkasan = bulan.map((b) => `${b.label}: ${tanpaBastk ? '' : `${formatAngka(b.bastk)} BASTK, `}${formatAngka(b.kwitansi)} kwitansi`).join('; ');
   const tinggi = (nilai) => `${tumbuh ? Math.max(nilai ? 4 : 0, (nilai / tertinggi) * 85) : 0}%`;
 
   return (
@@ -90,7 +90,7 @@ function GrafikTren({ bulan, isLoading, catatanBulanIni }) {
       <div className="ui-card-header">
         <h3 className="ui-card-title"><BarChart3 className="w-4 h-4 text-stone-500" /> Tren 6 Bulan Terakhir</h3>
         <div className="flex items-center gap-4 text-xs font-medium text-stone-600">
-          <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-brand"></span>BASTK</span>
+          {!tanpaBastk && <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-brand"></span>BASTK</span>}
           <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-stone-900"></span>Kwitansi</span>
         </div>
       </div>
@@ -110,7 +110,7 @@ function GrafikTren({ bulan, isLoading, catatanBulanIni }) {
           <div role="img" aria-label={`Tren 6 bulan terakhir. ${ringkasan}.`} className="grid grid-cols-6 gap-2 sm:gap-4">
             {bulan.map((b, i) => (
               <div key={b.label} className="flex h-44 items-end justify-center gap-1 sm:gap-1.5">
-                {[{ nilai: b.bastk, warna: 'bg-brand' }, { nilai: b.kwitansi, warna: 'bg-stone-900' }].map((seri, j) => (
+                {[...(tanpaBastk ? [] : [{ nilai: b.bastk, warna: 'bg-brand' }]), { nilai: b.kwitansi, warna: 'bg-stone-900' }].map((seri, j) => (
                   <div key={j} className="flex h-full w-3.5 sm:w-6 flex-col items-center justify-end">
                     {/* Angka muncul setelah batangnya hampir penuh, bukan melayang di sumbu */}
                     <span
@@ -156,6 +156,8 @@ export default function DashboardPage() {
   const adminName = localStorage.getItem('adminName') || 'Admin';
   // SAKTI: Ambil Role dari localStorage untuk mengamankan Akses Cepat!
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
+  // KEUANGAN tidak punya akses BASTK: kartu dan grafiknya disembunyikan, supaya tidak tampil angka 0 yang menyesatkan
+  const tanpaBastk = userRole === 'KEUANGAN';
 
   const fetchDashboardData = async () => {
     // Pesan gagal sengaja tidak dihapus di sini: tetap tampil (dengan tombol berputar) selama mencoba lagi
@@ -273,8 +275,8 @@ export default function DashboardPage() {
 
       {!gagal && (<>
       {/* KARTU ANGKA — 2 kolom sampai layar lebar (xl) agar label & selisih tidak turun baris di laptop 1024px */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-6">
-        {KARTU.map((k) => (
+      <div className={`grid ${tanpaBastk ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 xl:grid-cols-4'} gap-3 sm:gap-6`}>
+        {KARTU.filter((k) => !(tanpaBastk && k.kunci === 'bastk')).map((k) => (
           <KartuAngka
             key={k.kunci}
             label={k.label}
@@ -290,7 +292,7 @@ export default function DashboardPage() {
       </div>
 
       {/* GRAFIK TREN */}
-      <GrafikTren bulan={bulanan} isLoading={muatAwal} catatanBulanIni={pembanding.catatan} />
+      <GrafikTren tanpaBastk={tanpaBastk} bulan={bulanan} isLoading={muatAwal} catatanBulanIni={pembanding.catatan} />
       </>)}
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
@@ -372,7 +374,7 @@ export default function DashboardPage() {
           <div className="p-3 flex flex-col gap-1">
 
             {/* SAKTI: HANYA ADMIN YANG BISA MELIHAT DAN MENGKLIK BASTK */}
-            {userRole !== 'KARYAWAN' && (
+            {!['KARYAWAN', 'KEUANGAN'].includes(userRole) && (
               <Link to="/bastk" className="w-full flex items-center justify-between h-11 px-3 mb-1.5 bg-brand hover:bg-brand-hover text-brand-fg rounded-lg transition-colors group/btn">
                 <div className="flex items-center gap-2.5">
                   <FileText className="w-4 h-4" />
@@ -383,7 +385,7 @@ export default function DashboardPage() {
             )}
 
             {/* Cuti & Izin untuk ADMIN dan KARYAWAN (akun POS tidak punya menu Cuti) */}
-            {userRole !== 'POS BUOL' && (
+            {!['POS BUOL', 'KEUANGAN'].includes(userRole) && (
               <Link to="/cuti" className="w-full flex items-center justify-between h-11 px-3 rounded-lg text-stone-700 hover:bg-stone-100 hover:text-stone-900 transition-colors group/btn">
                 <div className="flex items-center gap-2.5">
                   <CalendarDays className="w-4 h-4 text-stone-500" />

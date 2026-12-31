@@ -65,7 +65,8 @@ export default function Layout({ children }) {
         { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' }
       ]
     },
-    {
+    // SAKTI: KEUANGAN hanya Dashboard, Modul Keuangan, dan Print Station
+    ...(userRole === 'KEUANGAN' ? [] : [{
       title: "Modul Utama",
       items: [
         ...(userRole !== 'KARYAWAN' ? [{ path: '/bastk', icon: FileText, label: 'Dokumen BASTK' }] : []),
@@ -74,10 +75,10 @@ export default function Layout({ children }) {
         ...(userRole !== 'POS BUOL' ? [{ path: '/cuti', icon: CalendarDays, label: 'Cuti & Izin' }] : []),
         ...(userRole === 'ADMIN' ? [{ path: '/karyawan', icon: Users, label: 'Data Karyawan' }] : [])
       ]
-    }
+    }])
   ];
 
-  if (['ADMIN', 'POS BUOL'].includes(userRole)) {
+  if (['ADMIN', 'POS BUOL', 'KEUANGAN'].includes(userRole)) {
     menuSections.push(
       {
         title: "Modul Keuangan",

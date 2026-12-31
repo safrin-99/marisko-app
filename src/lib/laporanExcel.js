@@ -6,30 +6,30 @@ import { PENERIMAAN, POTONGAN, menitLembur, sisaCuti, upahLembur } from './gaji.
 import { GARIS, TENGAH, huruf as hurufDasar, isi as isiDasar, isiWarna, rumus } from './insentifExcel.js';
 import { kelompokJabatan } from './karyawan.js';
 
-const huruf = (lain) => hurufDasar({ name: 'Calibri', size: 11, ...lain });
-const isi = (ws, alamat, nilai, gaya = {}) => isiDasar(ws, alamat, nilai, { font: huruf(), ...gaya });
+export const huruf = (lain) => hurufDasar({ name: 'Calibri', size: 11, ...lain });
+export const isi = (ws, alamat, nilai, gaya = {}) => isiDasar(ws, alamat, nilai, { font: huruf(), ...gaya });
 const TEBAL = { style: 'medium', color: { argb: 'FF000000' } };
-const ANGKA = '#,##0;-#,##0;"-"';
+export const ANGKA = '#,##0;-#,##0;"-"';
 const W = Object.fromEntries(Object.entries({
   kuning: 'FFFFFF00', abu: 'FFBFBFBF', hadir: 'FFDAEEF3', krem: 'FFFFFFCC', merahMuda: 'FFFF99FF', ungu: 'FFFFCCFF', biru: 'FF00B0F0', merah: 'FFFF0000', oranye: 'FFFFC000',
   biruMuda: 'FFCCECFF', hijau: 'FFCCFF99', lembur: 'FF00FFFF', hitam: 'FF000000', penerimaan: 'FFFFFFCC', pengeluaran: 'FFC5D9F1', kepala: 'FFEBF1DE',
 }).map(([k, v]) => [k, isiWarna(v)]));
-const WARNA_KODE = { L: 'FFFFC000', C: 'FFFF99FF', CM: 'FFFF99FF', CML: 'FFFF99FF', S: 'FF92D050', I: 'FF00B0F0', IS: 'FF00B0F0', A: 'FFFF0000', AS: 'FFFF0000', IJK: 'FFCCC0DA', PD: 'FFFFFFFF', ID: 'FFFFFFFF', LMB: 'FF00FFFF', '?': 'FFFFFF00' };
+export const WARNA_KODE = { L: 'FFFFC000', C: 'FFFF99FF', CM: 'FFFF99FF', CML: 'FFFF99FF', S: 'FF92D050', I: 'FF00B0F0', IS: 'FF00B0F0', A: 'FFFF0000', AS: 'FFFF0000', IJK: 'FFCCC0DA', PD: 'FFFFFFFF', ID: 'FFFFFFFF', LMB: 'FF00FFFF', '?': 'FFFFFF00' };
 
 // 1 -> A, 27 -> AA
 export const kolom = (n) => { let s = ''; for (let x = n; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s; return s; };
 const POIN_KOLOM = 5.25; // lebar satu huruf Calibri 11, dalam poin
 
 // Landscape Legal: lebar disesuaikan lewat skala (bukan "muat satu halaman") supaya pemisah halaman tetap dipakai Excel
-function lembar(buku, nama, warna, lebar, { baku = 1, potret = false } = {}) {
+export function lembar(buku, nama, warna, lebar, { baku = 1, potret = false } = {}) {
   const skala = Math.min(100, Math.floor((100 * (potret ? 540 : 915)) / (lebar.reduce((t, w) => t + w, 0) * POIN_KOLOM + lebar.length * 3.75)));
   const ws = buku.addWorksheet(nama, { properties: { tabColor: { argb: warna } }, pageSetup: { paperSize: 5, orientation: potret ? 'portrait' : 'landscape', scale: skala, horizontalCentered: true, margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } } });
   lebar.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
   ws.pageSetup.printTitlesRow = `1:${baku}`;
   return { ws, tinggiHalaman: ((potret ? 950 : 554) * 100) / skala };
 }
-const gabung = (ws, dari, sampai, nilai, gaya) => { if (dari !== sampai) ws.mergeCells(`${dari}:${sampai}`); isi(ws, dari, nilai, gaya); };
-const bingkai = (ws, awal, akhir, dariKolom, sampaiKolom) => {
+export const gabung = (ws, dari, sampai, nilai, gaya) => { if (dari !== sampai) ws.mergeCells(`${dari}:${sampai}`); isi(ws, dari, nilai, gaya); };
+export const bingkai = (ws, awal, akhir, dariKolom, sampaiKolom) => {
   for (let k = dariKolom; k <= sampaiKolom; k += 1) {
     const atas = ws.getCell(awal, k), bawah = ws.getCell(akhir, k);
     atas.border = { ...atas.border, top: TEBAL }; bawah.border = { ...bawah.border, bottom: TEBAL };
@@ -39,8 +39,8 @@ const bingkai = (ws, awal, akhir, dariKolom, sampaiKolom) => {
     kiri.border = { ...kiri.border, left: TEBAL }; kanan.border = { ...kanan.border, right: TEBAL };
   }
 };
-const JUDUL = { alignment: { ...TENGAH, wrapText: true } };
-const catat = (ws, no, kolomAkhir, daftar) => {
+export const JUDUL = { alignment: { ...TENGAH, wrapText: true } };
+export const catat = (ws, no, kolomAkhir, daftar) => {
   for (const [i, teks] of daftar.entries()) gabung(ws, `A${no + i}`, `${kolomAkhir}${no + i}`, teks, { border: {}, font: huruf({ bold: i === 0, color: { argb: 'FFC00000' } }), alignment: { vertical: 'middle', horizontal: 'left' } });
   return no + daftar.length;
 };

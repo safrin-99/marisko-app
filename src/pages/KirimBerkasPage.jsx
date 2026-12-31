@@ -119,7 +119,9 @@ export default function KirimBerkasPage() {
       setModal({ isOpen: true, type: 'error', title: 'Foto Melebihi Batas', message: `${dipilih ? dipilih.nama_kategori : 'Pengajuan ini'} memakai paling banyak ${maksFoto} foto. ${gambar.length - dipakai.length} foto tidak ditambahkan.` });
     }
   };
-  const ubahKolom = (k, nilai) => setDataForm((d) => ({ ...d, [k.kunci]: k.jenis === 'teks' ? nilai.toUpperCase() : rapikanNilai(k, nilai) }));
+  // SAKTI: Teks disimpan apa adanya selama diketik dan hanya TAMPIL kapital lewat CSS. Mengubahnya di tengah ketikan membuat keyboard HP
+  // menghapus atau mengulang kata saat spasi ditekan. Huruf kapital yang sebenarnya dipasang bersihkanForm saat disimpan.
+  const ubahKolom = (k, nilai) => setDataForm((d) => ({ ...d, [k.kunci]: k.jenis === 'teks' ? nilai : rapikanNilai(k, nilai) }));
   // Pemohon & STNK: foto #1 = KTP Pemohon, #2 = KTP STNK/BPKB — tombol tukar bila terbalik
   const tukarUrutan = () => setFoto((lama) => (lama.length === 2 ? [lama[1], lama[0]] : lama));
   const putar = (id, arah) => setFoto((lama) => lama.map((f) => (f.id === id ? { ...f, putaran: (f.putaran + arah + 4) % 4 } : f)));
@@ -320,10 +322,11 @@ export default function KirimBerkasPage() {
                 type="text"
                 autoComplete="name"
                 value={namaPengirim}
-                onChange={(e) => setNamaPengirim(e.target.value.toUpperCase())}
+                autoCapitalize="characters"
+                onChange={(e) => setNamaPengirim(e.target.value)}
                 placeholder="Tulis nama Anda, mis. WIDYA"
                 disabled={mengirim}
-                className="ui-input"
+                className="ui-input uppercase placeholder:normal-case"
               />
               <p className="mt-1.5 text-xs text-stone-500">Akun dipakai bersama, jadi pilih bagian dan tulis nama Anda. Keduanya diingat di perangkat ini.</p>
             </div>
@@ -448,13 +451,14 @@ export default function KirimBerkasPage() {
                         type={k.jenis === 'hp' ? 'tel' : 'text'}
                         inputMode={k.jenis === 'hp' ? 'tel' : k.jenis === 'teks' ? undefined : 'numeric'}
                         autoComplete="off"
+                        autoCapitalize={k.jenis === 'teks' ? 'characters' : undefined}
                         value={k.otomatis ? hitungTotal(dataForm) : (dataForm[k.kunci] || '')}
                         readOnly={k.otomatis}
                         onChange={(e) => ubahKolom(k, e.target.value)}
                         placeholder={k.contoh}
                         disabled={mengirim}
                         aria-invalid={isianKosong.has(k.kunci) || undefined}
-                        className={`ui-input ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''} ${isianKosong.has(k.kunci) ? '!border-red-500 !bg-red-50' : ''}`}
+                        className={`ui-input ${k.jenis === 'teks' ? 'uppercase placeholder:normal-case' : ''} ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''} ${isianKosong.has(k.kunci) ? '!border-red-500 !bg-red-50' : ''}`}
                       />
                       {isianKosong.has(k.kunci) && <p className="mt-1 text-xs font-semibold text-red-600">Wajib diisi</p>}
                     </div>

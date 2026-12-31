@@ -8,15 +8,17 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/insentifExcel.test.js src/lib/cari.test.js src/lib/karyawan.test.js src/lib/periode.test.js src/lib/qlola.test.js src/lib/marketing.test.js src/lib/marketingExcel.test.js src/lib/laporanExcel.test.js"
+    "test": "node --test src/lib/absensi.test.js src/lib/gaji.test.js src/lib/penjualan.test.js src/lib/insentif.test.js src/lib/insentifExcel.test.js src/lib/cari.test.js src/lib/karyawan.test.js src/lib/periode.test.js src/lib/qlola.test.js src/lib/marketing.test.js src/lib/marketingExcel.test.js src/lib/laporanExcel.test.js src/lib/dasbor.test.js"
   },
   "dependencies": {
     "@e965/xlsx": "0.20.3",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.2",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
     "@supabase/supabase-js": "^2.103.3",
     "@tailwindcss/vite": "^4.2.2",
     "exceljs": "^4.4.0",
-    "jszip": "^3.10.1",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^1.8.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",

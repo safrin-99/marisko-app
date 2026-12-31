@@ -66,35 +66,28 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50 p-4 sm:p-6 relative">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-latar p-4 sm:p-6 relative">
 
-      {/* Card Utama Login (Rasio 50:50) */}
-      <div className="w-full max-w-4xl bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden flex flex-col md:flex-row relative z-10 animate-page-in motion-reduce:animate-none">
+      <div className="w-full max-w-5xl bg-white rounded-3xl shadow-2xl shadow-stone-950/10 overflow-hidden flex flex-col md:flex-row md:min-h-[560px] relative animate-page-in motion-reduce:animate-none">
 
           {/* SISI KIRI - BRANDING */}
-          <div className="w-full md:w-1/2 bg-stone-900 p-10 lg:p-12 flex-col justify-center relative overflow-hidden hidden md:flex">
-
-            <div className="relative z-10">
-              <div className="w-12 h-12 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-semibold text-xl mb-8">M</div>
-
-              <h1 className="text-3xl lg:text-[34px] font-semibold text-white tracking-tight leading-tight">
-                  Sistem HRIS & <br/><span className="inline-block mt-1 px-2 rounded-lg bg-brand text-brand-fg">Keuangan</span>
-              </h1>
-
-              <p className="text-stone-300 mt-4 text-[15px] leading-relaxed max-w-sm">
-                  Platform Enterprise untuk mengelola BASTK, Kwitansi, Nota, dan Laporan Keuangan secara terpusat.
-              </p>
+          <div className="w-full md:w-[46%] bg-stone-900 p-10 lg:p-12 flex-col justify-between relative overflow-hidden hidden md:flex">
+            <img src="/logo-192.png" alt="Logo Marisko Perkasa" width="112" height="112" className="w-28 h-28 rounded-full ring-1 ring-white/15" />
+            <div>
+              <p className="text-4xl lg:text-[44px] font-extrabold text-white tracking-[-0.03em] leading-[1.08] text-balance">Semua urusan dealer di satu tempat</p>
+              <p className="text-stone-300 mt-5 text-[15px] leading-relaxed max-w-sm">Penjualan, dokumen, kwitansi, absensi, dan gaji CV. Marisko Perkasa.</p>
+              <span aria-hidden="true" className="block mt-8 h-1.5 w-16 rounded-full bg-brand"></span>
             </div>
           </div>
 
           {/* SISI KANAN - FORM LOGIN */}
-          <div className="w-full md:w-1/2 p-8 sm:p-10 lg:p-12 flex flex-col justify-center bg-white">
+          <div className="w-full md:w-[54%] p-7 sm:p-10 lg:p-14 flex flex-col justify-center bg-white">
 
             <div className="text-center md:text-left mb-8">
               <div className="flex justify-center mb-6 md:hidden">
-                <div className="w-11 h-11 bg-brand rounded-xl flex items-center justify-center text-brand-fg font-semibold text-lg">M</div>
+                <img src="/logo-192.png" alt="Logo Marisko Perkasa" width="88" height="88" className="w-22 h-22 rounded-full" />
               </div>
-              <h2 className="text-2xl lg:text-[28px] font-semibold text-stone-900 tracking-tight">Masuk ke MARISKO.APP</h2>
+              <h2 className="text-2xl lg:text-[30px] font-extrabold text-stone-900 tracking-[-0.025em]">Masuk ke MARISKO.APP</h2>
               <p className="text-stone-600 mt-1 text-[15px]">Gunakan email dan kata sandi akun Anda</p>
             </div>
 

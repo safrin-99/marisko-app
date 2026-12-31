@@ -26,11 +26,12 @@ export const saringBaris = (baris, saring, kecuali = []) => {
   return syarat.length ? baris.filter((r) => syarat.every(([d, nilai]) => DIMENSI[d](r) === nilai)) : baris;
 };
 
-// Kelompok terbanyak di atas; jumlah yang sama diurutkan menurut nama, yang kosong paling bawah
+// Kelompok terbanyak di atas; jumlah yang sama diurutkan menurut nama, yang kosong paling bawah.
+// Kunci bisa berupa angka (tenor), jadi selalu dibandingkan sebagai teks.
 export function kelompokkan(baris, ambil) {
   const peta = new Map();
   for (const r of baris) { const k = ambil(r); if (peta.has(k)) peta.get(k).push(r); else peta.set(k, [r]); }
-  return [...peta].map(([kunci, isi]) => ({ kunci, unit: jumlah(isi), otr: jumlahOtr(isi), isi })).sort((a, z) => z.unit - a.unit || (a.kunci || '\uffff').localeCompare(z.kunci || '\uffff'));
+  return [...peta].map(([kunci, isi]) => ({ kunci, unit: jumlah(isi), otr: jumlahOtr(isi), isi })).sort((a, z) => z.unit - a.unit || String(a.kunci || '\uffff').localeCompare(String(z.kunci || '\uffff'), 'id', { numeric: true }));
 }
 
 const rata = (isi, kolom) => {
@@ -87,7 +88,7 @@ export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [
     pekerjaan: kelompokkan(hasil, (r) => besar(r.pekerjaan)),
     warna: kelompokkan(hasil, (r) => besar(r.warna)),
     tenor: kelompokkan(kredit, (r) => r.tenor || 0),
-    terbaru: [...hasil].sort((a, z) => z.tanggal_bastk.localeCompare(a.tanggal_bastk) || z.id - a.id).slice(0, 6),
+    terbaru: [...hasil].sort((a, z) => z.tanggal_bastk.localeCompare(a.tanggal_bastk) || String(z.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 6),
   };
 }
 

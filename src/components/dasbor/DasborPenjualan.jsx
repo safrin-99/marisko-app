@@ -18,7 +18,7 @@ const akhirBulan = (bulan) => { const [t, b] = bulan.split('-').map(Number); ret
 // Penjualan 13 bulan sampai `sampai` diambil sekaligus, jadi ganti bulan dan saringan tidak perlu menunggu server
 async function muatPenjualan(sampai) {
   const [baris, sales, target] = await Promise.all([
-    ambilSemua(() => supabase.from('spa_penjualan').select('id, kategori, tanggal_bastk, leasing, unit, jenis_motor, warna, kecamatan, pekerjaan, otr, dp_stor, tenor, angsuran, nama_sales, pemohon').gte('tanggal_bastk', `${bulanMundur(sampai, 12)}-01`).lte('tanggal_bastk', akhirBulan(sampai)).order('id')),
+    ambilSemua(() => supabase.from('spa_penjualan').select('id, kategori, tanggal_bastk, leasing, unit, jenis_motor, warna, kecamatan, pekerjaan, otr, dp_stor, tenor, angsuran, nama_sales, pemohon, created_at').gte('tanggal_bastk', `${bulanMundur(sampai, 12)}-01`).lte('tanggal_bastk', akhirBulan(sampai)).order('id')),
     ambilSemua(() => supabase.from('penjualan_sales').select('nama, target').order('nama')),
     ambilSemua(() => supabase.from('penjualan_target').select('bulan, kategori, target').order('bulan', { ascending: false }).order('kategori')),
   ]);

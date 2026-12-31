@@ -74,3 +74,16 @@ test('sebutan', () => {
   assert.equal(judulKata('LEOK II'), 'Leok II'); assert.equal(judulKata('IRT'), 'IRT'); assert.equal(judulKata('KARYAWAN SWASTA'), 'Karyawan Swasta');
   assert.equal(rupiahPendek(6241750000), '6,24 miliar'); assert.equal(rupiahPendek(1164783), '1,2 juta'); assert.equal(rupiahPendek(950), '950');
 });
+
+test('tenor yang jumlahnya sama tidak menggagalkan dasbor, dan data kosong tetap terbaca', () => {
+  const baris = [36, 36, 29, 9, 18, 11, 0, null].map((tenor) => jual('2026-12-03', { tenor }));
+  baris.push(jual('2026-12-04', { leasing: null, jenis_motor: null, kecamatan: null, nama_sales: null, pekerjaan: null, warna: null, otr: null, unit: null, tenor: null, angsuran: null, dp_stor: null }));
+  const D = hitungDasbor({ baris, bulan: '2026-12', hariIni: '2026-12-31' });
+  assert.deepEqual(ringkas(D.tenor), [[0, 3], [36, 2], [9, 1], [11, 1], [18, 1], [29, 1]]);
+  assert.equal(D.unit, 9);
+});
+
+test('penjualan terbaru: tanggal lalu waktu dicatat, dengan id teks seperti di database', () => {
+  const baris = [jual('2026-12-30', { id: 'b-1', created_at: '2026-12-30T01:00:00Z' }), jual('2026-12-30', { id: 'a-2', created_at: '2026-12-30T05:00:00Z' }), jual('2026-12-31', { id: 'c-3', created_at: '2026-12-31T01:00:00Z' })];
+  assert.deepEqual(hitungDasbor({ baris, bulan: '2026-12', hariIni: '2026-12-31' }).terbaru.map((r) => r.id), ['c-3', 'a-2', 'b-1']);
+});

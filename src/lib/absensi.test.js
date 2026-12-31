@@ -187,7 +187,7 @@ test('slip gaji: baris nomor kolom, baris kosong, dan TOTAL dilewati', () => {
 test('sesi tanpa potongan: absen tetap wajib, telat tidak dipotong dan tidak diperingatkan', () => {
   const bebas = { pagi: { batas: '08:15', potongan: 0 }, siang: { batas: '13:30', potongan: 0 }, sore: { batas: '17:00', potongan: 10000 } };
   const tgl = daftarTanggal('2026-12'), jam = Object.fromEntries(tgl.map((t, i) => [`a|${t}`, i === 1 ? ['08:05', '17:00'] : ['08:05', '14:40', '17:00']]));
-  const hasil = hitungBulan({ jam, koreksi: {}, hari: {}, cuti: {}, dasar: {}, mesinOrang: {} }, '2026-12', [{ id: 'a', gaji: 0, aturan: bebas }]), { n, kode } = hasil.baris[0];
+  const hasil = hitungBulan({ jam, koreksi: {}, hari: {}, cuti: {}, dasar: {}, mesinOrang: { a: ['INDUK'] }, akhirMesin: { INDUK: { tanggal: '2026-12-31', sore: true } } }, '2026-12', [{ id: 'a', gaji: 0, aturan: bebas }]), { n, kode } = hasil.baris[0];
   assert.equal(kode[1].siang, '?'); // tidak absen siang tetap ditanyakan
   assert.deepEqual([n.siang > 20, n.potTelat, n.periksa], [true, 0, 1]);
   assert.deepEqual(daftarTelat(hasil, '2026-12', jam).orang[0].selalu, []);

@@ -238,11 +238,12 @@ export async function muatLaporan(bulan) {
 
 // Gaji satu bulan ('YYYY-MM'). Terkunci = angka yang disimpan saat dikunci, tidak dihitung ulang.
 export async function muatGaji(bulan) {
-  const tgl = daftarTanggal(bulan), awal = tgl[0];
-  const [kunci, absen, lembur, isian, insentif] = await Promise.all([
+  const tgl = daftarTanggal(bulan), awal = tgl[0], akhirTahun = bulan.endsWith('-12');
+  const [kunci, absen, lembur, isian, insentif, cuti] = await Promise.all([
     muatKunci(awal), muatAbsen(awal, tgl.at(-1)), muatLembur(awal),
     ambilSemua(() => supabase.from('payroll_gaji').select('*').eq('bulan', awal).order('karyawan_id')),
     muatInsentif(bulan),
+    akhirTahun ? muatCutiSetahun(Number(bulan.slice(0, 4))) : null,
   ]);
   if (kunci) return { kunci, baris: kunci.rincian.map((r) => ({ ...r, otomatis: {}, isian: {} })), peringatan: [], periode: insentif.periode };
 
@@ -255,8 +256,10 @@ export async function muatGaji(bulan) {
   const orang = absen.orang.filter((o) => o.aktif || upah[o.id] || insentif.perKaryawan[o.id]?.total || kanvas[o.id] || isianOrang[o.id]);
   const { baris: rekap, catatan } = hitungBulan(absen, bulan, orang);
   const mkt = Object.fromEntries(hitungMarketing({ baris: rekap, insentif: insentif.perKaryawan, kanvas, aturan: aturanMkt }).map((m) => [m.o.id, m]));
+  // SAKTI: Sisa cuti setahun dibayar sekali, di gaji Desember. Yang sudah berhenti tidak dibayar, sama dengan Rekap Cuti.
+  const sisaCutiOrang = Object.fromEntries((cuti?.baris || []).filter((o) => !sudahKeluar(o, tgl.at(-1))).map((o) => [o.id, o.dibayar]));
   const baris = rekap.map(({ o, n, kode }) => {
-    const otomatis = { gaji_pokok: gajiSejakMasuk(o.gaji, tglGaji, o.tanggal_masuk, o.tanggal_keluar).gaji, lembur: upah[o.id] || 0, insentif_penjualan: insentif.perKaryawan[o.id]?.total || 0, reward_kehadiran: mkt[o.id]?.reward.nilai || 0, uang_canvasing: kanvas[o.id]?.tambah || 0, pot_lain: kanvas[o.id]?.potong || 0, pot_bpjs: o.bpjs, pot_izin: n.potIzin, pot_alpa: n.potAlpa, pot_telat: n.potTelat };
+    const otomatis = { gaji_pokok: gajiSejakMasuk(o.gaji, tglGaji, o.tanggal_masuk, o.tanggal_keluar).gaji, lembur: upah[o.id] || 0, insentif_penjualan: insentif.perKaryawan[o.id]?.total || 0, reward_kehadiran: mkt[o.id]?.reward.nilai || 0, uang_canvasing: kanvas[o.id]?.tambah || 0, sisa_cuti: sisaCutiOrang[o.id] || 0, pot_lain: kanvas[o.id]?.potong || 0, pot_bpjs: o.bpjs, pot_izin: n.potIzin, pot_alpa: n.potAlpa, pot_telat: n.potTelat };
     const manual = isianOrang[o.id] || {};
     return { karyawan_id: o.id, nama: o.nama, jabatan: o.jabatan, status_kerja: o.status_kerja, ...hitungGaji(otomatis, manual), otomatis, isian: manual, periksa: kode.filter((h) => h.periksa).length };
   });
@@ -281,6 +284,7 @@ export async function muatGaji(bulan) {
     catatan.belumAda.length > 0 && { teks: `Absen baru sampai ${labelTanggal(catatan.sampai)}. Unggah ulang setelah bulan selesai.`, ke: '/payroll/absensi', tautan: 'Unggah absen' },
     rewardTunda.length > 0 && { teks: `Reward kehadiran belum dihitung karena absennya belum diputuskan: ${rewardTunda.join(', ')}.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
     periksa > 0 && { teks: `${periksa} absen kosong belum diputuskan dan belum dipotong.`, ke: '/payroll/rekap', tautan: 'Buka Rekap Absen' },
+    akhirTahun && { teks: 'Gaji Sisa Cuti dibayar di gaji Desember dan diambil dari Rekap Cuti. Pastikan jatah dan cuti yang terpakai sudah benar sebelum gaji dikunci.', ke: '/payroll/cuti', tautan: 'Buka Rekap Cuti' },
     tengahBulan.length > 0 && { teks: `Gaji pokok dihitung selama masa kerja: ${tengahBulan.join('; ')}. Ubah lewat Isi bila dibayar berbeda.` },
     tanpaGaji.length > 0 && { teks: `Tidak ikut dihitung karena gajinya belum diisi: ${tanpaGaji.join(', ')}.`, ke: '/payroll/master', tautan: 'Buka Master Gaji' },
     minus.length > 0 && { teks: `Potongan lebih besar dari penerimaan: ${minus.join(', ')}.` },

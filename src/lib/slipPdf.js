@@ -63,6 +63,8 @@ function gambarSlip(doc, slip, bulan, { x0, y0, skala, logo, pakaiHuruf }) {
   kotak(0, 0, LEBAR, 124, W.arang);
   miring(612, 0, 26, 124, W.merahLogo); miring(650, 0, 8, 124, W.putih);
   kotak(0, 124, LEBAR, 4, W.merahLogo);
+  // Cincin putih tipis, supaya logo yang hitam tidak menyatu dengan latarnya
+  if (logo) { doc.setFillColor(...W.putih); doc.circle(X(TEPI + 46), Y(62), 48.2 * skala, 'F'); }
   if (logo) doc.addImage(logo, 'PNG', X(TEPI), Y(16), 92 * skala, 92 * skala, 'logo', 'FAST');
   const kiri = logo ? 130 : TEPI;
   teks(KOP.nama, kiri, 48, { gaya: 'hitam', ukuran: 27, warna: W.putih, lebar: 440 });

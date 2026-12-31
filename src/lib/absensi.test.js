@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat, akhirPerMesin, KODE_HARI, KODE_SESI } from './absensi.js';
+import { bacaLaporanMesin, jamPerSesi, kodeHari, hitungRekap, jumlahHari, hariMinggu, susunAturan, hitungBulan, daftarTelat, daftarTanggal, akhirPerMesin, KODE_HARI, KODE_SESI } from './absensi.js';
 import { bacaSlipGaji } from './slipGaji.js';
 
 // Semua nama dan angka di sini karangan.
@@ -182,4 +182,13 @@ test('slip gaji: baris nomor kolom, baris kosong, dan TOTAL dilewati', () => {
   ]);
   assert.equal(s.periode, 'Januari 2024');
   assert.deepEqual(s.baris.map((b) => [b.nama, b.status_kerja, b.gaji_pokok, b.pot_bpjs]), [['BUDI CONTOH', 'TETAP', 2000000, 82000], ['ANI', 'KONTRAK', 0, 0]]);
+});
+
+test('sesi tanpa potongan: absen tetap wajib, telat tidak dipotong dan tidak diperingatkan', () => {
+  const bebas = { pagi: { batas: '08:15', potongan: 0 }, siang: { batas: '13:30', potongan: 0 }, sore: { batas: '17:00', potongan: 10000 } };
+  const tgl = daftarTanggal('2026-12'), jam = Object.fromEntries(tgl.map((t, i) => [`a|${t}`, i === 1 ? ['08:05', '17:00'] : ['08:05', '14:40', '17:00']]));
+  const hasil = hitungBulan({ jam, koreksi: {}, hari: {}, cuti: {}, dasar: {}, mesinOrang: {} }, '2026-12', [{ id: 'a', gaji: 0, aturan: bebas }]), { n, kode } = hasil.baris[0];
+  assert.equal(kode[1].siang, '?'); // tidak absen siang tetap ditanyakan
+  assert.deepEqual([n.siang > 20, n.potTelat, n.periksa], [true, 0, 1]);
+  assert.deepEqual(daftarTelat(hasil, '2026-12', jam).orang[0].selalu, []);
 });

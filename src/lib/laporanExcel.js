@@ -54,8 +54,8 @@ const tanggalPendek = (t) => t.split('-').reverse().join('/');
 const ketKerja = (o, tgl) => [o.tanggal_masuk > tgl[0] && `MULAI ${tanggalPendek(o.tanggal_masuk)}`, o.tanggal_keluar && o.tanggal_keluar <= tgl.at(-1) && `KELUAR ${tanggalPendek(o.tanggal_keluar)}`].filter(Boolean);
 
 function sheetAbsen(buku, { nama, warna, judul, baris, tgl, hari, lemburOrang, sisa, ket, periksa }) {
-  // Tarif ditulis di judul bila sama untuk semua orang di lembar ini, seperti "Rp. 10.000" di Excel dealer
-  const tarifUmum = (s) => { const t = [...new Set(baris.map(({ o }) => o.aturan[s]?.potongan).filter((x) => x !== undefined))]; return t.length === 1 && t[0] ? ` --- Rp. ${t[0].toLocaleString('id-ID')}` : ''; };
+  // Tarif ditulis di judul bila sama untuk semua yang dipotong di lembar ini (yang Rp0 ditulis di KET.), seperti "Rp. 10.000" di Excel dealer
+  const tarifUmum = (s) => { const t = [...new Set(baris.map(({ o }) => o.aturan[s]?.potongan).filter(Boolean))]; return t.length === 1 ? ` --- Rp. ${t[0].toLocaleString('id-ID')}` : ''; };
   const n = tgl.length, H = 4, K = (i) => kolom(H + n + i); // K(0) = kolom pertama setelah tanggal
   const { ws, tinggiHalaman } = lembar(buku, nama, warna, [5, 27, 8, ...Array(n).fill(4.6), 9, 15, 14, 14, 10, 11, 11, 11, 11, 13, 12, 12, 12, 13, 22], { baku: 2 });
   const dua = { border: { left: GARIS, right: GARIS, top: TEBAL, bottom: GARIS } };
@@ -105,7 +105,7 @@ function sheetAbsen(buku, { nama, warna, judul, baris, tgl, hari, lemburOrang, s
     bagian(11, rumus(`ROUND(${c(9)}*(${c(4)}*10%+${c(5)}*5%),0)`, j.potAlpa), { numFmt: ANGKA });
     bagian(12, rumus(`${c(6)}*${tarif('pagi')}+${c(7)}*${tarif('siang')}+${c(8)}*${tarif('sore')}`, j.potTelat), { numFmt: ANGKA });
     bagian(13, rumus(`SUM(${c(10)}:${c(12)})`, j.total), { fill: W.hijau, numFmt: ANGKA, font: huruf({ bold: true }) });
-    bagian(14, ket(o), { ...JUDUL, font: huruf({ size: 10 }) });
+    bagian(14, ket(o, j), { ...JUDUL, font: huruf({ size: 10 }) });
     bingkai(ws, awal, akhir, 1, H + n + 14);
     total.push(awal); no = akhir + 1;
   });
@@ -247,9 +247,10 @@ export function buatLaporan(ExcelJS, { data, bulan, judul }) {
     kelompokLembur.get(l.karyawan_id).push(l);
   }
   const sisa = Object.fromEntries(cuti.map((c) => [c.id, c.jatah - c.dipakai_lain - c.perBulan.slice(0, sampaiBulan).reduce((t, x) => t + x, 0)]));
-  const ket = (o) => {
+  const ket = (o, n) => {
+    const bebas = SESI.filter(({ kunci }) => n[kunci] && !o.aturan[kunci]?.potongan).map(({ kunci }) => kunci.toUpperCase());
     const jual = insentif.perKaryawan[o.id], target = kelompokJabatan(o.jabatan) === 'CS' && jual?.bagian === 'CS' && (jual.bonus > 0 ? 'TARGET' : 'TIDAK TARGET');
-    return [target, absen.dasar[o.id]?.keterangan, ...ketKerja(o, tgl), o.tanpaMesin && 'TANPA MESIN ABSEN'].filter(Boolean).join(', ') || undefined;
+    return [target, absen.dasar[o.id]?.keterangan, ...ketKerja(o, tgl), o.tanpaMesin && 'TANPA MESIN ABSEN', bebas.length && `TELAT ${bebas.join(' & ')} TIDAK DIPOTONG`].filter(Boolean).join(', ') || undefined;
   };
   // Marketing punya hitungan sendiri, jadi tidak dicampur dengan rekap utama. Koordinatornya ikut rekap utama seperti di Excel dealer.
   const marketing = ({ o }) => /^MARKETING/.test((o.jabatan || '').toUpperCase());

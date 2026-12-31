@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaTanggal, bacaSheetPenjualan, periksaImpor, siapSimpan, hitungLaporan, tebakKaryawan } from './penjualan.js';
+import { bacaTanggal, bacaSheetPenjualan, periksaImpor, siapSimpan, hitungLaporan, isianTarget, susunTarget, tebakKaryawan } from './penjualan.js';
 
 // Semua nama, nomor, dan angka di file ini karangan.
 const KEPALA = ['No', 'NO BASTK', 'TANGGAL BASTK', 'LEASING', 'NIK', 'PEMOHON', 'NAMA STNK', 'NP. HP', '', 'PEKERJAAN NAMA STNK', 'ALAMAT', '', 'UNIT', 'JENIS MOTOR', 'NO. RANGKA', 'NO. MESIN', 'TYPE', 'WARNA', 'OTR', 'DP STOR', 'DP GROSS', 'JANGKA WAKTU (BLN)', 'ANGSURAN', 'SUBSIDI', 'SALES', 'Selisih Gross - Stor', 'KETERANGAN'];
@@ -129,4 +129,16 @@ test('saran karyawan hanya bila tepat satu yang cocok', () => {
   assert.equal(tebakKaryawan('MILA', k)?.id, '1');
   assert.equal(tebakKaryawan('WANDA', k), null);
   assert.equal(tebakKaryawan('XX', k), null);
+});
+
+test('target bulanan: Dealer Induk adalah sisanya, Marketing tidak menambah total', () => {
+  const t = susunTarget({ total: 100, buol: 20, lakea: 10, marketing: 30 });
+  assert.equal(t.induk, 70);
+  assert.deepEqual(isianTarget(t.baris), { total: 100, buol: 20, lakea: 10, marketing: 30 });
+  const jual = (kategori, nama_sales) => ({ kategori, nama_sales, leasing: 'FIF', unit: 1, tanggal_bastk: '2026-12-01', otr: 1 });
+  const L = hitungLaporan({ bulan: '2026-12', baris: [jual('BASTK INDUK', 'ANI'), jual('BASTK INDUK', 'BUDI'), jual('BASTK POS BUOL', 'BUDI')], sales: [{ nama: 'BUDI', bagian: 'MARKETING' }, { nama: 'ANI', bagian: 'CS' }], target: t.baris });
+  assert.equal(L.target, 100); assert.deepEqual(L.marketing, { unit: 1, target: 30 });
+  assert.match(susunTarget({ total: 0, buol: 0, lakea: 0, marketing: 0 }).galat, /total/);
+  assert.match(susunTarget({ total: 10, buol: 9, lakea: 9, marketing: 0 }).galat, /Pos/);
+  assert.match(susunTarget({ total: 100, buol: 20, lakea: 10, marketing: 80 }).galat, /70 unit/);
 });

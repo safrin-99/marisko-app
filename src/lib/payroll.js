@@ -39,6 +39,13 @@ export const pesanGagal = (error, cadangan) => {
   return cadangan;
 };
 
+// Target penjualan yang berlaku: bulan itu sendiri, atau bulan terakhir sebelumnya yang sudah diatur. Kosong bila belum pernah diatur.
+export async function muatTarget(bulan) {
+  const { data, error } = await supabase.from('penjualan_target').select('bulan, kategori, target').lte('bulan', `${bulan}-01`).order('bulan', { ascending: false }).limit(4);
+  if (error) throw error;
+  return data.filter((x) => x.bulan === data[0].bulan);
+}
+
 export const muatKaryawan = () => ambilSemua(() => supabase.from('karyawan').select('id, nama, jabatan, tanggal_masuk, tanggal_keluar, status_kerja').order('nama').order('id'));
 
 // Muat data satu halaman dan muat ulang saat `kunci` (bulan/tahun) berganti. `muat` harus fungsi tetap di luar komponen.

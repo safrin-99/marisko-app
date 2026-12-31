@@ -8,6 +8,18 @@ export const LEASING_SINGKAT = { FIF: 'FIF', ADIRA: 'ADMF', MANDALA: 'ADIRA DH M
 export const singkatLeasing = (l) => LEASING_SINGKAT[l] || l || 'Belum diisi';
 export const BAGIAN = [{ value: 'CS', label: 'Counter Sales' }, { value: 'MARKETING', label: 'Marketing' }, { value: 'STAF', label: 'Staf' }, { value: 'KANTOR', label: 'Kantor' }];
 export const TARGET_CS = 12;
+// Bagian dari target Dealer Induk (SQL 31), jadi tidak pernah ditambahkan ke total dealer
+export const TARGET_MARKETING = 'MARKETING INDUK';
+
+// Isian target sebulan: total dealer, dua Pos, dan Marketing. Dealer Induk adalah sisanya.
+export const isianTarget = (target) => { const t = (k) => target.find((x) => x.kategori === k)?.target || 0, [induk, buol, lakea] = DAFTAR_KATEGORI.map(t); return { total: induk + buol + lakea, buol, lakea, marketing: t(TARGET_MARKETING) }; };
+export function susunTarget({ total, buol, lakea, marketing }) {
+  const induk = total - buol - lakea;
+  if (!total) return { galat: 'Isi target total dealer.' };
+  if (induk < 0) return { galat: 'Target kedua Pos melebihi target total dealer.' };
+  if (marketing > induk) return { galat: `Target Marketing Induk melebihi target Dealer Induk (${induk} unit).` };
+  return { induk, baris: [...DAFTAR_KATEGORI.map((kategori, i) => ({ kategori, target: [induk, buol, lakea][i] })), { kategori: TARGET_MARKETING, target: marketing }] };
+}
 
 const rapi = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
 const besar = (x) => { const t = rapi(x).toUpperCase(); return t === '-' || t === '0' ? '' : t; };
@@ -151,7 +163,8 @@ export function hitungLaporan({ bulan, baris, sales, target }) {
   return {
     unit: jumlah(baris),
     otr: baris.reduce((n, r) => n + (r.otr || 0), 0),
-    target: target.reduce((n, x) => n + x.target, 0),
+    target: isianTarget(target).total,
+    marketing: { unit: jumlah(baris.filter((r) => r.kategori === 'BASTK INDUK' && atur.get(nama(r))?.bagian === 'MARKETING')), target: isianTarget(target).marketing },
     lokasi: DAFTAR_KATEGORI.map((kategori) => ({ kategori, unit: jumlah(baris.filter((r) => r.kategori === kategori)), target: target.find((x) => x.kategori === kategori)?.target || 0 })),
     leasing: jenisLeasing.map((kunci) => ({ kunci, unit: jumlah(baris.filter((r) => (r.leasing || '') === kunci)) })),
     sales: daftarSales.map((n) => {

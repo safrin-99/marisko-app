@@ -1,6 +1,7 @@
 // Hitungan dasbor penjualan. Tanpa Supabase dan tanpa React, supaya bisa diuji (dasbor.test.js).
 // Angkanya harus selalu sama dengan Laporan Penjualan: sumbernya Data SPA, per bulan kalender dari tanggal BASTK.
 import { DAFTAR_KATEGORI } from './pilihanBastk.js';
+import { TARGET_MARKETING } from './penjualan.js';
 
 const besar = (x) => { const t = String(x ?? '').replace(/\s+/g, ' ').trim().toUpperCase(); return t === '-' || t === '0' ? '' : t; };
 const unit = (r) => r.unit ?? 1;
@@ -48,7 +49,7 @@ export function bulanAwal(baris, hariIni) {
   return ada.reduce((x, b) => (b > x ? b : x), '') || ini;
 }
 
-// baris: Data SPA beberapa bulan. target: [{ kategori, target }] yang berlaku. sales: [{ nama, target }]. hariIni: 'YYYY-MM-DD'.
+// baris: Data SPA beberapa bulan. target: [{ kategori, target }] yang berlaku. sales: [{ nama, target, bagian }]. hariIni: 'YYYY-MM-DD'.
 export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [], hariIni }) {
   const perBulan = (b) => baris.filter((r) => r.tanggal_bastk.startsWith(b));
   const sebulan = perBulan(bulan), hasil = saringBaris(sebulan, saring);
@@ -66,6 +67,7 @@ export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [
   const targetLokasi = (k) => target.find((x) => x.kategori === k)?.target || 0;
   const hanyaLokasi = Object.entries(saring).every(([d, nilai]) => d === 'kategori' || nilai === undefined);
   const targetBulan = !hanyaLokasi ? 0 : saring.kategori ? targetLokasi(saring.kategori) : DAFTAR_KATEGORI.reduce((n, k) => n + targetLokasi(k), 0);
+  const marketing = new Set(sales.filter((s) => s.bagian === 'MARKETING').map((s) => s.nama)), induk = saringBaris(sebulan, saring, ['kategori']).filter((r) => r.kategori === 'BASTK INDUK');
   const targetSales = new Map(sales.map((s) => [s.nama, s.target || 0]));
 
   const kredit = hasil.filter((r) => DIMENSI.leasing(r) !== 'CASH');
@@ -75,6 +77,7 @@ export function hitungDasbor({ baris, bulan, saring = {}, target = [], sales = [
   return {
     bulan, berjalan, hariLewat, unit: total, otr: jumlahOtr(hasil), unitSebulan: jumlah(sebulan),
     target: targetBulan,
+    marketing: { unit: jumlah(induk.filter((r) => marketing.has(DIMENSI.sales(r)))), target: hanyaLokasi ? targetLokasi(TARGET_MARKETING) : 0 },
     pembanding: semuaLalu.length ? { bulan: lalu, sampai: batasLalu, penuh: batasLalu === hariDalamBulan(lalu), unit: jumlah(barisLalu) } : null,
     angsuran: rata(kredit, 'angsuran'), tenorSering: tenorTersering(kredit),
     kredit: jumlah(kredit), cash: total - jumlah(kredit),

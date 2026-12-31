@@ -6,6 +6,7 @@ import { formatRupiah, parseNumber } from '../lib/angka';
 import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, muatKunci, muatLembur, pesanGagal, useMuat } from '../lib/payroll';
 import { tutupBawaan } from '../lib/periode';
 import { TARIF_LEMBUR, labelDurasi, menitLembur, upahLembur } from '../lib/gaji';
+import InputJam from '../components/InputJam';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
@@ -103,11 +104,11 @@ export default function LemburPage() {
         <Modal judul={form.id ? namaOrang(form.orang[0]) : 'Tambah Lembur'} keterangan={`Dibayar di gaji ${labelBulan(bulan)}`} onTutup={tutup} onSimpan={simpan} isSubmitting={isSubmitting} pesan={form.pesan}>
           <div><label htmlFor="lembur-tanggal" className="ui-label">Tanggal Lembur</label><input id="lembur-tanggal" type="date" value={form.tanggal} onChange={(e) => setForm({ ...form, tanggal: e.target.value })} className="ui-input" /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label htmlFor="lembur-mulai" className="ui-label">Mulai</label><input id="lembur-mulai" type="time" value={form.mulai} onChange={(e) => setForm({ ...form, mulai: e.target.value })} className="ui-input" /></div>
-            <div><label htmlFor="lembur-selesai" className="ui-label">Selesai</label><input id="lembur-selesai" type="time" value={form.selesai} onChange={(e) => setForm({ ...form, selesai: e.target.value })} className="ui-input" /></div>
+            <div><label htmlFor="lembur-mulai" className="ui-label">Mulai</label><InputJam id="lembur-mulai" value={form.mulai} onChange={(mulai) => setForm((f) => f && ({ ...f, mulai }))} placeholder="Contoh: 17:00" /></div>
+            <div><label htmlFor="lembur-selesai" className="ui-label">Selesai</label><InputJam id="lembur-selesai" value={form.selesai} onChange={(selesai) => setForm((f) => f && ({ ...f, selesai }))} placeholder="Contoh: 22:00" /></div>
           </div>
           <div><label htmlFor="lembur-tarif" className="ui-label">Upah per Jam (Rp)</label><input id="lembur-tarif" inputMode="numeric" value={formatRupiah(form.tarif)} onChange={(e) => setForm({ ...form, tarif: parseNumber(e.target.value) })} className="ui-input-number" /></div>
-          {lama > 0 && <p className="ui-alert-neutral">{labelDurasi(lama)}, Rp {formatRupiah(upahLembur(form))} per orang{form.selesai < form.mulai && '. Selesai lewat tengah malam'}</p>}
+          <p className="ui-alert-neutral">{lama > 0 ? `${labelDurasi(lama)}, Rp ${formatRupiah(upahLembur(form))} per orang${form.selesai < form.mulai ? '. Selesai lewat tengah malam' : ''}` : 'Isi jam mulai dan selesai untuk melihat lama lemburnya'}</p>
           {form.id ? (
             pulang[form.orang[0]] && <p className="text-sm text-stone-600">Sidik jari terakhir hari itu: <span className="font-mono">{pulang[form.orang[0]]}</span></p>
           ) : (

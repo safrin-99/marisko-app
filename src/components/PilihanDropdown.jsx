@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import KolomCari from './KolomCari';
+import TombolHapusIsi from './TombolHapusIsi';
 
 const JARAK = 6, TEPI = 8, TINGGI_MAKS = 320;
 const BUTUH_CARI = 9; // daftar sepanjang ini diberi kotak cari

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { FolderOpen, Table2, RefreshCw, X, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { FolderOpen, Table2, RefreshCw, Edit, Trash2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useLeasing } from '../lib/leasing';
 import { formatRupiah } from '../lib/angka';
@@ -113,7 +113,6 @@ export default function DataSpaPage() {
     ...[...new Set([...daftarLeasing.opsi().map((o) => o.value), ...pilihan.leasing])].map((v) => ({ value: v, label: daftarLeasing.sebut(v) })),
   ];
   const opsiSales = [{ value: '', label: 'Semua Sales' }, ...pilihan.sales.map((v) => ({ value: v, label: v }))];
-  const adaFilter = leasing || sales || ketikCari;
   const dari = total === 0 ? 0 : halaman * PER_HALAMAN + 1;
   const sampai = Math.min(total, (halaman + 1) * PER_HALAMAN);
   const adaSebelumnya = halaman > 0;

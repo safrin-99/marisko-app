@@ -301,7 +301,6 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
   const pindahHalaman = (nilai) => { setCariAktif(searchTerm.trim()); setHalaman(typeof nilai === 'function' ? nilai(halamanTampil) : nilai); };
   const ubahTanggalMulai = (nilai) => { setStartDate(nilai); setHalaman(0); };
   const ubahTanggalSampai = (nilai) => { setEndDate(nilai); setHalaman(0); };
-  const resetFilter = () => { setSearchTerm(''); setCariAktif(''); setStartDate(''); setEndDate(''); setHalaman(0); };
 
   // Angka "Menampilkan x–y" mengikuti baris yang benar-benar sudah tampil, bukan halaman yang baru diminta
   const dari = total === 0 ? 0 : halamanTampil * PER_HALAMAN + 1;
@@ -310,7 +309,7 @@ export function useRiwayatHalaman({ tabel, kolomCari, kolomTanggal = '', kolomUr
   return {
     rows, total, isLoading, sedangSegarkan, gagal, halaman, setHalaman: pindahHalaman, berpindah: !tampil.pasti,
     searchTerm, setSearchTerm: ubahPencarian, startDate, setStartDate: ubahTanggalMulai, endDate, setEndDate: ubahTanggalSampai,
-    adaFilter: Boolean(searchTerm || startDate || endDate), resetFilter,
+    adaFilter: Boolean(searchTerm || startDate || endDate),
     segarkan, segarkanTombol, ubahSimpanan, setelahSimpanBaru, setelahHapus, unduhSemua, sedangUnduh, nomorTerakhir,
     dari, sampai, adaSebelumnya: halamanTampil > 0, adaBerikutnya: sampai < total,
   };

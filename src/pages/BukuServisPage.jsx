@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Printer, AlertCircle, RefreshCw, X, Download } from 'lucide-react';
+import { BookOpen, Printer, AlertCircle, RefreshCw, Download } from 'lucide-react';
 import { useRiwayatHalaman } from '../lib/riwayat';
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import KolomCari from '../components/KolomCari';

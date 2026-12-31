@@ -38,7 +38,7 @@ export default function GantiSandiPage({ pertama = false, onSelesai }) {
                 <div className="relative">
                   <input id={`sandi-${kunci}`} type={buka ? 'text' : 'password'} required autoComplete={otomatis} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby={kunci === 'baru' ? 'sandi-syarat' : undefined} value={isi[kunci]} onChange={(e) => setIsi({ ...isi, [kunci]: e.target.value })} className="ui-input pr-12" />
                   <div className="absolute inset-y-0 right-0 pr-2 flex items-center">
-                    <button type="button" onClick={() => setTerlihat({ ...terlihat, [kunci]: !buka })} aria-label={`${buka ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`} className="text-stone-500 hover:text-stone-900 hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/45 p-2 rounded-md transition-colors"><Ikon className="h-[18px] w-[18px]" /></button>
+                    <button type="button" onClick={() => setTerlihat({ ...terlihat, [kunci]: !buka })} aria-label={`${buka ? 'Sembunyikan' : 'Tampilkan'} ${label.toLowerCase()}`} className="text-stone-500 hover:text-stone-900 hover:bg-stone-100 p-2 rounded-md transition-colors"><Ikon className="h-[18px] w-[18px]" /></button>
                   </div>
                 </div>
                 {kunci === 'baru' && <p id="sandi-syarat" className="mt-1.5 text-xs text-stone-500">Minimal 8 karakter.</p>}

@@ -65,7 +65,7 @@ export default function PilihanDropdown({ value, onChange, options, placeholder,
   return (
     <div className={`relative ${className}`}>
       <button ref={pemicu} id={id} type="button" disabled={disabled} aria-label={label} {...aria} onClick={() => (terbuka ? tutup() : buka())} onKeyDown={tekan}
-        className={`${gaya} flex items-center justify-between gap-2 text-left cursor-pointer select-none disabled:cursor-not-allowed disabled:bg-stone-100 ${terbuka ? 'border-stone-900 ring-3 ring-brand/45' : salah ? 'border-red-700' : ''}`}>
+        className={`${gaya} flex items-center justify-between gap-2 text-left cursor-pointer select-none disabled:cursor-not-allowed disabled:bg-stone-100 ${terbuka ? '!border-brand' : salah ? 'border-red-700' : ''}`}>
         <span className={`truncate ${terpilih ? 'text-stone-900 font-medium' : 'text-stone-500'}`}>{terpilih ? terpilih.label : placeholder}</span>
         <ChevronDown className={`w-4 h-4 text-stone-500 transition-transform duration-200 flex-shrink-0 ${terbuka ? 'rotate-180' : ''}`} />
       </button>

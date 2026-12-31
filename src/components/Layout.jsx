@@ -112,7 +112,8 @@ export default function Layout({ children }) {
           { path: '/payroll/lembur', icon: Clock, label: 'Lembur' },
           { path: '/payroll/cuti', icon: CalendarRange, label: 'Rekap Cuti' },
           { path: '/payroll/gaji', icon: HandCoins, label: 'Gaji Bulanan' },
-          { path: '/payroll/slip', icon: FileCheck, label: 'Slip Gaji' }
+          { path: '/payroll/slip', icon: FileCheck, label: 'Slip Gaji' },
+          { path: '/payroll/qlola', icon: Landmark, label: 'Transfer QLola' }
         ]
       }] : []),
       {

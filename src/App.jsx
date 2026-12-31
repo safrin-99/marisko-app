@@ -55,6 +55,7 @@ const LemburPage = muatHalaman(() => import('./pages/LemburPage'));
 const RekapCutiPage = muatHalaman(() => import('./pages/RekapCutiPage'));
 const GajiBulananPage = muatHalaman(() => import('./pages/GajiBulananPage'));
 const SlipGajiPage = muatHalaman(() => import('./pages/SlipGajiPage'));
+const QlolaPage = muatHalaman(() => import('./pages/QlolaPage'));
 const KirimBerkasPage = muatHalaman(() => import('./pages/KirimBerkasPage'));
 const AntreanCetakPage = muatHalaman(() => import('./pages/AntreanCetakPage'));
 
@@ -276,6 +277,7 @@ export default function App() {
                 <Route path="/payroll/cuti" element={<AdminRoute><RekapCutiPage /></AdminRoute>} />
                 <Route path="/payroll/gaji" element={<AdminRoute><GajiBulananPage /></AdminRoute>} />
                 <Route path="/payroll/slip" element={<AdminRoute><SlipGajiPage /></AdminRoute>} />
+                <Route path="/payroll/qlola" element={<AdminRoute><QlolaPage /></AdminRoute>} />
 
                 {/* ROUTING PRINT STATION */}
                 <Route path="/print/kirim" element={<PrintStationRoute><KirimBerkasPage /></PrintStationRoute>} />

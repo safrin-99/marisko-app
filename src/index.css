@@ -91,12 +91,13 @@
 
   /* ---------- Formulir ---------- */
   .ui-label { @apply block mb-1.5 text-xs font-medium text-stone-600; }
-  .ui-input { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg text-sm text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
-  .ui-input-number { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
+  /* SAKTI: Kotak yang sedang diisi hanya ditandai satu garis kuning tipis, sama dengan Cari menu di menu samping (.ui-nav-cari). Tanpa pendaran. */
+  .ui-input { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg text-sm text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-brand; }
+  .ui-input-number { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-brand; }
   .ui-input-readonly { @apply w-full h-11 px-3 bg-stone-100 border border-stone-200 rounded-lg font-mono text-base font-semibold text-right text-stone-700 outline-none cursor-not-allowed; }
-  .ui-input-emphasis { @apply w-full h-11 px-3 bg-white border-2 border-stone-900 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none focus:ring-3 focus:ring-brand/45; }
-  .ui-search { @apply w-full h-9 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
-  .ui-filter-date { @apply w-full h-9 px-2.5 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-colors focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
+  .ui-input-emphasis { @apply w-full h-11 px-3 bg-white border-2 border-stone-900 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none focus:border-brand; }
+  .ui-search { @apply w-full h-9 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-brand; }
+  .ui-filter-date { @apply w-full h-9 px-2.5 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-colors focus:border-brand; }
   .ui-filter-label { @apply text-xs font-medium text-stone-600 whitespace-nowrap; }
 
   /* ---------- Dropdown kustom ---------- */

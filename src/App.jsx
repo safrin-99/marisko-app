@@ -137,17 +137,8 @@ const BerandaRoute = ({ children }) => {
   return children;
 };
 
-// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN & POS
+// Halaman yang menunya disembunyikan untuk KARYAWAN (juga ditolak bila dibuka lewat URL): hanya ADMIN, POS, dan KEUANGAN
 const NonKaryawanRoute = ({ children }) => {
-  if (!['ADMIN', 'POS BUOL'].includes(peranSaatIni())) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  return children;
-};
-
-// Modul Keuangan: ADMIN, POS, dan KEUANGAN (BASTK & Buku Servis tetap tertutup untuk KEUANGAN, database juga menolak: SQL 26)
-const KeuanganRoute = ({ children }) => {
   if (!['ADMIN', 'POS BUOL', 'KEUANGAN'].includes(peranSaatIni())) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -262,10 +253,10 @@ export default function App() {
                 <Route path="/karyawan" element={<AdminRoute><KaryawanPage /></AdminRoute>} />
 
                 {/* ROUTING MODUL KEUANGAN */}
-                <Route path="/kwitansi-kredit" element={<KeuanganRoute><KwitansiPage /></KeuanganRoute>} />
-                <Route path="/kwitansi-cash" element={<KeuanganRoute><KwitansiCashPage /></KeuanganRoute>} />
-                <Route path="/kwitansi-indent" element={<KeuanganRoute><KwitansiIndentPage /></KeuanganRoute>} />
-                <Route path="/nota" element={<KeuanganRoute><NotaPage /></KeuanganRoute>} />
+                <Route path="/kwitansi-kredit" element={<NonKaryawanRoute><KwitansiPage /></NonKaryawanRoute>} />
+                <Route path="/kwitansi-cash" element={<NonKaryawanRoute><KwitansiCashPage /></NonKaryawanRoute>} />
+                <Route path="/kwitansi-indent" element={<NonKaryawanRoute><KwitansiIndentPage /></NonKaryawanRoute>} />
+                <Route path="/nota" element={<NonKaryawanRoute><NotaPage /></NonKaryawanRoute>} />
 
                 {/* Modul Penjualan (SPA): hanya ADMIN Induk (database juga menolak POS, lihat SQL 16) */}
                 <Route path="/penjualan/input-spa" element={<AdminRoute><InputSpaPage /></AdminRoute>} />

@@ -1,9 +1,9 @@
 -- =====================================================================
 -- 26 — Peran KEUANGAN
 -- =====================================================================
--- Akun KEUANGAN hanya bisa: Dashboard, Modul Keuangan (Kwitansi Kredit, Cash, Indent, Nota & Laporan; sama dengan
--- akun POS), dan Print Station (kirim berkas, lihat dan cetak antrean INDUK).
--- Tetap ditolak database: BASTK, Buku Servis, Cuti, Karyawan, Penjualan, Payroll, Pengaturan, serta membatalkan,
+-- Akun KEUANGAN hanya bisa: Dashboard, BASTK, Buku Servis (cetak stiker), Modul Keuangan (Kwitansi Kredit, Cash,
+-- Indent, Nota & Laporan), semuanya sama dengan akun POS, dan Print Station (kirim berkas, lihat dan cetak antrean INDUK).
+-- Tetap ditolak database: Cuti, Karyawan, Penjualan, Payroll, Pengaturan, serta membatalkan,
 -- mengedit, atau menghapus antrean. Hak akses peran lain tidak berubah.
 -- Syarat: SQL 05 s/d 25 sudah dipasang. Aman dijalankan ulang. Tidak mengubah atau menghapus data.
 -- =====================================================================
@@ -95,7 +95,12 @@ begin
   return v_id;
 end $$;
 
--- 3) Modul Keuangan
+-- 3) BASTK, Buku Servis (membaca data BASTK), dan Modul Keuangan
+drop policy if exists "staf: akses penuh" on public.bastk_history;
+create policy "staf: akses penuh" on public.bastk_history for all to authenticated
+  using ((select private.app_role()) in ('ADMIN', 'POS BUOL', 'KEUANGAN'))
+  with check ((select private.app_role()) in ('ADMIN', 'POS BUOL', 'KEUANGAN'));
+
 drop policy if exists "staf: akses penuh" on public.kwitansi_history;
 create policy "staf: akses penuh" on public.kwitansi_history for all to authenticated
   using ((select private.app_role()) in ('ADMIN', 'POS BUOL', 'KEUANGAN'))

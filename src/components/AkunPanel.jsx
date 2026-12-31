@@ -12,7 +12,7 @@ import { cocokCari } from '../lib/cari';
 const DAFTAR_PERAN = [
   { value: 'ADMIN', label: 'ADMIN (Induk)', ket: 'Semua menu, termasuk Pengaturan.' },
   { value: 'POS BUOL', label: 'POS (Buol / Lakea)', ket: 'Semua menu kecuali Modul Penjualan, Cuti & Izin, dan Pengaturan. Print Station: hanya antrean pos-nya sendiri. Akun yang nama/emailnya memuat kata LAKEA masuk POS Lakea, selain itu POS Buol.' },
-  { value: 'KEUANGAN', label: 'KEUANGAN', ket: 'Hanya Dashboard, Modul Keuangan, dan Print Station: kirim berkas dan cetak antrean Induk, tanpa membatalkan atau menghapus antrean.' },
+  { value: 'KEUANGAN', label: 'KEUANGAN', ket: 'Hanya Dashboard, BASTK, Buku Servis (cetak stiker), Modul Keuangan, dan Print Station: kirim berkas dan cetak antrean Induk.' },
   { value: 'KARYAWAN', label: 'KARYAWAN', ket: 'Hanya Dashboard dan Cuti & Izin.' },
   { value: 'MARKETING', label: 'MARKETING', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },
   { value: 'CS', label: 'CS', ket: 'Hanya Print Station: kirim berkas dan lihat status antrean miliknya.' },

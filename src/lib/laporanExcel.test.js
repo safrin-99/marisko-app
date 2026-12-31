@@ -7,13 +7,14 @@ import { buatLaporan, kolom } from './laporanExcel.js';
 
 // Semua nama dan angka di file ini karangan.
 const ATURAN = susunAturan({ pagi_batas: '08:00:00', pagi_potongan: 10000, siang_batas: '13:30:00', siang_potongan: 5000, sore_batas: '17:00:00', sore_potongan: 10000, hanya_kontrak: false }, 'TETAP');
+const BEBAS = { ...ATURAN, pagi: { ...ATURAN.pagi, potongan: 0 }, siang: { ...ATURAN.siang, potongan: 0 } };
 const O = (id, jabatan, status_kerja, lain = {}) => ({ id, nama: id.toUpperCase(), jabatan, status_kerja, gaji: 3000000, punyaGaji: true, keluar: false, tanpaMesin: false, aturan: ATURAN, tanggal_masuk: null, tanggal_keluar: null, ...lain });
 const siapkan = () => {
-  const orang = [O('ani', 'ADMIN H1', 'TETAP'), O('budi', 'MARKETING', 'KONTRAK'), O('citra', 'MEKANIK', 'TETAP', { tanggal_keluar: '2026-12-15' }), O('dodi', 'MEKANIK', 'TETAP', { keluar: true })];
+  const orang = [O('ani', 'ADMIN H1', 'TETAP'), O('budi', 'MARKETING', 'KONTRAK'), O('citra', 'MEKANIK', 'TETAP', { tanggal_keluar: '2026-12-15' }), O('dodi', 'MEKANIK', 'TETAP', { keluar: true }), O('eka', 'CLEANING SERVIS', 'TETAP', { aturan: BEBAS })];
   const jam = {};
   for (const o of orang) for (let h = 1; h <= 31; h += 1) jam[`${o.id}|2026-12-${String(h).padStart(2, '0')}`] = ['07:50', '13:00', '17:10'];
   const koreksi = (o, t, isi) => [`${o}|${t}`, { karyawan_id: o, tanggal: t, ...isi }];
-  const absen = { orang, jam, mesinOrang: Object.fromEntries(orang.map((o) => [o.id, ['INDUK']])), akhirMesin: {}, mesinAda: ['INDUK'], mesinTerpasang: ['INDUK'], hari: {}, cuti: {}, dasar: {}, koreksi: Object.fromEntries([koreksi('ani', '2026-12-01', { kode_hari: 'I' }), koreksi('ani', '2026-12-02', { pagi: 'IS' }), koreksi('ani', '2026-12-03', { kode_hari: 'A' }), koreksi('ani', '2026-12-04', { pagi: 'L' })]) };
+  const absen = { orang, jam, mesinOrang: Object.fromEntries(orang.map((o) => [o.id, ['INDUK']])), akhirMesin: {}, mesinAda: ['INDUK'], mesinTerpasang: ['INDUK'], hari: {}, cuti: {}, dasar: {}, koreksi: Object.fromEntries([koreksi('ani', '2026-12-01', { kode_hari: 'I' }), koreksi('ani', '2026-12-02', { pagi: 'IS' }), koreksi('ani', '2026-12-03', { kode_hari: 'A' }), koreksi('ani', '2026-12-04', { pagi: 'L' }), koreksi('eka', '2026-12-04', { pagi: 'L', siang: 'L' })]) };
   const baris = orang.slice(0, 3).map((o) => ({ karyawan_id: o.id, nama: o.nama, jabatan: o.jabatan, status_kerja: o.status_kerja, ...hitungGaji({ gaji_pokok: o.gaji }, {}) }));
   const cuti = orang.slice(0, 3).map((o) => ({ ...o, perBulan: Array(12).fill(0), jatah: 12, dipakai_lain: 0, keterangan: '' }));
   const lembur = [{ id: 1, karyawan_id: 'ani', tanggal: '2026-12-05', mulai: '17:00', selesai: '19:30', tarif: 20000, keterangan: 'STOK' }];
@@ -39,6 +40,12 @@ test('yang sudah keluar tidak ikut, yang keluar di tengah bulan ditandai', () =>
   const ws = siapkan().getWorksheet('Rekap Absen');
   assert.equal(cariBaris(ws, 'DODI'), undefined);
   assert.equal(ws.getCell(`${kolom(49)}${cariBaris(ws, 'CITRA')}`).value, 'KELUAR 15/12/2026');
+});
+
+test('telat yang tidak dipotong tetap tercatat, potongannya nol, dan dijelaskan', () => {
+  const ws = siapkan().getWorksheet('Rekap Absen'), b = cariBaris(ws, 'EKA'), nilai = (i) => ws.getCell(`${kolom(35 + i)}${b}`).value;
+  assert.deepEqual([6, 7, 12].map((i) => nilai(i).result ?? 0), [1, 1, 0]);
+  assert.equal(nilai(14), 'TELAT PAGI & SIANG TIDAK DIPOTONG');
 });
 
 test('List gaji dipisah tetap dan kontrak, lembur dibayar per jam', () => {

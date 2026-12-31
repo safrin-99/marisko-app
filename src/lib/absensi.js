@@ -256,8 +256,8 @@ export function daftarTelat({ baris }, bulan, jam) {
         rincian.push({ tanggal: tanggal[i], kunci, jam: j, batas, menit: j && batas ? Math.abs(menitJam(j) - menitJam(batas)) : null, potongan: aturan[kunci]?.potongan || 0 });
       }
     });
-    // Lewat batas di hampir semua hari: lebih mungkin jam kerjanya memang berbeda
-    const selalu = SESI.filter(({ kunci }) => hadir[kunci] >= 5 && n[kunci] >= hadir[kunci] * 0.8).map(({ kunci }) => kunci);
+    // Lewat batas di hampir semua hari: lebih mungkin jam kerjanya memang berbeda. Yang potongannya Rp0 tidak perlu diperingatkan
+    const selalu = SESI.filter(({ kunci }) => aturan[kunci]?.potongan && hadir[kunci] >= 5 && n[kunci] >= hadir[kunci] * 0.8).map(({ kunci }) => kunci);
     return { o, n, rincian, hadir, selalu, menit: rincian.reduce((t, r) => t + (r.menit || 0), 0) };
   }).filter((x) => x.rincian.length).sort((a, b) => b.n.potTelat - a.n.potTelat || b.rincian.length - a.rincian.length);
   const bersama = Object.values(ramai).filter((r) => r.telat >= 4 && r.telat >= r.hadir * 0.4).sort((a, b) => a.tanggal.localeCompare(b.tanggal));

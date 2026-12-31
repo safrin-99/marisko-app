@@ -24,7 +24,9 @@ export default function SuntingAntrean({ baris, onBatal, onTersimpan }) {
   const [galat, setGalat] = useState('');
 
   const isianKosong = tandaiKosong ? new Set(kolomKosong(kodeLayout, dataForm)) : new Set();
-  const ubahKolom = (k, nilai) => setDataForm((d) => ({ ...d, [k.kunci]: k.jenis === 'teks' ? nilai.toUpperCase() : rapikanNilai(k, nilai) }));
+  // SAKTI: Teks disimpan apa adanya selama diketik dan hanya TAMPIL kapital lewat CSS. Mengubahnya di tengah ketikan membuat keyboard HP
+  // menghapus atau mengulang kata saat spasi ditekan. Huruf kapital yang sebenarnya dipasang bersihkanForm saat disimpan.
+  const ubahKolom = (k, nilai) => setDataForm((d) => ({ ...d, [k.kunci]: k.jenis === 'teks' ? nilai : rapikanNilai(k, nilai) }));
 
   const simpan = async () => {
     setGalat('');
@@ -76,7 +78,7 @@ export default function SuntingAntrean({ baris, onBatal, onTersimpan }) {
               ))}
             </div>
             <label className="ui-label" htmlFor="sunting-nama">Nama Marketing / CS *</label>
-            <input id="sunting-nama" type="text" autoComplete="off" value={nama} onChange={(e) => setNama(e.target.value.toUpperCase())} disabled={menyimpan} className="ui-input" />
+            <input id="sunting-nama" type="text" autoComplete="off" value={nama} autoCapitalize="characters" onChange={(e) => setNama(e.target.value)} disabled={menyimpan} className="ui-input uppercase placeholder:normal-case" />
           </div>
 
           {(kolomForm.length > 0 || brosur) && (
@@ -92,13 +94,14 @@ export default function SuntingAntrean({ baris, onBatal, onTersimpan }) {
                       type={k.jenis === 'hp' ? 'tel' : 'text'}
                       inputMode={k.jenis === 'hp' ? 'tel' : k.jenis === 'teks' ? undefined : 'numeric'}
                       autoComplete="off"
+                      autoCapitalize={k.jenis === 'teks' ? 'characters' : undefined}
                       value={k.otomatis ? hitungTotal(dataForm) : (dataForm[k.kunci] || '')}
                       readOnly={k.otomatis}
                       onChange={(e) => ubahKolom(k, e.target.value)}
                       placeholder={k.contoh}
                       disabled={menyimpan}
                       aria-invalid={isianKosong.has(k.kunci) || undefined}
-                      className={`ui-input ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''} ${isianKosong.has(k.kunci) ? '!border-red-500 !bg-red-50' : ''}`}
+                      className={`ui-input ${k.jenis === 'teks' ? 'uppercase placeholder:normal-case' : ''} ${k.otomatis ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : ''} ${isianKosong.has(k.kunci) ? '!border-red-500 !bg-red-50' : ''}`}
                     />
                     {isianKosong.has(k.kunci) && <p className="mt-1 text-xs font-semibold text-red-600">Wajib diisi</p>}
                   </div>

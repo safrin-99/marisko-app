@@ -5,7 +5,7 @@
 // disalin tangan rentangnya sering tertinggal, sehingga penjualan terakhir tidak ikut terhitung.
 import { GALAT, bacaLembar, isiGrafik, rumus } from './lembarXml.js';
 import { DAFTAR_KATEGORI } from './pilihanBastk.js';
-import { nomorInti } from './penjualan.js';
+import { TARGET_MARKETING, nomorInti } from './penjualan.js';
 
 const I = "'DATA JUALAN INDUK'", TJM = "'TOTAL JUALAN MARKETING'", TDP = "'TOTAL DEALER+POS'", LSL = "'LAPORAN SALES PE LEASING'";
 const LEMBAR = [I, "'DATA JUALAN POS BUOL'", "'DATA JUALAN POS LAKEA'"];
@@ -232,6 +232,7 @@ function isiDasbor(ws, { perLembar, data, jualan, laporan, target, bulan, cap, h
 }
 
 // baris: Data SPA sebulan (kolom tabel spa_penjualan). sales: [{ nama, bagian, target, karyawan_id }]. target: { [kategori]: unit }.
+// Target Marketing Induk yang belum diatur memakai jumlah target per orangnya.
 // lokasiSales: { nama: kategori } untuk sales yang belum menjual bulan ini.
 export function susunSpa({ baris, sales, target, lokasiSales = {} }) {
   const atur = new Map(sales.map((s) => [s.nama, s]));
@@ -252,7 +253,7 @@ export function susunSpa({ baris, sales, target, lokasiSales = {} }) {
     { judul: 'KEHIDUPAN', isi: pilih((o) => o.nama === 'KANTOR') },
   ].filter((k) => k.isi.length);
   const [ti, tb, tl] = DAFTAR_KATEGORI.map((k) => target[k] || 0);
-  return { perLembar, daftar, kelompok, kantor: kantor?.unit || 0, total: rapi.length, target: { total: ti + tb + tl, buol: tb, lakea: tl, marketing: daftar.marketing.reduce((t, s) => t + s.target, 0) } };
+  return { perLembar, daftar, kelompok, kantor: kantor?.unit || 0, total: rapi.length, target: { total: ti + tb + tl, buol: tb, lakea: tl, marketing: target[TARGET_MARKETING] || daftar.marketing.reduce((t, s) => t + s.target, 0) } };
 }
 
 // templat: isi public/templat-spa.xlsx. Hasil: isi file .xlsx

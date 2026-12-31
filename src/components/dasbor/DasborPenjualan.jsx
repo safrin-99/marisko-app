@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, RefreshCw, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { formatRupiah } from '../../lib/angka';
-import { ambilSemua, labelBulan, labelTanggal, useMuat } from '../../lib/payroll';
+import { ambilSemua, labelBulan, labelTanggal, simpanBulan, useMuat } from '../../lib/payroll';
 import { LOKASI } from '../../lib/penjualan';
 import { useLeasing } from '../../lib/leasing';
 import { bulanAwal, bulanMundur, hitungDasbor, judulKata, modelMotor, rupiahPendek, trenBulanan } from '../../lib/dasbor';
@@ -19,7 +19,7 @@ const akhirBulan = (bulan) => { const [t, b] = bulan.split('-').map(Number); ret
 async function muatPenjualan(sampai) {
   const [baris, sales, target] = await Promise.all([
     ambilSemua(() => supabase.from('spa_penjualan').select('id, kategori, tanggal_bastk, leasing, unit, jenis_motor, warna, kecamatan, pekerjaan, otr, dp_stor, tenor, angsuran, nama_sales, pemohon, created_at').gte('tanggal_bastk', `${bulanMundur(sampai, 12)}-01`).lte('tanggal_bastk', akhirBulan(sampai)).order('id')),
-    ambilSemua(() => supabase.from('penjualan_sales').select('nama, target').order('nama')),
+    ambilSemua(() => supabase.from('penjualan_sales').select('nama, target, bagian').order('nama')),
     ambilSemua(() => supabase.from('penjualan_target').select('bulan, kategori, target').order('bulan', { ascending: false }).order('kategori')),
   ]);
   return { baris, sales, target, pada: new Date() };
@@ -71,9 +71,10 @@ function Utama({ D, lokasi, saring, sebutLeasing }) {
               <p className="flex items-baseline justify-between gap-3 text-sm"><span className="text-stone-300">Target {formatRupiah(D.target)} unit</span><b className="tabular-nums">{capai}%</b></p>
               <span aria-hidden="true" className="block mt-2 h-2.5 rounded-full bg-white/12 overflow-hidden"><span className="block h-full rounded-full bg-brand transition-[width] duration-1000 ease-out motion-reduce:transition-none" style={{ width: tumbuh ? `${Math.min(100, capai)}%` : 0 }}></span></span>
               <p className="mt-2 text-[13px] text-stone-400">{D.unit >= D.target ? 'Target tercapai' : `Kurang ${formatRupiah(D.target - D.unit)} unit lagi`}</p>
+              {D.targetDari !== D.bulan && <p className="mt-1 text-[13px] text-stone-300">Masih memakai target {labelBulan(D.targetDari)}. <Link to="/penjualan/laporan" onClick={() => simpanBulan(D.bulan)} className="font-semibold text-white underline underline-offset-4 decoration-stone-500 hover:decoration-white">Atur target</Link></p>}
             </>
           ) : D.unit === D.unitSebulan && (
-            <p className="text-sm text-stone-300">Target bulan ini belum diatur. <Link to="/penjualan/laporan" className="font-semibold text-white underline underline-offset-4 decoration-stone-500 hover:decoration-white">Atur target</Link></p>
+            <p className="text-sm text-stone-300">Target bulan ini belum diatur. <Link to="/penjualan/laporan" onClick={() => simpanBulan(D.bulan)} className="font-semibold text-white underline underline-offset-4 decoration-stone-500 hover:decoration-white">Atur target</Link></p>
           )}
         </div>
       </div>
@@ -141,7 +142,7 @@ export default function DasborPenjualan({ adminName }) {
     if (!data) return null;
     // Bulan yang belum punya target memakai target bulan terakhir sebelumnya, sama dengan Laporan Penjualan
     const berlaku = data.target.find((t) => t.bulan <= `${bulan}-01`)?.bulan;
-    return hitungDasbor({ baris: data.baris, bulan, saring, target: data.target.filter((t) => t.bulan === berlaku), sales: data.sales, hariIni });
+    return { targetDari: berlaku?.slice(0, 7) || '', ...hitungDasbor({ baris: data.baris, bulan, saring, target: data.target.filter((t) => t.bulan === berlaku), sales: data.sales, hariIni }) };
   }, [data, bulan, saring, hariIni]);
   const tren = useMemo(() => (data ? trenBulanan({ baris: data.baris, saring, sampai: bulan > bulanIni ? bulan : bulanIni }) : []), [data, saring, bulan, bulanIni]);
 
@@ -212,7 +213,7 @@ export default function DasborPenjualan({ adminName }) {
               <Leasing daftar={D.leasing} total={totalAbaikan(D.leasing)} sebut={sebutLeasing} dipilih={saring.leasing} onPilih={atur('leasing')} />
             </Kartu>
             <Kartu judul="Per lokasi" keterangan={D.lokasi.some((l) => l.target) ? 'Dibandingkan dengan target' : undefined}>
-              <DaftarUrut baris={D.lokasi.map((l) => ({ kunci: l.kunci, nama: LOKASI[l.kunci], unit: l.unit, bawah: l.target > 0 ? `${persen(l.unit, l.target)}% dari target ${formatRupiah(l.target)} unit` : `OTR Rp${rupiahPendek(l.otr)}` }))} total={totalAbaikan(D.lokasi)} dipilih={saring.kategori} onPilih={atur('kategori')} />
+              <DaftarUrut baris={D.lokasi.map((l) => ({ kunci: l.kunci, nama: LOKASI[l.kunci], unit: l.unit, bawah: l.target > 0 ? `${persen(l.unit, l.target)}% dari target ${formatRupiah(l.target)} unit${l.kunci === 'BASTK INDUK' && D.marketing.target ? `, Marketing ${D.marketing.unit} dari ${D.marketing.target}` : ''}` : `OTR Rp${rupiahPendek(l.otr)}` }))} total={totalAbaikan(D.lokasi)} dipilih={saring.kategori} onPilih={atur('kategori')} />
             </Kartu>
           </div>
           <Kartu judul="Per kecamatan" keterangan={`${D.kecamatan.length} kecamatan, beserta motor yang paling laku di sana`}>

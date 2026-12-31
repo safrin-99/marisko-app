@@ -54,6 +54,7 @@ test('susunan sales: dua lokasi tampil dua kali, yang belum menjual tetap ada', 
   assert.deepEqual(s.daftar.buol.map((x) => [x.nama, x.unit]), [['BUDI', 60], ['ANI', 1], ['DODI', 0]]);
   assert.deepEqual(s.daftar.induk.map((x) => [x.nama, x.unit]), [['ANI', 80], ['TANPA NAMA', 1]]);
   assert.equal(s.kantor, 1); assert.equal(s.target.total, 160);
+  assert.equal(susunSpa({ baris: BARIS, sales: SALES, target: { ...TARGET, 'MARKETING INDUK': 32 } }).target.marketing, 32); // target bulanan mengalahkan jumlah per orang
 });
 
 test('daftar sales yang melebihi templat menambah baris tanpa menimpa jumlahnya', async () => {

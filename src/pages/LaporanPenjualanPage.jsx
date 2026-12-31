@@ -4,9 +4,9 @@ import { AlertCircle, BarChart3, Edit, Target } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { formatRupiah, parseNumber } from '../lib/angka';
 import { daftarTanggal } from '../lib/absensi';
-import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, pesanGagal, useMuat } from '../lib/payroll';
+import { ambilSemua, bulanTersimpan, labelBulan, labelTanggal, muatKaryawan, muatTarget, pesanGagal, useMuat } from '../lib/payroll';
 import { DAFTAR_KATEGORI } from '../lib/pilihanBastk';
-import { BAGIAN, LOKASI, LEASING_SINGKAT, hitungLaporan } from '../lib/penjualan';
+import { BAGIAN, LOKASI, LEASING_SINGKAT, hitungLaporan, isianTarget, susunTarget } from '../lib/penjualan';
 import { useLeasing } from '../lib/leasing';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import AturSales from '../components/AturSales';
@@ -23,19 +23,18 @@ async function muatLaporan(bulan) {
     ambilSemua(() => supabase.from('spa_penjualan').select('id, bastk_id, kategori, tanggal_bastk, leasing, unit, jenis_motor, kecamatan, otr, nama_sales').gte('tanggal_bastk', awal).lte('tanggal_bastk', akhir).order('id')),
     ambilSemua(() => supabase.from('bastk_history').select('id, noSurat, kategori, spa:spa_penjualan(id)').gte('tglSerah', awal).lte('tglSerah', akhir).order('id')),
     ambilSemua(() => supabase.from('penjualan_sales').select('nama, karyawan_id, bagian, target, masa_kerja').order('nama')),
-    // Bulan yang belum punya target memakai target bulan terakhir sebelumnya
-    supabase.from('penjualan_target').select('bulan, kategori, target').lte('bulan', awal).order('bulan', { ascending: false }).limit(3).then(({ data, error }) => { if (error) throw error; return data; }),
+    muatTarget(bulan),
     muatKaryawan(),
   ]);
-  const berlaku = target.filter((x) => x.bulan === target[0].bulan);
   return {
     bulan, karyawan, sales,
-    laporan: hitungLaporan({ bulan, baris, sales, target: berlaku }),
-    targetDari: berlaku[0]?.bulan.slice(0, 7) || '',
+    laporan: hitungLaporan({ bulan, baris, sales, target }),
+    target, targetDari: target[0]?.bulan.slice(0, 7) || '',
     belumSpa: bastk.filter((b) => ![b.spa].flat().some(Boolean)).map((b) => ({ id: b.id, nomor: b.noSurat, lokasi: LOKASI[b.kategori] || b.kategori })),
   };
 }
 
+const ISIAN_TARGET = [['total', 'Total dealer dan semua Pos'], ['buol', 'Pos Buol'], ['lakea', 'Pos Lakea'], ['marketing', 'Marketing Induk']];
 const persen = (n, dari) => (dari ? Math.round((n / dari) * 100) : 0);
 
 function Batang({ nilai, dari }) {
@@ -94,15 +93,17 @@ export default function LaporanPenjualanPage() {
   const { data, isLoading, gagal, muatUlang } = useMuat(muatLaporan, bulan);
   const leasing = useLeasing();
   const [cari, setCari] = useState('');
-  const [form, setForm] = useState(null); // target per lokasi yang sedang diisi
+  const [form, setForm] = useState(null); // target bulan ini yang sedang diisi
   const [aturNama, setAturNama] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const tutup = useCallback(() => { setForm(null); setAturNama(''); }, []);
   const L = data?.laporan;
 
   const simpan = async () => {
+    const susunan = susunTarget(form.target);
+    if (susunan.galat) { setForm({ ...form, pesan: susunan.galat }); return; }
     setIsSubmitting(true);
-    const { data: hasil, error } = await supabase.from('penjualan_target').upsert(DAFTAR_KATEGORI.map((kategori) => ({ bulan: `${bulan}-01`, kategori, target: form.target[kategori] }))).select('target');
+    const { data: hasil, error } = await supabase.from('penjualan_target').upsert(susunan.baris.map((x) => ({ bulan: `${bulan}-01`, ...x }))).select('target');
     setIsSubmitting(false);
     if (error || !hasil?.length) { setForm({ ...form, pesan: pesanGagal(error, 'Belum tersimpan. Coba lagi.') }); return; }
     setForm(null);
@@ -117,10 +118,11 @@ export default function LaporanPenjualanPage() {
   return (
     <>
       {form && (
-        <Modal judul="Target Penjualan" keterangan={`${labelBulan(bulan)}. Bulan berikutnya memakai angka ini sampai diganti.`} onTutup={tutup} onSimpan={simpan} isSubmitting={isSubmitting} pesan={form.pesan}>
-          {DAFTAR_KATEGORI.map((k) => (
-            <div key={k}><label htmlFor={`target-${k}`} className="ui-label">{LOKASI[k]} (unit)</label><input id={`target-${k}`} type="text" inputMode="numeric" value={form.target[k] || ''} onChange={(e) => setForm({ ...form, target: { ...form.target, [k]: parseNumber(e.target.value) } })} placeholder="0" className="ui-input-number" /></div>
+        <Modal judul={`Target ${labelBulan(bulan)}`} keterangan={data.targetDari && data.targetDari !== bulan ? `Belum diatur. Angka di bawah diambil dari ${labelBulan(data.targetDari)}; ubah lalu simpan.` : 'Berlaku untuk bulan ini. Atur lagi di bulan berikutnya.'} onTutup={tutup} onSimpan={simpan} isSubmitting={isSubmitting} pesan={form.pesan}>
+          {ISIAN_TARGET.map(([k, label]) => (
+            <div key={k}><label htmlFor={`target-${k}`} className="ui-label">{label} (unit)</label><input id={`target-${k}`} type="text" inputMode="numeric" value={form.target[k] || ''} onChange={(e) => setForm({ target: { ...form.target, [k]: parseNumber(e.target.value) } })} placeholder="0" className="ui-input-number" /></div>
           ))}
+          <p aria-live="polite" className="text-sm text-stone-600">Dealer Induk: <b className="text-stone-900 tabular-nums">{formatRupiah(Math.max(0, form.target.total - form.target.buol - form.target.lakea))} unit</b>, yaitu total dikurangi kedua Pos. Target Marketing sudah termasuk di dalamnya.</p>
         </Modal>
       )}
       {aturNama && <AturSales nama={aturNama} atur={data.sales.find((x) => x.nama === aturNama)} karyawan={data.karyawan} onTutup={tutup} onTersimpan={() => { setAturNama(''); muatUlang(); }} />}
@@ -129,7 +131,7 @@ export default function LaporanPenjualanPage() {
         <KepalaPayroll
           judul="Laporan Penjualan" keterangan="Dihitung langsung dari Data SPA" isLoading={isLoading} onSegarkan={muatUlang}
           pilihan={<PilihBulan bulan={bulan} onChange={setBulan} />}
-          tombol={<><TombolEksporSpa bulan={bulan} disabled={!data || !L.unit} /><button type="button" disabled={!data} onClick={() => setForm({ target: Object.fromEntries(L.lokasi.map((x) => [x.kategori, x.target])) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button></>}
+          tombol={<><TombolEksporSpa bulan={bulan} disabled={!data || !L.unit} /><button type="button" disabled={!data} onClick={() => setForm({ target: isianTarget(data.target) })} className="ui-btn-sm"><Target className="w-3.5 h-3.5" /> Atur Target</button></>}
         >
           {L && (
             <dl className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
@@ -156,6 +158,7 @@ export default function LaporanPenjualanPage() {
                     <li key={x.kategori} className="px-5 py-3.5">
                       <p className="flex items-baseline justify-between gap-3 text-sm"><span className="font-semibold text-stone-900">{LOKASI[x.kategori]}</span><span className="tabular-nums text-stone-600"><b className="text-stone-900">{x.unit}</b> {x.target ? `dari ${x.target} unit, ${persen(x.unit, x.target)}%` : 'unit, target belum diatur'}</span></p>
                       {x.target > 0 && <span className="block mt-2"><Batang nilai={x.unit} dari={x.target} /></span>}
+                      {x.kategori === 'BASTK INDUK' && L.marketing.target > 0 && <p className="mt-2 flex items-baseline justify-between gap-3 text-[13px] text-stone-600 tabular-nums"><span>Termasuk Marketing Induk</span><span><b className="text-stone-900">{L.marketing.unit}</b> dari {L.marketing.target} unit, {persen(L.marketing.unit, L.marketing.target)}%</span></p>}
                     </li>
                   ))}
                 </ul>

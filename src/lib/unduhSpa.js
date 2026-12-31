@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { daftarTanggal } from './absensi';
 import { sudahKeluar } from './karyawan';
-import { ambilSemua, labelBulan, muatKaryawan, muatLokasiSales } from './payroll';
+import { ambilSemua, labelBulan, muatKaryawan, muatLokasiSales, muatTarget } from './payroll';
 import { XLSX, unduhBerkas } from './unduh';
 
 // Ekspor Data SPA satu bulan kalender, sama dengan Laporan Penjualan. Mengembalikan jumlah unit; 0 berarti tidak ada yang diunduh.
@@ -11,8 +11,7 @@ export async function unduhSpa(bulan) {
   if (!baris.length) return 0;
   const [semuaSales, target, karyawan] = await Promise.all([
     ambilSemua(() => supabase.from('penjualan_sales').select('nama, karyawan_id, bagian, target').order('nama')),
-    // Bulan yang belum punya target memakai target bulan terakhir sebelumnya, sama dengan Laporan Penjualan
-    supabase.from('penjualan_target').select('bulan, kategori, target').lte('bulan', awal).order('bulan', { ascending: false }).limit(3).then(({ data, error }) => { if (error) throw error; return data.filter((x) => x.bulan === data[0].bulan); }),
+    muatTarget(bulan),
     muatKaryawan(),
   ]);
   // Yang sudah keluar dan tidak menjual bulan ini tidak perlu tampil dengan angka nol

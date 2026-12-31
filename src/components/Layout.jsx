@@ -1,12 +1,16 @@
 import React, { useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags, Landmark, AlarmClock, MapPin } from 'lucide-react';
+import { LayoutDashboard, FileText, BookOpen, CalendarDays, Receipt, Banknote, ClipboardSignature, ScrollText, Settings, LogOut, Menu, X, ChevronDown, Search, Users, SquarePen, FolderOpen, Send, ListChecks, Wallet, Fingerprint, CalendarCheck, Clock, CalendarRange, HandCoins, FileCheck, Download, FileSpreadsheet, ChartColumn, Award, Tags, Landmark, AlarmClock, MapPin } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { signOutLocal } from '../lib/auth';
 import { useNotifikasi } from '../lib/notifikasi';
 import { LAMA_KELUAR } from '../lib/animasiKeluar';
 import { usePasangAplikasi, pasangAplikasi } from '../lib/pasangAplikasi';
 import { TombolLonceng, PanelNotifikasi, NotifikasiMasuk } from './Lonceng';
+
+const NAMA_PERAN = { ADMIN: 'Admin', KEUANGAN: 'Keuangan', 'POS BUOL': 'Pos Buol', MARKETING: 'Marketing', CS: 'Counter Sales', KARYAWAN: 'Karyawan' };
+const MENU_PANJANG = 14; // menu sepanjang ini dilipat per kelompok dan diberi kotak cari
+const lipatanTersimpan = () => { try { return JSON.parse(localStorage.getItem('menuTerbuka')) || {}; } catch { return {}; } };
 
 export default function Layout({ children }) {
   const location = useLocation();
@@ -30,6 +34,16 @@ export default function Layout({ children }) {
   const lonceng = (className) => userRole && (
     <TombolLonceng jumlah={panelNotif ? 0 : notif.jumlahBaru} terbuka={panelNotif} onClick={bukaPanel} className={className} />
   );
+
+  // SAKTI: Kelompok menu yang dibuka atau dilipat diingat di perangkat ini. Kelompok halaman yang sedang dibuka selalu terbuka
+  // sampai dilipat sendiri.
+  const [lipatan, setLipatan] = useState(lipatanTersimpan);
+  const [cariMenu, setCariMenu] = useState('');
+  const aturLipatan = (judul, terbuka) => {
+    const baru = { ...lipatan, [judul]: terbuka };
+    setLipatan(baru);
+    localStorage.setItem('menuTerbuka', JSON.stringify(baru));
+  };
 
   const handleConfirmLogout = async () => {
     await signOutLocal();
@@ -139,8 +153,29 @@ export default function Layout({ children }) {
     );
   }
 
+  const adminName = localStorage.getItem('adminName') || 'Pengguna';
+  const aktif = (item) => currentPath.startsWith(item.path) || (currentPath === '/' && item.path === '/dashboard');
+  const menuPanjang = menuSections.reduce((n, s) => n + s.items.length, 0) > MENU_PANJANG;
+  const kata = cariMenu.trim().toLowerCase();
+  const hasilCari = kata ? menuSections.flatMap((s) => s.items.filter((i) => `${i.label} ${s.title}`.toLowerCase().includes(kata))) : [];
+  const tautan = (item, judul) => {
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.path}
+        to={item.path}
+        onClick={() => { setIsMobileMenuOpen(false); setCariMenu(''); if (menuPanjang && judul !== undefined && lipatan[judul] === false) aturLipatan(judul, true); }}
+        aria-current={aktif(item) ? 'page' : undefined}
+        className={aktif(item) ? 'ui-nav-link-active' : 'ui-nav-link'}
+      >
+        <Icon className={`w-4 h-4 flex-shrink-0 ${aktif(item) ? 'text-brand-fg' : 'text-stone-400'}`} />
+        <span className="truncate">{item.label}</span>
+      </Link>
+    );
+  };
+
   return (
-    <div className="flex h-dvh bg-stone-50 text-stone-900 overflow-hidden supports-[overflow:clip]:overflow-clip relative">
+    <div className="flex h-dvh bg-latar text-stone-900 overflow-hidden supports-[overflow:clip]:overflow-clip relative">
 
       {showLogoutModal && createPortal(
         <div className={`ui-overlay ${isLogoutClosing ? 'ui-overlay-closing' : ''}`}>
@@ -176,11 +211,11 @@ export default function Layout({ children }) {
 
       <div className={`fixed inset-y-0 left-0 z-[100] w-64 h-dvh bg-stone-900 border-r border-stone-800 flex flex-col flex-shrink-0 transform transition-transform duration-300 ease-out motion-reduce:transition-none lg:static lg:translate-x-0 ${isMobileMenuOpen ? 'translate-x-0 shadow-xl' : '-translate-x-full'}`}>
 
-        <div className="h-16 px-5 flex items-center justify-between flex-shrink-0">
+        <div className="h-18 px-5 flex items-center justify-between flex-shrink-0">
           <div className="flex items-center">
-            <div className="w-9 h-9 bg-brand rounded-lg flex items-center justify-center mr-3 text-brand-fg font-semibold text-lg">M</div>
+            <img src="/logo-64.png" alt="" width="40" height="40" className="w-10 h-10 mr-3 rounded-full ring-1 ring-white/15" />
             <div>
-              <h1 className="text-[15px] font-semibold text-white tracking-tight leading-tight">MARISKO.APP</h1>
+              <h1 className="text-[15px] font-extrabold text-white tracking-tight leading-tight">MARISKO.APP</h1>
               <p className="text-xs font-medium text-stone-400 mt-0.5">CV. Marisko Perkasa</p>
             </div>
           </div>
@@ -194,34 +229,41 @@ export default function Layout({ children }) {
           {lonceng('hidden lg:inline-flex -mr-2')}
         </div>
 
-        <div className="flex-1 overflow-y-auto ui-scroll-thin px-3 py-3">
-          <nav className="flex flex-col gap-5">
-            {menuSections.map((section, idx) => (
-              <div key={idx}>
-                <div className="px-2.5 mb-1.5 ui-nav-caption">
-                  {section.title}
-                </div>
-                <div className="flex flex-col gap-1">
-                  {section.items.map((item) => {
-                    const isActive = currentPath.startsWith(item.path) || (currentPath === '/' && item.path === '/dashboard');
-                    const Icon = item.icon;
+        {menuPanjang && (
+          <div className="relative flex-shrink-0 px-3 pb-2">
+            <Search aria-hidden="true" className="absolute left-6 top-3 w-4 h-4 text-stone-400 pointer-events-none" />
+            <input
+              type="search" value={cariMenu} onChange={(e) => setCariMenu(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setCariMenu(''); if (e.key === 'Enter' && hasilCari.length) { navigate(hasilCari[0].path); setCariMenu(''); setIsMobileMenuOpen(false); } }}
+              placeholder="Cari menu" aria-label="Cari menu" autoComplete="off" className="ui-nav-cari"
+            />
+          </div>
+        )}
 
-                    return (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        aria-current={isActive ? 'page' : undefined}
-                        className={isActive ? 'ui-nav-link-active' : 'ui-nav-link'}
-                      >
-                        <Icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-brand-fg' : 'text-stone-400'}`} />
-                        <span>{item.label}</span>
-                      </Link>
-                    );
-                  })}
+        <div className="flex-1 min-h-0 overflow-y-auto ui-scroll-gelap px-3 py-2">
+          <nav aria-label="Menu utama" className="flex flex-col gap-1">
+            {kata ? (
+              hasilCari.length ? hasilCari.map((item) => tautan(item)) : <p className="px-2.5 py-3 text-sm text-stone-400">Tidak ada menu yang cocok.</p>
+            ) : menuSections.map((section, idx) => {
+              // Kelompok pertama berisi satu menu (Dashboard), jadi langsung ditampilkan tanpa judul
+              if (section.items.length === 1 && idx === 0) return tautan(section.items[0]);
+              const terbuka = !menuPanjang || (lipatan[section.title] ?? section.items.some(aktif));
+              return (
+                <div key={section.title} className={menuPanjang ? '' : 'mt-3'}>
+                  {menuPanjang ? (
+                    <button type="button" aria-expanded={terbuka} onClick={() => aturLipatan(section.title, !terbuka)} className="ui-nav-grup">
+                      <span className="flex items-center gap-2">{section.title}{!terbuka && section.items.some(aktif) && <span className="w-1.5 h-1.5 rounded-full bg-brand"></span>}</span>
+                      <ChevronDown className={`w-4 h-4 transition-transform duration-200 motion-reduce:transition-none ${terbuka ? '' : '-rotate-90'}`} />
+                    </button>
+                  ) : <p className="px-2.5 mb-1.5 text-[13px] font-semibold text-stone-400">{section.title}</p>}
+                  <div className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${terbuka ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                    <div inert={!terbuka} className="overflow-hidden">
+                      <div className="flex flex-col gap-0.5 pt-0.5 pb-2">{section.items.map((item) => tautan(item, section.title))}</div>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </nav>
         </div>
 
@@ -232,13 +274,15 @@ export default function Layout({ children }) {
               <span>Pasang Aplikasi</span>
             </button>
           )}
-          <button onClick={() => setShowLogoutModal(true)} className="ui-nav-btn w-full h-10">
-            <LogOut className="w-4 h-4" />
-            <span>Keluar Aplikasi</span>
-          </button>
-
-          <div className="text-center">
-             <p className="text-xs font-medium text-stone-400">© 2026 CV. Marisko Perkasa</p>
+          <div className="flex items-center gap-2.5 pl-1.5">
+            <span aria-hidden="true" className="flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-full bg-white/10 text-sm font-bold text-white">{adminName.trim().charAt(0).toUpperCase()}</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-white truncate" title={adminName}>{adminName}</p>
+              <p className="text-xs text-stone-400 truncate">{NAMA_PERAN[userRole] || userRole}</p>
+            </div>
+            <button type="button" onClick={() => { setIsMobileMenuOpen(false); setShowLogoutModal(true); }} aria-label="Keluar Aplikasi" className="ui-nav-btn h-9 px-3 text-[13px]">
+              <LogOut className="w-3.5 h-3.5" /> Keluar
+            </button>
           </div>
         </div>
       </div>
@@ -246,13 +290,13 @@ export default function Layout({ children }) {
       {/* SAKTI: Hanya area isi yang boleh bergulir. Ia harus "relative": isian tersembunyi (sr-only) menempel ke
           leluhur terdekat yang relative, dan bila itu <main>, browser HP menggeser seluruh halaman saat foto dipilih
           (bilah atas hilang, bawah jadi putih). overflow-clip mencegah <main> digeser oleh apa pun. */}
-      <main className="flex-1 min-w-0 h-dvh overflow-hidden supports-[overflow:clip]:overflow-clip relative flex flex-col bg-white">
+      <main className="flex-1 min-w-0 h-dvh overflow-hidden supports-[overflow:clip]:overflow-clip relative flex flex-col bg-latar">
 
         <div className="lg:hidden flex items-center justify-between h-14 px-4 bg-stone-900 border-b border-stone-800 flex-shrink-0 z-40">
           <div className="flex items-center">
-            <div className="w-8 h-8 bg-brand rounded-lg flex items-center justify-center mr-2.5 text-brand-fg font-semibold text-base">M</div>
+            <img src="/logo-64.png" alt="" width="32" height="32" className="w-8 h-8 mr-2.5 rounded-full ring-1 ring-white/15" />
             <div>
-              <h1 className="text-sm font-semibold text-white tracking-tight leading-none">MARISKO.APP</h1>
+              <h1 className="text-sm font-extrabold text-white tracking-tight leading-none">MARISKO.APP</h1>
             </div>
           </div>
           <div className="flex items-center gap-1 -mr-2">
@@ -267,7 +311,7 @@ export default function Layout({ children }) {
           </div>
         </div>
 
-        <div className="relative flex-1 min-h-0 w-full overflow-y-auto ui-scroll-thin p-4 md:px-8 md:py-6 bg-white">
+        <div className="relative flex-1 min-h-0 w-full overflow-y-auto ui-scroll-thin p-4 md:px-8 md:py-7">
           {children}
         </div>
       </main>

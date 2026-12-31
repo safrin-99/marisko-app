@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* Huruf dipasang bersama aplikasi, jadi tetap sama walau Google Fonts lambat atau tidak terjangkau */
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
 
 /* =========================================================================
    MARISKO — Sistem desain
@@ -7,8 +10,28 @@
    Untuk mengganti warna aksen seluruh aplikasi, ubah --color-brand saja.
    ========================================================================= */
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* Angka: huruf yang sama, tetapi lebar tiap angka seragam supaya lurus ke bawah */
+  --font-mono: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono--font-feature-settings: "tnum";
+  /* Nomor dokumen dan kode: angka 0 dan huruf O harus mudah dibedakan */
+  --font-kode: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+
+  /* Latar halaman: kartu putih terangkat dari sini */
+  --color-latar: #f3f4f6;
+
+  /* Warna tetap tiap leasing di grafik. SAKTI: urutan dan kode warnanya sudah diuji untuk buta warna; jangan diacak. */
+  --color-seri-1: #f2a600;
+  --color-seri-2: #257de0;
+  --color-seri-3: #00b894;
+  --color-seri-4: #6a4ce2;
+  --color-seri-5: #f47230;
+
+  --shadow-kartu: 0 1px 2px rgb(31 32 35 / 0.04), 0 10px 24px -16px rgb(31 32 35 / 0.14);
+  --shadow-tombol: 0 1px 2px rgb(31 32 35 / 0.08);
 
   /* Skala abu "stone" (dipakai di semua halaman) diganti abu dingin yang serasi dengan Gray & Silver */
   --color-stone-50: #f7f7f8;
@@ -47,34 +70,37 @@
 
 @layer base {
   body {
-    @apply bg-stone-50 text-stone-900 font-sans antialiased;
+    @apply bg-latar text-stone-900 font-sans antialiased;
   }
+  /* Penanda fokus papan ketik yang sama di tautan dan tombol; isian punya gayanya sendiri */
+  :where(a, button, [role="button"], summary):focus-visible { @apply outline-2 outline-offset-2 outline-stone-900; }
+  .bg-stone-900 :where(a, button):focus-visible { @apply outline-brand; }
 }
 
 @layer components {
   /* ---------- Permukaan & judul ---------- */
-  .ui-card { @apply bg-white border border-stone-200 rounded-xl; }
-  .ui-card-header { @apply flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 border-b border-stone-200; }
-  .ui-card-title { @apply flex items-center gap-2 text-[15px] font-semibold text-stone-900; }
-  .ui-page-title { @apply flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-stone-900; }
+  .ui-card { @apply bg-white border border-stone-200/80 rounded-2xl shadow-kartu; }
+  .ui-card-header { @apply flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-stone-200/80; }
+  .ui-card-title { @apply flex items-center gap-2 text-base font-bold tracking-[-0.01em] text-stone-900; }
+  .ui-page-title { @apply flex items-center gap-2.5 text-2xl sm:text-[28px] sm:leading-9 font-extrabold tracking-[-0.025em] text-stone-900 text-balance; }
   .ui-page-subtitle { @apply mt-1 text-[15px] text-stone-600; }
-  .ui-section-title { @apply flex items-center gap-2.5 mb-4 text-[15px] font-semibold text-stone-900; }
+  .ui-section-title { @apply flex items-center gap-2.5 mb-4 text-base font-bold tracking-[-0.01em] text-stone-900; }
   .ui-step { @apply font-mono text-[13px] font-semibold text-stone-500; }
-  .ui-panel { @apply bg-stone-50 border border-stone-200 rounded-lg; }
+  .ui-panel { @apply bg-stone-50 border border-stone-200/80 rounded-xl; }
   .ui-caption { @apply text-xs font-medium text-stone-600; }
 
   /* ---------- Formulir ---------- */
   .ui-label { @apply block mb-1.5 text-xs font-medium text-stone-600; }
-  .ui-input { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
+  .ui-input { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg text-sm text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-input-number { @apply w-full h-11 px-3 bg-white border border-stone-300 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-input-readonly { @apply w-full h-11 px-3 bg-stone-100 border border-stone-200 rounded-lg font-mono text-base font-semibold text-right text-stone-700 outline-none cursor-not-allowed; }
   .ui-input-emphasis { @apply w-full h-11 px-3 bg-white border-2 border-stone-900 rounded-lg font-mono text-base font-semibold text-right text-stone-900 outline-none focus:ring-3 focus:ring-brand/45; }
-  .ui-search { @apply w-full h-9 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-colors placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
+  .ui-search { @apply w-full h-9 pl-9 pr-3 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-[color,border-color,box-shadow] hover:border-stone-400 placeholder:text-stone-500 focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-filter-date { @apply w-full h-9 px-2.5 bg-white border border-stone-300 rounded-lg text-[13px] text-stone-900 outline-none transition-colors focus:border-stone-900 focus:ring-3 focus:ring-brand/45; }
   .ui-filter-label { @apply text-xs font-medium text-stone-600 whitespace-nowrap; }
 
   /* ---------- Dropdown kustom ---------- */
-  .ui-menu { @apply absolute z-20 w-full mt-1.5 p-1 space-y-0.5 bg-white border border-stone-200 rounded-lg shadow-lg overflow-hidden animate-menu-in motion-reduce:animate-none; }
+  .ui-menu { @apply absolute z-20 w-full mt-1.5 p-1 space-y-0.5 bg-white border border-stone-200 rounded-xl shadow-xl shadow-stone-950/10 overflow-hidden animate-menu-in motion-reduce:animate-none; }
   /* Dipakai PilihanDropdown: letak dan ukurannya dihitung dari tombolnya */
   .ui-menu-melayang { @apply fixed z-[100001] mt-0 flex flex-col space-y-0; }
   .ui-menu-item { @apply px-2.5 py-2 rounded-md text-sm text-stone-700 cursor-pointer hover:bg-stone-100 hover:text-stone-900; }
@@ -83,48 +109,48 @@
   .ui-menu-item-active::after { content: ""; @apply w-4 h-4 flex-shrink-0 bg-current; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; }
 
   /* ---------- Tombol ---------- */
-  .ui-btn-primary { @apply inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-brand text-brand-fg text-sm font-semibold transition-colors hover:bg-brand-hover active:translate-y-px disabled:bg-stone-400 disabled:cursor-not-allowed; }
-  .ui-btn-secondary { @apply inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-white border border-stone-300 text-sm font-semibold text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-900 active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed; }
-  .ui-btn-danger { @apply inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-red-700 text-sm font-semibold text-white transition-colors hover:bg-red-800 active:translate-y-px; }
-  .ui-btn-sm { @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-stone-300 text-[13px] font-semibold text-stone-700 whitespace-nowrap transition-colors hover:bg-stone-100 hover:text-stone-900 active:translate-y-px; }
-  .ui-btn-icon { @apply inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-lg border border-stone-300 bg-white text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-900; }
+  .ui-btn-primary { @apply inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-brand text-brand-fg text-sm font-bold shadow-tombol transition-[background-color,transform] duration-150 hover:bg-brand-hover active:scale-[0.98] motion-reduce:active:scale-100 disabled:bg-stone-200 disabled:text-stone-500 disabled:shadow-none disabled:cursor-not-allowed; }
+  .ui-btn-secondary { @apply inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-white border border-stone-300 text-sm font-semibold text-stone-700 shadow-tombol transition-[background-color,color,transform] duration-150 hover:bg-stone-100 hover:text-stone-900 active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-60 disabled:cursor-not-allowed; }
+  .ui-btn-danger { @apply inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-red-700 text-sm font-semibold text-white transition-[background-color,color,transform] duration-150 hover:bg-red-800 active:scale-[0.98] motion-reduce:active:scale-100; }
+  .ui-btn-sm { @apply inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-lg bg-white border border-stone-300 shadow-tombol text-[13px] font-semibold text-stone-700 whitespace-nowrap transition-[background-color,color,transform] duration-150 hover:bg-stone-100 hover:text-stone-900 active:scale-[0.98] motion-reduce:active:scale-100; }
+  .ui-btn-icon { @apply inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-lg border border-stone-300 bg-white text-stone-600 shadow-tombol transition-colors hover:bg-stone-100 hover:text-stone-900; }
 
   /* ---------- Aksi pada baris tabel ---------- */
   .ui-action { @apply inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-semibold text-stone-700 whitespace-nowrap transition-colors hover:bg-stone-100 hover:text-stone-900; }
   .ui-action-danger { @apply inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-semibold text-red-700 whitespace-nowrap transition-colors hover:bg-red-50 hover:text-red-800; }
 
   /* ---------- Pilihan kategori (tombol besar dalam kotak) ---------- */
-  .ui-choice { @apply w-full h-12 px-2 rounded-lg border border-stone-300 bg-white text-xs sm:text-sm font-semibold text-stone-700 hover:transition-colors hover:bg-stone-100 hover:text-stone-900 active:translate-y-px; }
-  .ui-choice-active { @apply w-full h-12 px-2 rounded-lg border border-brand bg-brand text-xs sm:text-sm font-semibold text-brand-fg shadow-sm; }
+  .ui-choice { @apply w-full h-12 px-2 rounded-lg border border-stone-300 bg-white text-xs sm:text-sm font-semibold text-stone-700 hover:transition-colors hover:bg-stone-100 hover:border-stone-400 hover:text-stone-900; }
+  .ui-choice-active { @apply w-full h-12 px-2 rounded-lg border border-brand bg-brand text-xs sm:text-sm font-bold text-brand-fg shadow-tombol; }
 
   /* ---------- Tabel ---------- */
   .ui-table-wrap { @apply overflow-auto max-h-[440px]; }
   .ui-table { @apply w-full text-sm text-left border-collapse; }
   .ui-thead { @apply sticky top-0 z-10 bg-stone-50; }
-  .ui-th { @apply px-5 py-2.5 text-xs font-medium text-stone-600 whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-stone-200)]; }
+  .ui-th { @apply px-5 py-3 text-xs font-semibold text-stone-600 whitespace-nowrap shadow-[inset_0_-1px_0_var(--color-stone-200)]; }
   .ui-td { @apply px-5 py-3 align-middle; }
   .ui-tr { @apply transition-colors hover:bg-stone-50; }
   .ui-empty { @apply px-5 py-10 text-center text-sm text-stone-500; }
-  .ui-docno { @apply font-mono text-[13px] font-semibold text-stone-900 whitespace-nowrap; }
+  .ui-docno { @apply font-kode text-[13px] font-semibold text-stone-900 whitespace-nowrap; }
   .ui-meta { @apply flex items-center gap-1 mt-0.5 text-xs text-stone-500; }
 
   /* ---------- Badge status ---------- */
-  .ui-badge-success { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-green-50 text-[11px] font-semibold uppercase tracking-[0.04em] text-green-800; }
-  .ui-badge-warning { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 text-[11px] font-semibold uppercase tracking-[0.04em] text-amber-800; }
-  .ui-badge-danger { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-[11px] font-semibold uppercase tracking-[0.04em] text-red-800; }
-  .ui-badge-neutral { @apply inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-stone-100 text-[11px] font-semibold uppercase tracking-[0.04em] text-stone-700; }
+  .ui-badge-success { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-xs font-semibold text-green-800; }
+  .ui-badge-warning { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-xs font-semibold text-amber-800; }
+  .ui-badge-danger { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 text-xs font-semibold text-red-800; }
+  .ui-badge-neutral { @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-100 text-xs font-semibold text-stone-700; }
 
   /* ---------- Modal & notifikasi ---------- */
   /* Tanpa backdrop-blur: blur satu layar dihitung ulang tiap frame dan membuat animasi tersendat, terutama di HP */
   .ui-overlay { @apply fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-stone-950/50 animate-overlay-in motion-reduce:animate-none; }
-  .ui-modal { @apply relative z-10 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-white border border-stone-200 rounded-xl shadow-xl font-sans animate-modal-in motion-reduce:animate-none; }
+  .ui-modal { @apply relative z-10 w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain p-5 sm:p-6 bg-white rounded-2xl shadow-2xl shadow-stone-950/25 font-sans animate-modal-in motion-reduce:animate-none; }
   .ui-overlay-closing { @apply animate-overlay-out motion-reduce:animate-none; }
   .ui-modal-closing { @apply animate-modal-out motion-reduce:animate-none; }
   .ui-keluar { animation: var(--animate-modal-out) !important; }
   .ui-modal-icon-success { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-green-50 text-green-700; }
   .ui-modal-icon-danger { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-red-50 text-red-700; }
   .ui-modal-icon-neutral { @apply w-12 h-12 mb-4 rounded-full flex items-center justify-center bg-stone-100 text-stone-700; }
-  .ui-modal-title { @apply mb-1.5 text-lg font-semibold text-stone-900; }
+  .ui-modal-title { @apply mb-1.5 text-xl font-bold tracking-[-0.015em] text-stone-900; }
   .ui-modal-text { @apply mb-6 text-sm leading-relaxed text-stone-600; }
   .ui-alert-danger { @apply flex items-center gap-2.5 px-4 py-3 rounded-lg border border-red-200 bg-red-50 text-sm font-medium text-red-800; }
   .ui-alert-neutral { @apply flex items-center gap-2.5 px-4 py-3 rounded-lg border border-stone-200 bg-stone-50 text-sm font-medium text-stone-700; }
@@ -144,11 +170,14 @@
   /* ---------- Scrollbar tipis ---------- */
   .ui-scroll-thin { scrollbar-width: thin; scrollbar-color: var(--color-stone-300) transparent; }
 
+  .ui-scroll-gelap { scrollbar-width: thin; scrollbar-color: var(--color-stone-700) transparent; }
+
   /* ---------- Navigasi samping (latar Gray gelap) ---------- */
-  .ui-nav-caption { @apply text-xs font-medium text-stone-400; }
+  .ui-nav-grup { @apply flex items-center justify-between w-full h-9 px-2.5 rounded-lg text-[13px] font-semibold text-stone-400 transition-colors hover:text-white hover:bg-white/5; }
+  .ui-nav-cari { @apply scheme-dark w-full h-10 pl-9 pr-3 rounded-lg bg-white/6 border border-white/8 text-sm text-white outline-none transition-colors placeholder:text-stone-400 focus:bg-white/10 focus:border-brand; }
   /* Transisi hanya saat disorot: menu yang baru ditinggalkan langsung lepas dari kuning, tidak sempat ada dua yang kuning */
   .ui-nav-link { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-transparent text-sm font-medium text-stone-300 hover:transition-colors hover:bg-white/8 hover:text-white; }
-  .ui-nav-link-active { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-brand bg-brand text-sm font-semibold text-brand-fg shadow-xs; }
+  .ui-nav-link-active { @apply flex items-center gap-2.5 h-9 px-2.5 rounded-lg border border-brand bg-brand text-sm font-bold text-brand-fg; }
   .ui-nav-btn { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-stone-700 text-sm font-semibold text-stone-300 transition-colors hover:bg-white/8 hover:text-white; }
   .ui-nav-icon { @apply inline-flex items-center justify-center w-9 h-9 flex-shrink-0 rounded-lg text-stone-300 transition-colors hover:bg-white/10 hover:text-white; }
 }

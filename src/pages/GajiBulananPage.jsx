@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { Fragment, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Banknote, Lock, LockOpen, Edit, AlertCircle, Receipt } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -8,16 +8,20 @@ import { KOLOM_ISIAN, PENERIMAAN, POTONGAN, hitungGaji } from '../lib/gaji';
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
-import KolomCari from '../components/KolomCari';
+import SaringKaryawan from '../components/SaringKaryawan';
+import TombolLaporan from '../components/TombolLaporan';
+import { SARING_KOSONG, cocokSaring, sedangMenyaring } from '../lib/karyawan';
 
 // SAKTI: Setelah dikunci, angka diambil dari salinan di payroll_kunci dan tidak dihitung ulang (SQL 19).
 const GARIS = 'shadow-[inset_1px_0_0_var(--color-stone-200)]';
 const JUMLAH = [{ kunci: 'terima', label: 'Jumlah Penerimaan' }, { kunci: 'potong', label: 'Jumlah Potongan' }, { kunci: 'bersih', label: 'Total Diterima' }];
 
+const STATUS = [['TETAP', 'Karyawan Tetap'], ['KONTRAK', 'Karyawan Kontrak']];
+
 export default function GajiBulananPage() {
   const [bulan, setBulan] = useState(bulanTersimpan);
   const { data, isLoading, gagal, muatUlang } = useMuat(muatGaji, bulan);
-  const [cari, setCari] = useState('');
+  const [saring, setSaring] = useState(SARING_KOSONG);
   const [pesan, setPesan] = useState(null);
   const [form, setForm] = useState(null); // { baris, isi: { kolom: angka | null }, catatan }
   const [tanya, setTanya] = useState(null); // { jenis: 'kunci' | 'buka' }
@@ -25,9 +29,11 @@ export default function GajiBulananPage() {
   const tutup = useCallback(() => { setForm(null); setTanya(null); }, []);
 
   const baris = data?.baris || [];
-  const katakunci = cari.trim().toUpperCase();
-  const tampil = baris.filter((b) => `${b.nama} ${b.jabatan}`.toUpperCase().includes(katakunci));
-  const total = Object.fromEntries([...PENERIMAAN, ...POTONGAN, ...JUMLAH].map(({ kunci }) => [kunci, baris.reduce((t, b) => t + b[kunci], 0)]));
+  const menyaring = sedangMenyaring(saring);
+  const jumlahkan = (daftar) => Object.fromEntries([...PENERIMAAN, ...POTONGAN, ...JUMLAH].map(({ kunci }) => [kunci, daftar.reduce((t, b) => t + b[kunci], 0)]));
+  const total = jumlahkan(baris);
+  const kelompok = STATUS.map(([status, judul]) => ({ status, judul, baris: baris.filter((b) => b.status_kerja === status && cocokSaring(saring, b)) })).filter((k) => k.baris.length);
+  const tampil = kelompok.flatMap((k) => k.baris);
 
   const buka = (b) => { setPesan(null); setForm({ baris: b, isi: Object.fromEntries(KOLOM_ISIAN.map(({ kunci }) => [kunci, b.isian[kunci] ?? null])), catatan: b.isian.catatan || '' }); };
   const berikutnya = form && tampil[tampil.findIndex((b) => b.karyawan_id === form.baris.karyawan_id) + 1];
@@ -79,6 +85,7 @@ export default function GajiBulananPage() {
       </div>
     );
   };
+  const jumlahTampil = (daftar) => { const t = jumlahkan(daftar); return [...PENERIMAAN, ...POTONGAN, ...JUMLAH].map((k) => <td key={k.kunci} className="ui-td px-3 text-right font-mono tabular-nums">{formatRupiah(t[k.kunci])}</td>); };
   const hasilForm = form && hitungGaji(form.baris.otomatis, form.isi);
 
   return (
@@ -105,9 +112,9 @@ export default function GajiBulananPage() {
 
       <div className="max-w-7xl mx-auto pb-12 space-y-6">
         <KepalaPayroll judul="Gaji Bulanan" keterangan="Penerimaan dan potongan setiap karyawan" pilihan={<PilihBulan bulan={bulan} onChange={(b) => { setPesan(null); setBulan(b); }} />} isLoading={isLoading} onSegarkan={muatUlang} pesan={pesan}
-          tombol={!gagal && baris.length > 0 && (data.kunci
+          tombol={!gagal && baris.length > 0 && <><TombolLaporan bulan={bulan} disabled={isLoading} onGagal={(teks) => setPesan(teks ? { jenis: 'gagal', teks } : null)} />{data.kunci
             ? <><Link to="/payroll/slip" className="ui-btn-primary"><Receipt className="w-4 h-4" /> Slip Gaji</Link><button type="button" onClick={() => { setPesan(null); setTanya({ jenis: 'buka' }); }} className="ui-btn-secondary"><LockOpen className="w-4 h-4" /> Buka Kunci</button></>
-            : <button type="button" disabled={isLoading} onClick={() => { setPesan(null); setTanya({ jenis: 'kunci' }); }} className="ui-btn-primary"><Lock className="w-4 h-4" /> Kunci Gaji</button>)}>
+            : <button type="button" disabled={isLoading} onClick={() => { setPesan(null); setTanya({ jenis: 'kunci' }); }} className="ui-btn-primary"><Lock className="w-4 h-4" /> Kunci Gaji</button>}</>}>
           {data?.kunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /> Dikunci {new Date(data.kunci.dikunci_pada).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Angkanya tidak berubah walau master gaji atau absen diubah.</div>}
           {!gagal && baris.length > 0 && data.peringatan.length > 0 && (
             <div className="ui-alert-danger items-start mt-5"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /><ul className="space-y-1.5">{data.peringatan.map((p) => <li key={p.teks}>{p.teks}{p.ke && <> <Link to={p.ke} className="font-semibold underline underline-offset-2">{p.tautan}</Link></>}</li>)}</ul></div>
@@ -124,7 +131,7 @@ export default function GajiBulananPage() {
             <div className="ui-card overflow-hidden">
               <div className="ui-card-header">
                 <h3 className="ui-card-title"><Banknote className="w-4 h-4 text-stone-500" /> Daftar Gaji <span className="font-normal text-stone-500 tabular-nums">({baris.length} orang)</span></h3>
-                <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" />
+                <SaringKaryawan saring={saring} onChange={setSaring} orang={baris} />
               </div>
               <div className="overflow-auto max-h-[70vh] ui-scroll-thin">
                 <table className="ui-table">
@@ -135,7 +142,10 @@ export default function GajiBulananPage() {
                     {JUMLAH.map((k, i) => <th key={k.kunci} className={`ui-th px-3 text-right ${i ? '' : 'border-l border-stone-200'}`}>{k.label}</th>)}
                   </tr></thead>
                   <tbody className="divide-y divide-stone-100">
-                    {tampil.length === 0 ? <tr><td colSpan={20} className="ui-empty">Tidak ada karyawan yang cocok.</td></tr> : tampil.map((b) => (
+                    {tampil.length === 0 && <tr><td colSpan={20} className="ui-empty">Tidak ada karyawan yang cocok.</td></tr>}
+                    {kelompok.map((k) => <Fragment key={k.status}>
+                    <tr className="bg-stone-100"><th scope="rowgroup" className="ui-td py-2 sticky left-0 z-10 bg-stone-100 text-left font-semibold text-stone-900 whitespace-nowrap">{k.judul} <span className="font-normal text-stone-600 tabular-nums">({k.baris.length})</span></th><td colSpan={19}></td></tr>
+                    {k.baris.map((b) => (
                       <tr key={b.karyawan_id} className="ui-tr group">
                         <td className="ui-td sticky left-0 z-10 bg-white group-hover:bg-stone-50 min-w-44 max-w-44 sm:min-w-60 sm:max-w-60 shadow-[inset_-1px_0_0_var(--color-stone-200)]">
                           <span className="block font-semibold text-stone-900 truncate" title={b.nama}>{b.nama}</span><span className="block text-xs text-stone-500 truncate">{b.jabatan}</span>
@@ -147,8 +157,10 @@ export default function GajiBulananPage() {
                         <td className={`ui-td px-3 text-right font-mono tabular-nums font-semibold ${b.bersih < 0 ? 'text-red-700' : 'text-stone-900'}`}>{formatRupiah(b.bersih)}</td>
                       </tr>
                     ))}
+                    <tr className="font-semibold text-stone-900"><td className="ui-td sticky left-0 z-10 bg-white shadow-[inset_-1px_0_0_var(--color-stone-200)]">Jumlah</td>{jumlahTampil(k.baris)}</tr>
+                    </Fragment>)}
                   </tbody>
-                  {!katakunci && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td sticky left-0 bg-stone-50">Total</td>{[...PENERIMAAN, ...POTONGAN, ...JUMLAH].map((k) => <td key={k.kunci} className="ui-td px-3 text-right font-mono tabular-nums">{formatRupiah(total[k.kunci])}</td>)}</tr></tfoot>}
+                  {!menyaring && <tfoot><tr className="border-t border-stone-200 bg-stone-50 font-semibold"><td className="ui-td sticky left-0 bg-stone-50">Total</td>{jumlahTampil(baris)}</tr></tfoot>}
                 </table>
               </div>
               {!data.kunci && baris.some((b) => KOLOM_ISIAN.some((k) => k.sumber && b.isian[k.kunci] != null)) && <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Angka bergaris titik diisi manual, menimpa angka otomatis.</p>}

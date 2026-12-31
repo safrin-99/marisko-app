@@ -19,9 +19,9 @@ function sebutan(bagian, jabatan) {
 }
 
 // Yang tampil walau belum menjual: punya target (sama dengan Laporan Penjualan) atau terhubung ke Data Karyawan
-export const salesTanpaJual = ({ orang, sales }) => {
+export const salesTanpaJual = ({ orang, sales, keluar = new Set() }) => {
   const ada = new Set(orang.flatMap((o) => o.nama)), id = new Set(orang.map((o) => o.karyawan_id).filter(Boolean));
-  return sales.filter((s) => s.bagian !== 'KANTOR' && (s.target > 0 || s.karyawan_id) && !ada.has(s.nama) && !id.has(s.karyawan_id));
+  return sales.filter((s) => s.bagian !== 'KANTOR' && !keluar.has(s.karyawan_id) && (s.target > 0 || s.karyawan_id) && !ada.has(s.nama) && !id.has(s.karyawan_id));
 };
 
 // insentif: hasil muatInsentif; lokasiLain: { nama: kategori } untuk yang belum menjual bulan ini
@@ -60,16 +60,16 @@ export function susunRekap({ insentif, karyawan, lokasiLain = {} }) {
 // Tinggi satu halaman Legal pada skala 78% dan tinggi baris judulnya, dalam poin
 const HALAMAN = 1130, KEPALA = 93;
 const RP = '_-"Rp"* #,##0_-;-"Rp"* #,##0_-;_-"Rp"* "-"_-;_-@_-';
-const GARIS = { style: 'thin', color: { argb: 'FF000000' } };
+export const GARIS = { style: 'thin', color: { argb: 'FF000000' } };
 const KOTAK = { left: GARIS, right: GARIS, top: GARIS, bottom: GARIS };
 const SAMPING = { left: GARIS, right: GARIS };
-const isiWarna = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+export const isiWarna = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 const GELAP = isiWarna('FF222B35'), KUNING = isiWarna('FFFFFF00'), ABU = isiWarna('FFF2F2F2');
-const TENGAH = { horizontal: 'center', vertical: 'middle' };
-const huruf = (lain) => ({ name: 'Arial', size: 12, ...lain });
-const rumus = (formula, result) => ({ formula, result });
+export const TENGAH = { horizontal: 'center', vertical: 'middle' };
+export const huruf = (lain) => ({ name: 'Arial', size: 12, ...lain });
+export const rumus = (formula, result) => ({ formula, result });
 
-function isi(ws, alamat, value, gaya = {}) {
+export function isi(ws, alamat, value, gaya = {}) {
   const sel = ws.getCell(alamat);
   if (value !== undefined) sel.value = value;
   Object.assign(sel, { font: huruf(), alignment: TENGAH, border: KOTAK, ...gaya });

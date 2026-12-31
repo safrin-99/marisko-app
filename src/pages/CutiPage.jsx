@@ -10,6 +10,7 @@ import { useRiwayatHalaman, ambilSemuaBaris, terapkanFilter } from '../lib/riway
 import PaginasiRiwayat from '../components/PaginasiRiwayat';
 import { jsPDF } from "jspdf";
 import KolomCari from '../components/KolomCari';
+import { hariIni } from '../lib/karyawan';
 
 export default function CutiPage() {
   const userRole = localStorage.getItem('adminRole')?.toUpperCase() || '';
@@ -38,7 +39,7 @@ export default function CutiPage() {
   // notifikasi keputusan cuti sampai ke akun yang tepat; nama di luar daftar tetap boleh diketik.
   const [daftarKaryawan, setDaftarKaryawan] = useState([]);
   useEffect(() => {
-    supabase.from('karyawan').select('nama, jabatan').order('nama').then(({ data }) => setDaftarKaryawan(data || []));
+    supabase.from('karyawan').select('nama, jabatan').or(`tanggal_keluar.is.null,tanggal_keluar.gte.${hariIni()}`).order('nama').then(({ data }) => setDaftarKaryawan(data || []));
   }, []);
   const ubahNamaPegawai = (nama) => {
     setNamaPegawai(nama);

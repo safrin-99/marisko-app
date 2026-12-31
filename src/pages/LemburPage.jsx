@@ -11,20 +11,19 @@ import PilihBulan from '../components/PilihBulan';
 import { KepalaPayroll, KeadaanMuat } from '../components/KepalaPayroll';
 import KolomCari from '../components/KolomCari';
 import { cocokCari } from '../lib/cari';
+import { sudahKeluar } from '../lib/karyawan';
 
 // SAKTI: `bulan` = dibayar di gaji bulan apa. Lembur 31 Desember boleh dibayar di gaji Januari, jadi tanggalnya tidak dibatasi.
 async function muatHalaman(bulan) {
   const awal = `${bulan}-01`;
-  const [karyawan, master, mesin, lembur, kunci] = await Promise.all([
+  const [karyawan, mesin, lembur, kunci] = await Promise.all([
     muatKaryawan(),
-    ambilSemua(() => supabase.from('payroll_master').select('karyawan_id, aktif').order('karyawan_id')),
     ambilSemua(() => supabase.from('absensi_mesin').select('mesin, id_mesin, karyawan_id').order('mesin').order('id_mesin')),
     muatLembur(awal), muatKunci(awal),
   ]);
-  const aktif = Object.fromEntries(master.map((m) => [m.karyawan_id, m.aktif]));
   return {
     nama: Object.fromEntries(karyawan.map((k) => [k.id, k])),
-    karyawan: karyawan.filter((k) => aktif[k.id] !== false),
+    karyawan: karyawan.filter((k) => !sudahKeluar(k, awal)),
     pemilik: Object.fromEntries(mesin.map((m) => [`${m.mesin}-${m.id_mesin}`, m.karyawan_id])),
     lembur, terkunci: Boolean(kunci),
   };

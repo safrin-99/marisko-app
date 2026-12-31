@@ -28,6 +28,7 @@ test('mulai kerja di tengah bulan: gaji pokok per hari kalender', () => {
   assert.deepEqual(gajiSejakMasuk(3100000, tgl, '2026-12-08'), { gaji: 2400000, hari: 24, sebulan: 31 });
   for (const masuk of [null, undefined, '2025-03-10', '2026-12-01']) assert.equal(gajiSejakMasuk(3100000, tgl, masuk).gaji, 3100000);
   assert.equal(gajiSejakMasuk(0, tgl, '2026-12-08').gaji, 0);
+  assert.deepEqual(gajiSejakMasuk(3100000, tgl, null, '2026-12-15'), { gaji: 1500000, hari: 15, sebulan: 31 });
 });
 
 test('sisa cuti dibayar gaji / 30 per hari, tidak pernah minus', () => {

@@ -8,8 +8,9 @@ import { KODE_HARI, KODE_SESI, MESIN, SESI, daftarTanggal, daftarTelat, hitungBu
 import Modal from '../components/Modal';
 import PilihBulan from '../components/PilihBulan';
 import PilihanDropdown from '../components/PilihanDropdown';
-import KolomCari from '../components/KolomCari';
-import { cocokCari } from '../lib/cari';
+import SaringKaryawan from '../components/SaringKaryawan';
+import TombolLaporan from '../components/TombolLaporan';
+import { SARING_KOSONG, cocokSaring, sedangMenyaring } from '../lib/karyawan';
 
 // SAKTI: Kode dihitung dari jam mentah setiap kali dibuka; yang disimpan hanya koreksi admin (SQL 18).
 // Jam yang kosong tidak ditebak: ditandai "?" dan belum dipotong sampai admin memutuskan.
@@ -31,7 +32,7 @@ export default function RekapAbsenPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [gagal, setGagal] = useState(false);
   const [pesan, setPesan] = useState('');
-  const [cari, setCari] = useState('');
+  const [saring, setSaring] = useState(SARING_KOSONG);
   const [form, setForm] = useState(null); // { jenis: 'orang' | 'hari' | 'dasar', ... }
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -55,8 +56,8 @@ export default function RekapAbsenPage() {
   }, [muatData]);
 
   const hitung = useMemo(() => {
-    // Yang tampil: karyawan aktif di Master Gaji, atau yang punya nomor ID mesin tetapi gajinya belum diisi
-    const hasil = hitungBulan(data, bulan, data.orang.filter((o) => (o.punyaGaji ? o.aktif : !o.tanpaMesin)));
+    // Yang tampil: belum keluar, dan gajinya sudah diisi atau punya nomor ID mesin
+    const hasil = hitungBulan(data, bulan, data.orang.filter((o) => !o.keluar && (o.punyaGaji || !o.tanpaMesin)));
     const { hari, baris, catatan } = hasil;
     const periksa = baris.flatMap(({ o, kode }) => kode.map((h, i) => ({ o, h, tanggal: tanggal[i] })).filter((x) => x.h.periksa));
     // Satu sesi kosong pada 4 orang atau lebih biasanya satu kejadian (mesin mati, hujan, rapat): ditawarkan sekali untuk semua
@@ -64,9 +65,9 @@ export default function RekapAbsenPage() {
     return { hari, baris, catatan, periksa, massal, telat: daftarTelat(hasil, bulan, data.jam), total: baris.reduce((t, b) => t + b.n.total, 0) };
   }, [data, bulan, tanggal]);
 
-  // Satu kotak cari untuk ketiga daftar. Hitungan tetap dari semua orang, yang disaring hanya tampilannya
-  const mencari = Boolean(cari.trim());
-  const cocok = ({ o }) => cocokCari(cari, o.nama, o.jabatan);
+  // Satu saringan untuk semua daftar. Hitungan tetap dari semua orang, yang disaring hanya tampilannya
+  const mencari = sedangMenyaring(saring);
+  const cocok = ({ o }) => cocokSaring(saring, o);
   const tampil = { periksa: hitung.periksa.filter(cocok), telat: hitung.telat.orang.filter(cocok), baris: hitung.baris.filter(cocok) };
   const adaData = Object.keys(data.jam).length > 0;
   const mesinKurang = MESIN.filter((m) => data.mesinTerpasang.includes(m.value) && !data.mesinAda.includes(m.value));
@@ -165,7 +166,7 @@ export default function RekapAbsenPage() {
       </Modal>
     );
     return (
-      <Modal {...umum} judul={form.o.nama} keterangan={`Dasar potongan izin dan alpa untuk ${labelBulan(bulan)} saja. Gaji pokok di master: ${formatRupiah(form.o.gaji)}.`}>
+      <Modal {...umum} judul={form.o.nama} keterangan={`Dasar potongan izin dan alpa untuk ${labelBulan(bulan)} saja. Izin dipotong dasar dibagi 30 per hari, alpa 10%. Gaji pokok di master: ${formatRupiah(form.o.gaji)}.`}>
         <div><label htmlFor="dasar-potongan" className="ui-label">Dasar Potongan (Rp)</label><input id="dasar-potongan" inputMode="numeric" autoFocus value={formatRupiah(form.dasar)} onChange={(e) => setForm({ ...form, dasar: parseNumber(e.target.value) })} className="ui-input-number" /></div>
         <div><label htmlFor="dasar-keterangan" className="ui-label">Keterangan (Opsional)</label><input id="dasar-keterangan" value={form.keterangan} onChange={(e) => setForm({ ...form, keterangan: e.target.value })} autoComplete="off" placeholder="Contoh: CS tidak target, memakai insentif" className="ui-input" /></div>
       </Modal>
@@ -186,9 +187,8 @@ export default function RekapAbsenPage() {
               <h2 className="ui-page-title">Rekap Absen</h2>
               <p className="ui-page-subtitle">Keterlambatan, izin, dan potongan karyawan per bulan</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2"><PilihBulan bulan={bulan} onChange={setBulan} /><button onClick={() => muatData()} disabled={isLoading} className="ui-btn-sm"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button></div>
+            <div className="flex flex-wrap items-center gap-2"><PilihBulan bulan={bulan} onChange={setBulan} /><button onClick={() => muatData()} disabled={isLoading} className="ui-btn-sm"><RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} /> Segarkan Data</button>{!gagal && adaData && <TombolLaporan bulan={bulan} disabled={isLoading} onGagal={setPesan} />}</div>
           </div>
-          {!isLoading && !gagal && adaData && <KolomCari value={cari} onChange={setCari} placeholder="Cari nama / jabatan..." label="Cari karyawan" className="mt-5 w-full sm:w-80" />}
           {pesan && <div role="alert" className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {pesan}</div>}
           {!isLoading && data.terkunci && <div className="ui-alert-neutral mt-5"><Lock className="w-4 h-4 flex-shrink-0" /><span>Gaji {labelBulan(bulan)} sudah dikunci. Koreksi di sini tidak mengubah gajinya sampai kuncinya dibuka di <Link to="/payroll/gaji" className="font-semibold underline underline-offset-2">Gaji Bulanan</Link>.</span></div>}
           {!isLoading && adaData && mesinKurang.map((m) => <div key={m.value} className="ui-alert-danger mt-5"><AlertCircle className="w-4 h-4 flex-shrink-0" /><span>Absen {m.label} bulan {labelBulan(bulan)} belum diunggah, jadi karyawannya belum dihitung. Unggah di <Link to="/payroll/absensi" className="font-semibold underline underline-offset-2">Absensi</Link>.</span></div>)}
@@ -206,6 +206,12 @@ export default function RekapAbsenPage() {
           <div className="ui-card ui-empty">Belum ada absen untuk {labelBulan(bulan)}. Unggah file dari mesin sidik jari di <Link to="/payroll/absensi" className="font-semibold text-stone-900 underline underline-offset-2">Absensi</Link>.</div>
         ) : (
           <>
+            {/* Menempel di atas saat digulir, supaya tabel Kehadiran bisa disaring tanpa kembali ke atas */}
+            <div className="ui-card sticky -top-4 md:-top-6 z-30 px-4 sm:px-5 py-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <SaringKaryawan saring={saring} onChange={setSaring} orang={hitung.baris.map(({ o }) => o)} />
+              <p role="status" className="text-xs text-stone-500 tabular-nums">{mencari ? `${tampil.baris.length} dari ${hitung.baris.length} orang` : `${hitung.baris.length} orang`}</p>
+              {mencari && <button type="button" onClick={() => setSaring(SARING_KOSONG)} className="ui-action ml-auto">Tampilkan Semua</button>}
+            </div>
             {tampil.baris.length === 0 && <div className="ui-card ui-empty">Tidak ada karyawan yang cocok.</div>}
             {tampil.periksa.length > 0 && (
               <div className="ui-card overflow-hidden">
@@ -308,7 +314,7 @@ export default function RekapAbsenPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. Titik berarti hadir, ? belum diputuskan, kotak abu-abu libur atau belum mulai kerja. <span className="block mt-1">Tidak dipotong: {sebutKode(false)}.</span><span className="block">Dipotong: {sebutKode(true)}.</span><span className="block mt-1">Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</span></p>
+              <p className="px-5 py-3 border-t border-stone-200 text-xs text-stone-600">Tiga baris di tiap kotak adalah pagi, siang, dan sore. Titik berarti hadir, ? belum diputuskan, kotak abu-abu libur atau di luar masa kerjanya. <span className="block mt-1">Tidak dipotong: {sebutKode(false)}.</span><span className="block">Dipotong: {sebutKode(true)}.</span><span className="block mt-1">Garis di atas kotak berarti sudah dikoreksi. Batas jam tiap jabatan diatur di <Link to="/payroll/jam" className="font-semibold text-stone-900 underline underline-offset-2">Jam Kerja</Link>.</span></p>
             </div>
 
             <div className="ui-card overflow-hidden">
